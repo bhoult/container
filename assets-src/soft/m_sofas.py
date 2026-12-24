@@ -24,7 +24,7 @@ def sofa_200(n):
     P += scatter([(-.60, .48, .48, .0135, 'lib_velvet@b', 27, -9, 3, .035, .15, 1), (-.33, .46, .32, .008, 'lib_boucle@c', 33, 4, -2, 0, .235, 2)], yb, top - .01)
     ln, f = along([(.36, .50), (.845, .50), (.86, .66), (1.02, .66), (1.03, .30)]); lay = lambda u, v: (f(u)[0], v - .10 + .10 * u + .015 * np.sin(5 * u), f(u)[1])
     th = throw(ln, .46, arms + seat + [rbox(4, 3, .1, z=-.1)], lay, seed=4, mat='lib_knit@c', fringe=.06, tris=1700, res=.018, shrink=0, big=.008, small=0, bend=.8, smooth=3, t=.008)
-    save(n, P + th, 'sofa', ['sofa', 'linen', 'oak'], tints=dict(a='#cfc6b6', b='#7d8a74', c='#e9e2d4'), top=round(top, 2), proxy=700)
+    th = cull(th, P + th); save(n, P + th, 'sofa', ['sofa', 'linen', 'oak'], tints=dict(a='#cfc6b6', b='#7d8a74', c='#e9e2d4'), top=round(top, 2), proxy=700)
 def backrow(xs, w, d, vol, yb, h, mat, seed=0, lean=15, tris=1400, **k):
     return [q for i, x in enumerate(xs) for q in prop(fill(w, d, vol, seed=seed + i, mat=mat, tris=tris, res=.016), x, yb, h, lean=lean, rz=(-1, 1.2, -.6)[i % 3], squash=1.35, slump=.25, chop=(.012, .02, .008)[i % 3], **k)]
 @model('sofa_160')
@@ -40,7 +40,7 @@ def sofa_160(n):
     P += [beam((-W / 2 + .05, y1, .735), (W / 2 - .05, y1, .735), .024, .062, w, bevel=.010, seg=3)] + [beam((x, y0 - .015, .27), (x, y1 + .001, .72), .034, .012, w, bevel=.004, up=(0, 1, 0)) for x in np.linspace(-W / 2 + .13, W / 2 - .13, 11)]
     P += [beam((s * (W / 2 - .055), y0 - .02, .25), (s * (W / 2 - .055), y1, .755), .030, .026, w, bevel=.008, up=(0, 1, 0)) for s in (-1, 1)] + [rbox(W - .10, D - .28, .02, y=-.03, z=.275, mat='lib_plastic_black', bevel=0)]
     cw = (W - .15) / 2; S = []
-    for i, s in enumerate((-1, 1)): S += group(boxcushion(cw - .004, .60, .125, seed=11 + i, mat=v, piping=(.004, 52), corner=.05, crown=.026), x=s * cw / 2, y=-.075, z=.292)
+    for i, s in enumerate((-1, 1)): S += group(boxcushion(cw - .004, .60, .125, seed=11 + i, mat=v, piping=(.004, 52), corner=.05, crown=.018), x=s * cw / 2, y=-.075, z=.292)
     top = .292 + .15; yb = y0 + .035; S += backrow([-cw / 2, cw / 2], cw + .015, .47, .037, yb, top - .035, v, seed=12, lean=17)
     S += scatter([(.50, .45, .45, .0125, 'lib_linen@b', 30, 11, -3, .025, .165, 0), (-.52, .56, .33, .009, 'lib_boucle@c', 34, -8, 2, 0, .165, 3)], yb, top - .008)
     save(n, P + S, 'sofa', ['sofa', 'walnut', 'velvet', 'small'], tints=dict(a='#5d6f63', b='#d8c9ae', c='#ebe4d6'), top=round(top, 2), proxy=700)
@@ -49,9 +49,9 @@ def sofa_160(n):
 def sofa_240(n):
     """Low lounge sofa: thick round-edged arms and back in boucle on a recessed plinth, three deep seats, feather back cushions."""
     W, D = 2.40, .92; b = 'lib_boucle@a'; aw = .21; P = [rbox(W - .16, D - .16, .07, mat='lib_walnut', bevel=.004), pad(W - .03, D - .03, .20, r=.04, mat=b, z=.06, n=(16, 6, 1), wob=.002, seg=3)]
-    for s in (-1, 1): P.append(pad(aw, D, .50, r=.085, mat=b, x=s * (W / 2 - aw / 2), z=.06, n=(2, 10, 5), wob=.006, seed=5 + s, seg=5, crown=(.010, .006, .006)))
+    for s in (-1, 1): P.append(pad(aw, D, .50, r=.085, mat=b, x=s * (W / 2 - aw / 2 - .012), z=.06, n=(2, 8, 4), wob=.006, seed=5 + s, seg=4, crown=(.010, .006, .006)))
     P.append(pad(W - 2 * aw + .06, .22, .63, r=.09, mat=b, y=D / 2 - .11, z=.06, n=(18, 2, 6), wob=.006, seed=9, seg=5, crown=(0, .01, .008))); cw = (W - 2 * aw) / 3; S = []
-    for i in range(3): S += group(boxcushion(cw - .005, .72, .165, seed=21 + i, mat=b, corner=.07, crown=.03, bulge=1.16, tris=2300, smooth=3), x=(i - 1) * cw, y=-D / 2 + .355, z=.245)
+    for i in range(3): S += group(boxcushion(cw - .005, .72, .165, seed=21 + i, mat=b, corner=.07, crown=.024, bulge=1.07, tris=2300, smooth=3), x=(i - 1) * cw, y=-D / 2 + .372, z=.245)
     top = .245 + .185; yb = D / 2 - .205; S += backrow([-cw, 0, cw], cw + .02, .46, .036, yb, top - .03, b, seed=15, lean=17, tris=1200)
     S += scatter([(-.80, .50, .50, .015, 'lib_leather@b', 28, -12, 3, .02, .17, 2), (-.48, .45, .45, .0125, 'lib_linen@c', 34, 5, -4, .03, .24, 0), (.84, .50, .50, .0155, 'lib_linen@c', 28, 12, -2, .035, .17, 1)], yb, top - .008)
     save(n, P + S, 'sofa', ['sofa', 'boucle', 'lounge'], tints=dict(a='#e6dfd2', b='#9c5f3c', c='#8d9683'), top=round(top, 2), proxy=800)
@@ -68,7 +68,7 @@ def sectional():
     top = .268 + .168; yb = yb0 - .155; S += backrow([x0 + cw * .5, x0 + cw * 1.5, xc + chw / 2], cw + .02, .48, .036, yb, top - .03, L, seed=16, lean=16, tris=1200)
     S += scatter([(-.86, .48, .48, .0135, 'lib_velvet@b', 28, -11, 3, .035, .16, 3), (-.55, .45, .45, .0125, 'lib_boucle@c', 34, 4, -3, .015, .235, 1), (.80, .48, .48, .0135, 'lib_velvet@b', 28, 10, -3, .03, .16, 0)], yb, top - .008)
     ln, f = along([(-C / 2 + .62, top + .02), (-C / 2 - .012, top + .02), (-C / 2 - .02, .17)]); ch = [p for p in S[:12] if p.V[:, 0].mean() > xc]; X = (xc + W / 2) / 2 + .10; lay = lambda u, v: (X + v + .06 * u, f(u)[0], f(u)[1])
-    th = throw(ln, .52, ch + [P[7], rbox(4, 4, .1, z=-.1)], lay, seed=6, mat='lib_knit@c', fringe=.055, tris=1600, res=.018, shrink=0, big=.008, small=0, bend=.8, smooth=3, t=.008); return P + S + th, top
+    th = throw(ln, .52, ch + [P[7], rbox(4, 4, .1, z=-.1)], lay, seed=6, mat='lib_knit@c', fringe=.055, tris=1600, res=.018, shrink=0, big=.008, small=0, bend=.8, smooth=3, t=.008); th = cull(th, P + S + th); return fit(P + S + th, x=1.2, y0=-.80, y1=.80), top
 @model('sofa_l_240', 'sofa_l_240_left')
 def sofa_l(n):
     P, top = sectional(); left = n.endswith('left'); P = [p.at(flip=left) for p in P]
@@ -80,6 +80,6 @@ def window_seat(n):
     W, D, H = 1.80, .52, .39; w = 'lib_oak_light'; pt = 'lib_paint_satin@b'; t = .022; P = [rbox(W, D, .026, z=H - .026, mat=w, bevel=.004), rbox(W - .06, D - .06, .07, y=.02, mat='lib_plastic_black', bevel=0), rbox(W, D - .02, t, z=.07, y=.01, mat=pt, bevel=.002), rbox(W - .04, .02, H - .1, y=-D / 2 + .05, z=.08, mat='lib_plastic_black', bevel=0)]
     P += [rbox(t, D - .02, H - .096, x=s * (W / 2 - t / 2), y=.01, z=.07, mat=pt, bevel=.002) for s in (-1, 1)]; dw = (W - 2 * t) / 3
     for i in range(3): x = (i - 1) * dw; P += [rbox(dw - .004, .02, H - .026 - .07 - t - .006, x=x, y=-D / 2 + .022, z=.07 + t + .003, mat=pt, bevel=.0025), rbox(.05, .012, .05, x=x, y=-D / 2 + .004 + .004, z=.285, mat=w, bevel=.004)]
-    S = group(boxcushion(W - .03, D - .03, .07, seed=41, mat='lib_linen@a', tris=3400, res=.026, piping=(.0035, 90), crown=.010, bulge=1.08, corner=.03), z=H); top = H + .082
+    S = group(boxcushion(W - .03, D - .03, .07, seed=41, mat='lib_linen@a', tris=3400, res=.026, piping=(.0035, 90), crown=.006, bulge=1.0, corner=.03), z=H); top = H + .082
     S += scatter([(-.66, .46, .46, .0125, 'lib_linen@c', 22, -8, 2, .02, .0, 0), (-.30, .45, .45, .0125, 'lib_boucle@a', 30, 6, -3, .02, .06, 2), (.66, .46, .46, .0125, 'lib_linen@c', 22, 9, -2, .03, .0, 1)], D / 2 - .005, top - .008)
     save(n, P + S, 'seating', ['bench', 'built-in', 'window', 'storage'], tints=dict(a='#d9d2c4', b='#e6e2d8', c='#a4674a'), top=round(top, 2), proxy=600)

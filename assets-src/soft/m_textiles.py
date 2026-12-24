@@ -16,7 +16,7 @@ def rug(w, l, mat, t=.011, seed=0, res=.05, wave=.006, lift=.0035, paint=None, f
     cz = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); 
     if cz[:len(F) - 2 * m, 2].sum() < 0: F = F[:, ::-1]; UV = UV[:, ::-1]; N = corner_normals(V, F, 70)
     if paint:
-        c = UV.mean(1); k = A([paint(px, py) for px, py in c]); P = [Part(V, F[k == q], UV[k == q], N[k == q], q) for q in sorted(set(k))]
+        c = UV.mean(1); k = A([paint(px, py) for px, py in c]); P = [Part(V, F[k == q], UV[k == q], N[k == q], str(q)) for q in sorted(set(k))]
     else: P = [Part(V, F, UV, N, mat)]
     if fringe:
         for sg in (-1, 1): P += tassels(((-w / 2, sg * (l / 2 - .002), 0), (w / 2, sg * (l / 2 - .002), 0)), (0, sg, 0), round(w / pitch), fringe, fmat or mat, seed + sg)
@@ -43,9 +43,12 @@ def r200(n):
 @model('rug_kilim_160x230')
 def rk(n): save(n, rug(1.6, 2.3, 'lib_rug_kilim', t=.006, seed=4, wave=.009, lift=.004, fringe=.07, fmat='lib_rug_wool@a', pitch=.024), 'rug', ['rug', 'kilim'], tints=dict(a='#e4dac6'), proxy=80)
 @model('rug_persian_160x230')
-def rp(n): save(n, rug(1.6, 2.3, 'lib_rug_persian', t=.009, seed=5, wave=.007, fringe=.05, fmat='lib_rug_wool@a', pitch=.020), 'rug', ['rug', 'persian'], tints=dict(a='#d9cdb4'), proxy=80)
+def rp(n):
+    """Persian field inside a dark border with pale guard stripes, short fringe."""
+    def f(x, y): e = min(.8 - abs(x), 1.15 - abs(y)); return 'lib_rug_wool@b' if e < .035 or .05 < e < .155 else 'lib_rug_wool@a' if .035 < e < .05 or .155 < e < .17 else 'lib_rug_persian'
+    save(n, rug(1.6, 2.3, 'lib_rug_persian', t=.009, seed=5, wave=.007, res=.075, paint=f, lines=(.035, .05, .155, .17), fringe=.05, fmat='lib_rug_wool@a', pitch=.020), 'rug', ['rug', 'persian'], tints=dict(a='#d9cdb4', b='#3a2a2e'), proxy=80)
 @model('rug_runner_70x240')
-def rr(n): save(n, rug(.70, 2.40, W_, t=.009, seed=6, res=.05, paint=lambda x, y: 'lib_rug_wool@b' if (abs(abs(y) - 1.0) < .05 or abs(abs(y) - .85) < .02) else W_, fringe=.05, pitch=.022), 'rug', ['rug', 'runner'], tints=dict(a='#cfc6b4', b='#7a4a35'), proxy=60)
+def rr(n): save(n, rug(.70, 2.40, W_, t=.009, seed=6, res=.05, lines=(.15, .25, .33, .37), paint=lambda x, y: 'lib_rug_wool@b' if (abs(abs(y) - 1.0) < .05 or abs(abs(y) - .85) < .02) else W_, fringe=.05, pitch=.022), 'rug', ['rug', 'runner'], tints=dict(a='#cfc6b4', b='#7a4a35'), proxy=60)
 @model('rug_round_160')
 def ro(n):
     """Braided jute: rings of rope sewn side by side."""
@@ -69,7 +72,7 @@ def rs(n):
         a = rg.uniform(0, 2 * math.pi); t = math.sqrt(rg.uniform(.02, 1.0)); r = R(a) * t; p = A([r * math.cos(a) * .92, r * math.sin(a) * 1.42, .004 + .026 * min(1, (1 - t) * 6) ** .6]); o = A([math.cos(a), math.sin(a) * 1.2, 0]); o /= np.linalg.norm(o); d = o * (.25 + .8 * t ** 3) + rg.normal(0, .35, 3) * A([1, 1, .2]) + A([0, 0, .75 - .6 * t ** 4]); d /= np.linalg.norm(d); L = rg.uniform(.020, .038); s = np.cross(d, [0, 0, 1.]); s /= np.linalg.norm(s) + 1e-9; w = rg.uniform(.008, .013); u = np.cross(s, d); tip = p + d * L + A([0, 0, -.010 * t]); tip[2] = max(tip[2], .003); mid_ = p + d * L * .55 + u * .004
         Q = [p - s * w, p + s * w, p + u * w * .8, mid_ - s * w * .75, mid_ + s * w * .75, tip]; V += Q; g = [(0, 1, 4), (0, 4, 3), (3, 4, 5), (1, 0, 2)][:3]; g2 = [(1, 0, 3), (1, 3, 4), (4, 3, 5)]; F += [[k + j for j in tri] for tri in g]; nn = u * .5 + A([0, 0, .8]); nn /= np.linalg.norm(nn); N += [[nn + s * (.35 if j in (1, 4) else -.35 if j in (0, 3) else 0) for j in tri] for tri in g]; U += [[Q[j][:2] for j in tri] for tri in g]; k += 6
     F, N, V = A(F), A(N), A(V); c = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); fl = np.einsum('ij,ij->i', c, N.mean(1)) < 0; F[fl] = F[fl][:, ::-1]; N[fl] = N[fl][:, ::-1]; U = A(U); U[fl] = U[fl][:, ::-1]
-    save(n, [b, Part(V, F, U, N / np.linalg.norm(N, axis=2, keepdims=True), m)], 'rug', ['rug', 'sheepskin'], tints=dict(a='#f0ebe0'), proxy=80)
+    save(n, [q.at(sc=(.76, .94, 1)) for q in (b, Part(V, F, U, N / np.linalg.norm(N, axis=2, keepdims=True), m))], 'rug', ['rug', 'sheepskin'], tints=dict(a='#f0ebe0'), proxy=80)
 
 def rail(L, mat='lib_steel_black', r=.010, y=-.080, br=None):
     """Curtain rod with end caps and wall brackets, axis at height 0."""
@@ -80,9 +83,9 @@ def rings(x0, x1, n, mat='lib_steel_black', r=.018, y=-.080):
     return [sweep(A([(x, y + r * math.sin(a), -.006 + r * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 14, endpoint=False)]), .0016, mat, seg=5, closed=True) for x in np.linspace(x0, x1, n)]
 DROP = 2.335
 def pair(n, W, sheer=False, single=False):
-    mat = 'lib_curtain_sheer@a' if sheer else 'lib_linen@a'; w = {1.6: .30, 2.4: .37, 3.2: .44}.get(W, .46); flat = w * (3.6 if sheer else 3.9); L = .62 if single else W + 2 * w * .62 + .10; k = 'lib_steel_black'; P = rail(L, k, br=(-L / 2 + .06, 0, L / 2 - .06) if L > 2.4 else None); t = 3000 if W < 3 else 3600
+    mat = 'lib_curtain_sheer@a' if sheer else 'lib_linen@a'; w = {1.6: .34, 2.4: .42, 3.2: .50}.get(W, .56); flat = w * 2.5; L = .62 if single else W + 2 * w * .62 + .10; k = 'lib_steel_black'; P = rail(L, k, br=(-L / 2 + .06, 0, L / 2 - .06) if L > 2.4 else None); t = 3800 if W < 3 else 4600
     for i, s in enumerate((0,) if single else (-1, 1)):
-        x = s * (W / 2 + w * .12); c = curtain(w, DROP - .024, -.024, seed=(3 if sheer else 0) + i + int(W * 10) * 0, mat=mat, flat=flat, amp=.040, tris=t, thick=.0012 if sheer else .0024); P += [c.at(x=x, y=-.080)] + rings(x - w * .47, x + w * .47, max(5, round(flat / .15) + 1), k)
+        x = s * (W / 2 + w * .12); c = curtain(w, DROP - .024, -.024, seed=(3 if sheer else 0) + i + int(W * 10) * 0, mat=mat, flat=flat, amp=.032 if sheer else .036, tris=t, thick=.0012 if sheer else .0024); P += [c.at(x=x, y=-.080)] + rings(x - w * .45, x + w * .45, max(5, round(w / .068) + 1), k)
     lo = min(p.lo[2] for p in P)
     save(n, P, 'curtain', ['curtain', 'sheer' if sheer else 'linen'] + (['single'] if single else ['pair']), anchor='wall', tints=dict(a='#f4f2ec' if sheer else '#cfc6b6'), proxy=260, origin='rail level: put the item at the height of the rail (2.35 m); it hangs down to y = %.2f' % lo, opening=None if single else W)
 @model('curtain_pair_160', 'curtain_pair_240', 'curtain_pair_320', 'curtain_single_60', 'curtain_sheer_160', 'curtain_sheer_240')
@@ -114,12 +117,12 @@ def cu_c(n): upright(n, 'lib_knit@a', dict(a='#e9e2d5'), vol=.0135, seed=3, tags
 @model('pillow_floor')
 def pf(n):
     """Tufted floor cushion 0.70 x 0.70."""
-    S = boxcushion(.70, .70, .13, seed=61, mat='lib_linen@a', tris=3000, res=.022, piping=(.0045, 80), crown=.040, bulge=1.2, corner=.06, smooth=2); q = S[0]; B = [(x, y) for x in (-.15, .15) for y in (-.15, .15)]
+    S = boxcushion(.70, .70, .13, seed=61, mat='lib_linen@a', tris=3000, res=.022, piping=(.0045, 80), crown=.030, bulge=1.06, corner=.06, smooth=2); q = S[0]; B = [(x, y) for x in (-.15, .15) for y in (-.15, .15)]
     for x, y in B: q.V[:, 2] -= np.where(q.V[:, 2] > .07, .034 * np.exp(-np.hypot(q.V[:, 0] - x, q.V[:, 1] - y) / .055), 0)
     q.N = corner_normals(q.V, q.F, 80); t = BVHTree.FromPolygons(q.V.tolist(), q.F.tolist()); S = list(S) + [lathe([(.012, -.004), (.013, .001), (.009, .005), (.0001, .007)], 'lib_linen@a', seg=12, x=x, y=y, z=t.ray_cast(Vector((x, y, .4)), Vector((0, 0, -1)))[0].z) for x, y in B]; save(n, S, 'textile', ['floor cushion'], tints=dict(a='#a65f45'), top=.16, proxy=150)
 @model('throw_folded')
 def tf(n):
-    """Blanket folded in a neat stack, fringe at the front."""
+    """Blanket folded in a neat stack, the folds to the front."""
     m = 'lib_knit@a'; t = .0105; L = 5; w, d = .46, .30; Q = []
     for i in range(L):
         z = t * .6 + i * t * 1.18; a, b = (-d / 2, d / 2) if i % 2 == 0 else (d / 2, -d / 2); Q += [(q, z + .0012 * math.sin(q * 30 + i)) for q in np.linspace(a, b, 9)]
@@ -129,8 +132,7 @@ def tf(n):
         for j, (y, z) in enumerate(Q): V.append((x + .003 * math.sin(j * .35 + 1), y + .004 * noise.noise(Vector((x * 5, j * .08, 0))), z * (1 + .10 * noise.noise(Vector((x * 4, y * 5, z * 9)))) + .004 * (x / w * 2) ** 2 * (z / .06) * -1))
     V = A(V); s = len(Q); F = quads(nx, s - 1); F = np.vstack([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]); UV = np.stack(np.meshgrid(X, ln, indexing='ij'), -1).reshape(-1, 2)[F]; p = Part(V, F, UV, corner_normals(V, F, 100), m); g = p.copy(); half = t / 2
     g.V = p.V.copy(); nrm = np.zeros_like(V); np.add.at(nrm, F.reshape(-1), p.N.reshape(-1, 3)); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True); p.V = V + nrm * half * .92; q = shell(p, t * .92); q.V[:, 2] -= q.V[:, 2].min(); z = q.V[:, 2].max()
-    T_ = [sweep([(x, -d / 2 + .006 if L % 2 == 0 else d / 2 - .006, z - .006), (x + .002, (d / 2 + .010), z - .012), (x + .001, d / 2 + .016, z - .040), (x - .002, d / 2 + .014, z - .062 + .0)], [.003, .0036, .0032, .0022], m, seg=4, caps=False).at(rz=math.pi) for x in np.linspace(-w / 2 + .01, w / 2 - .01, 24)]
-    save(n, [q.at(rz=math.pi)] + T_, 'textile', ['throw', 'folded'], anchor='counter', tints=dict(a='#b98d63'), top=round(float(z), 3), proxy=80)
+    save(n, [q], 'textile', ['throw', 'folded'], anchor='counter', tints=dict(a='#b98d63'), top=round(float(z), 3), proxy=80)
 @model('throw_draped')
 def td(n):
     """Throw hanging over a sofa arm (as sofa_200: 0.125 wide, top at 0.62, seat beside it at 0.45 on the -X side). Origin on the floor under the middle of the arm."""

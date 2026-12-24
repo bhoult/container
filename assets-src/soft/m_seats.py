@@ -30,7 +30,7 @@ def armchair_a(n):
     tub.N = corner_normals(tub.V, tub.F, 80)
     P = [tub, disc(.345, .16, b, z=.13, edge=.05, crown=0, sx=.98, sy=.98), disc(.335, .17, b, z=.262, edge=.06, crown=.022, sx=.97, sy=1.06, power=2.3, y=-.045, wob=.004, seed=3, sag=.012)]
     P += [rod((x, y, .14), (x * 1.06, y * 1.06, 0), .020, 'lib_oak_light', r1=.014, seg=12) for x, y in ((-.22, -.20), (.22, -.20), (-.20, .22), (.20, .22))]
-    P += scatter([(.02, .46, .30, .0075, 'lib_velvet@b', 24, 4, 1, 0, .0, 1)], .275, .452); save(n, P, 'seating', ['armchair', 'boucle'], tints=dict(a='#e9e2d5', b='#a8673f'), top=.45, proxy=500)
+    P += scatter([(.02, .46, .30, .0075, 'lib_velvet@b', 24, 4, 1, 0, .0, 1)], .275, .452); P = [p.at(sc=.95) for p in P]; save(n, P, 'seating', ['armchair', 'boucle'], tints=dict(a='#e9e2d5', b='#a8673f'), top=.43, proxy=500)
 
 def polyhaven(name, res='2k'):
     """Import a Poly Haven model; its materials keep their own textures."""
@@ -84,7 +84,7 @@ def pouf(n):
 def ottoman(n):
     """Storage ottoman 0.90 x 0.45: buttoned lift-off lid with piping."""
     v = 'lib_linen@a'; P = [pad(.89, .44, .28, r=.014, mat=v, z=.06, n=(8, 5, 3), wob=.003, seed=2, crown=(.004, .004, 0)), rbox(.87, .42, .05, z=.02, mat='lib_oak_light', bevel=.004)] + [rod((x * .40, y * .175, .03), (x * .40, y * .175, 0), .018, 'lib_oak_light', r1=.015) for x, y in C4]
-    lid = boxcushion(.90, .45, .10, seed=51, mat=v, piping=(.0042, 60), tris=2600, res=.02, crown=.016); q = lid[0]; B = [(x, y) for x in (-.27, 0, .27) for y in (-.095, .095)]
+    lid = boxcushion(.90, .45, .10, seed=51, mat=v, piping=(.0042, 60), tris=2600, res=.02, crown=.010, bulge=.99); q = lid[0]; B = [(x, y) for x in (-.27, 0, .27) for y in (-.095, .095)]
     for x, y in B: q.V[:, 2] -= np.where(q.V[:, 2] > .06, .020 * np.exp(-np.hypot(q.V[:, 0] - x, q.V[:, 1] - y) / .035), 0)
     q.N = corner_normals(q.V, q.F, 80); t = BVHTree.FromPolygons(q.V.tolist(), q.F.tolist()); S = list(lid) + [lathe([(.0125, -.004), (.0135, .001), (.010, .0055), (.0001, .0075)], v, seg=12, x=x, y=y, z=t.ray_cast(Vector((x, y, .4)), Vector((0, 0, -1)))[0].z) for x, y in B]
     save(n, P + group(S, z=.342), 'seating', ['ottoman', 'storage'], tints=dict(a='#8c8f86'), top=.45, proxy=250)
@@ -93,7 +93,7 @@ def ottoman(n):
 def bench_120(n):
     """Oak bench with turned splayed legs and a tied linen pad."""
     o = 'lib_oak_light'; P = [rbox(1.20, .34, .032, z=.405, mat=o, bevel=.010, seg=3)] + [rod((x * .47, y * .10, .41), (x * .545, y * .145, 0), .021, o, r1=.0135, seg=14) for x, y in C4] + [rbox(.05, .26, .022, x=s * .47, z=.384, mat=o, bevel=.004) for s in (-1, 1)] + [rod((-.518, 0, .16), (.518, 0, .16), .010, o)] + [rod((s * .518, -.128, .16), (s * .518, .128, .16), .011, o) for s in (-1, 1)]
-    save(n, P + group(boxcushion(1.10, .31, .04, seed=52, mat='lib_linen@a', tris=2000, res=.02, piping=(.003, 60), crown=.010, corner=.03), z=.437), 'seating', ['bench', 'oak'], tints=dict(a='#b9b3a4'), top=.48, proxy=250)
+    save(n, P + group(boxcushion(1.10, .31, .04, seed=52, mat='lib_linen@a', tris=2000, res=.02, piping=(.003, 60), crown=.007, corner=.03, bulge=1.0), z=.437), 'seating', ['bench', 'oak'], tints=dict(a='#b9b3a4'), top=.48, proxy=250)
 @model('bench_160')
 def bench_160(n):
     """Walnut two-board bench on black steel hoops."""
@@ -110,7 +110,7 @@ def dining_a(n):
     P += [beam((-.185, -.175, .405), (.185, -.175, .405), .022, .045, o, bevel=.005), beam((-.178, .186, .405), (.178, .186, .405), .022, .045, o, bevel=.005), rod((-.193, -.01, .207), (.193, -.01, .207), .0095, o, seg=10)]
     rail = curve([(-.232, .222, .752), (-.15, .268, .762), (0, .290, .766), (.15, .268, .762), (.232, .222, .752)], 26); P.append(sweep(rail, .036 * np.sin(np.linspace(.32, math.pi - .32, 26)) ** .5, o, seg=14, flat=.33, up=(0, -.12, 1)))
     for x in np.linspace(-.115, .115, 5): P.append(sweep(curve([(x * .92, .186, .42), (x * .96, .222, .60), (x, .286 - 1.1 * x * x, .745)], 7), [.0062, .0072, .0078, .0078, .0072, .0066, .006], o, seg=8))
-    seat = pad(.425, .41, .055, r=.024, mat='lib_linen@a', z=.418, crown=(.003, .003, .014), n=(10, 10, 1), corner=.06, wob=.002); seat.V[:, 0] *= 1 - .10 * (seat.V[:, 1] + .2); seat.N = corner_normals(seat.V, seat.F, 80)
+    seat = pad(.425, .41, .055, r=.024, mat='lib_linen@a', z=.418, crown=(.003, .003, .014), n=(12, 12, 1), corner=.045, wob=.002, seg=3); seat.V[:, 0] *= 1 - .10 * (seat.V[:, 1] + .2); seat.N = corner_normals(seat.V, seat.F, 80)
     save(n, P + [seat], 'seating', ['dining chair', 'oak'], tints=dict(a='#cfc8ba'), top=.485, proxy=300)
 def ply(fn, nu, nv, t, mat, up, uv=None):
     """Bent plywood: surface fn thickened by t on the side away from `up`."""
@@ -135,7 +135,7 @@ def dining_c(n):
     m = surf(f, 20, 34, v); ob = ob_from(m.V, m.F, m.UV); mod(ob, 'SMOOTH', factor=.5, iterations=6); m = from_ob(ob, v, 180)
     if m.N.reshape(-1, 3).mean(0)[2] < 0: m.F = m.F[:, ::-1]; m.UV = m.UV[:, ::-1]; m.N = corner_normals(m.V, m.F, 180)
     body = shell(m, .034); body.V += A([jit(*q, .0015, 9, 2) for q in body.V]); body.N = corner_normals(body.V, body.F, 80)
-    P = [body, pad(.40, .38, .035, r=.016, mat=v, y=-.030, z=.438, crown=(0, 0, .012), n=(9, 9, 1), corner=.08, seed=3)] + [rod((x * .12, y * .11 - .01, .425), (x * .215, y * .205 + .005, 0), .017, o, r1=.0115, seg=14) for x, y in C4] + [beam((s * .13, -.13, .408), (s * -.13, .11, .408), .03, .018, o, bevel=.003) for s in (-1, 1)]
+    P = [body, disc(.180, .040, v, z=.444, edge=.018, crown=.014, power=3, y=-.035, n=36)] + [rod((x * .12, y * .11 - .01, .425), (x * .215, y * .205 + .005, 0), .017, o, r1=.0115, seg=14) for x, y in C4] + [beam((s * .13, -.13, .408), (s * -.13, .11, .408), .03, .018, o, bevel=.003) for s in (-1, 1)]
     save(n, P, 'seating', ['dining chair', 'upholstered'], tints=dict(a='#7b8c86'), top=.48, proxy=300)
 @model('bar_stool_a')
 def stool_a(n):
@@ -162,18 +162,18 @@ def office(n):
     k, al, f = 'lib_plastic_black', 'lib_steel_brushed', 'lib_knit@a'; P = []
     for i in range(5):
         a = i * 2 * math.pi / 5 + .3; c, s = math.sin(a), math.cos(a); cx, cy = c * .30, s * .30; R = Matrix.Translation((cx, cy, 0)) @ Matrix.Rotation(i * 1.3, 4, 'Z'); P.append(sweep([(c * .03, s * .03, .105), (c * .12, s * .12, .100), (c * .22, s * .22, .082), (cx, cy, .066)], [.022, .020, .016, .013], al, seg=10, flat=.75, up=(0, 0, 1)))
-        P += [lathe([(.0001, -.009), (.022, -.009), (.026, -.006), (.026, .006), (.022, .009), (.0001, .009)], k, seg=18).xf(R @ Matrix.Translation((q * .013, .012, .026)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')) for q in (-1, 1)] + [rod((cx, cy, .030), (cx, cy, .068), .008, k, seg=8), rbox(.012, .036, .022, z=.034, mat=k, bevel=.004).xf(R @ Matrix.Translation((0, .008, 0)))]
+        P += [lathe([(.0001, -.009), (.022, -.009), (.026, -.006), (.026, .006), (.022, .009), (.0001, .009)], k, seg=12).xf(R @ Matrix.Translation((q * .013, .012, .026)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')) for q in (-1, 1)] + [rod((cx, cy, .030), (cx, cy, .068), .008, k, seg=8), rbox(.012, .036, .022, z=.034, mat=k, bevel=.004).xf(R @ Matrix.Translation((0, .008, 0)))]
     P += [lathe([(.0001, .075), (.036, .075), (.038, .080), (.034, .125), (.028, .130), (.028, .27), (.016, .272), (.016, .40), (.0001, .40)], k, seg=20), rbox(.20, .24, .035, z=.392, mat=k, bevel=.010, seg=3), rod((.09, -.03, .408), (.255, -.045, .400), .006, k)]
-    dip = lambda V: np.stack([V[:, 0], V[:, 1], V[:, 2] - .028 * np.clip((-V[:, 1] - .14) / .1, 0, 1) ** 2 + .10 * V[:, 0] ** 2], 1); P += [pad(.49, .47, .065, r=.030, mat=f, y=-.01, z=.425, crown=(0, 0, .010), n=(12, 12, 1), corner=.12, shape=dip), pad(.47, .45, .02, r=.009, mat=k, y=-.01, z=.412, n=(8, 8, 1), corner=.11, shape=dip)]
+    dip = lambda V: np.stack([V[:, 0], V[:, 1], V[:, 2] - .028 * np.clip((-V[:, 1] - .14) / .1, 0, 1) ** 2 + .10 * V[:, 0] ** 2], 1); P += [pad(.49, .47, .065, r=.030, mat=f, y=-.01, z=.425, crown=(0, 0, .010), n=(9, 9, 1), seg=3, corner=.12, shape=dip), pad(.47, .45, .02, r=.009, mat=k, y=-.01, z=.412, n=(6, 6, 1), seg=1, corner=.11, shape=dip)]
     def b(s, t): x = (s - .5) * 2; e = 1 - .05 * np.abs(x) ** 6; return x * np.interp(t, [0, .3, .75, 1], [.18, .225, .220, .165]), .235 - .03 * np.sin(t * 3.0) + .10 * t - .065 * x ** 2, .52 + .56 * (t * e + (1 - e) * .5)
-    m = surf(b, 18, 22, f)
+    m = surf(b, 12, 16, f)
     if m.N.reshape(-1, 3).mean(0)[1] > 0: m.F = m.F[:, ::-1]; m.UV = m.UV[:, ::-1]; m.N = -m.N[:, ::-1]
-    G = m.V.reshape(19, 23, 3); rim = [G[i, 0] for i in range(18)] + [G[18, j] for j in range(22)] + [G[i, 22] for i in range(18, 0, -1)] + [G[0, j] for j in range(22, 0, -1)]; P += [shell(m, .012), sweep(smooth_loop(A(rim), 3), .0105, k, seg=8, closed=True)]
+    G = m.V.reshape(13, 17, 3); rim = [G[i, 0] for i in range(12)] + [G[12, j] for j in range(16)] + [G[i, 16] for i in range(12, 0, -1)] + [G[0, j] for j in range(16, 0, -1)]; P += [shell(m, .012), sweep(smooth_loop(A(rim), 1), .0105, k, seg=6, closed=True)]
     P += [sweep(curve([(0, .10, .405), (0, .235, .42), (0, .285, .52), (0, .262, .68), (0, .275, .82)], 18), [.022] * 6 + [.02] * 6 + [.016] * 6, k, seg=12, flat=.6, up=(1, 0, 0)), rbox(.30, .018, .05, y=.255, z=.62, mat=k, bevel=.008, seg=3)]
-    for s in (-1, 1): P += [sweep(fillet([(s * .10, .02, .408), (s * .285, .02, .425), (s * .285, .03, .655)], .06), .013, k, seg=10, flat=.7), pad(.075, .25, .026, r=.012, mat=k, x=s * .285, y=-.005, z=.652, n=(2, 5, 1), corner=.03)]
+    for s in (-1, 1): P += [sweep(fillet([(s * .10, .02, .408), (s * .285, .02, .425), (s * .285, .03, .655)], .06), .013, k, seg=10, flat=.7), pad(.075, .25, .026, r=.012, mat=k, x=s * .285, y=-.005, z=.652, n=(1, 4, 1), seg=2, corner=.03)]
     save(n, P, 'seating', ['office chair', 'desk'], tints=dict(a='#5f6664'), top=.49, proxy=400)
 @model('kid_chair')
 def kid(n):
     """Child's birch chair, seat at 0.30."""
     w, pt = 'lib_plywood_birch', 'lib_paint_satin@a'; P = [rbox(.30, .28, .018, z=.285, mat=w, bevel=.007, seg=3)] + [rod((x * .115, y * .105, .288), (x * .145, y * .135, 0), .0155, pt, r1=.012, seg=12) for x, y in C4] + [rod((s * .105, .118, .295), (s * .118, .158, .50), .010, pt, seg=10) for s in (-1, 1)]
-    P.append(ply(lambda s, t: ((s - .5) * .30 * (1 - .10 * np.abs(2 * t - 1) ** 4), .155 + .02 * t - .10 * (s - .5) ** 2, .42 + .125 * t + .015 * (1 - (2 * s - 1) ** 2) * t), 14, 6, .011, w, (0, -1, 0), lambda s, t: (s * .3, t * .13))); save(n, P, 'seating', ['kid chair', 'birch'], tints=dict(a='#7fa08f'), top=.303, proxy=150)
+    P.append(ply(lambda s, t: ((s - .5) * .30 * (1 - .10 * np.abs(2 * t - 1) ** 4), (.118 + .022 * t - .10 * (s - .5) ** 2), .42 + .125 * t + .015 * (1 - (2 * s - 1) ** 2) * t), 14, 6, .011, w, (0, -1, 0), lambda s, t: (s * .3, t * .13))); save(n, P, 'seating', ['kid chair', 'birch'], tints=dict(a='#7fa08f'), top=.303, proxy=150)

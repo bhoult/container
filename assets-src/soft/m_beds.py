@@ -1,9 +1,9 @@
 """Beds. Origin at the footprint centre, head at the back (+Y here, -Z in the app)."""
 from cloth import *; from build import model
 def T(x, y, z, rx=0, rz=0, ry=0): return Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rz), 4, 'Z') @ Matrix.Rotation(math.radians(ry), 4, 'Y') @ Matrix.Rotation(math.radians(rx), 4, 'X')
-def stack(h, yb, xs, w=.72, d=.47, mat=('lib_cotton@b', 'lib_linen@a'), seed=0, tris=1300, lean=(16, 29), vol=(.0235, .0215), gap=.115, flange=(0, 0), chop=(0, .03), dw=0, squash=1.35, **k):
+def stack(h, yb, xs, w=.72, d=.47, mat=('lib_cotton@b', 'lib_linen@a'), seed=0, tris=1300, lean=(16, 29), vol=(.0235, .0215), gap=.115, flange=(0, 0), chop=(0, .03), dw=0, squash=1.35, sheet=None, **k):
     """Pillows leaning on the headboard (its face at y = yb): one row in front of the other."""
-    out = []; rg = random.Random(seed)
+    out = [sheetpatch(sheet[0], sheet[1], sheet[2], h, seed, mat[0])] if sheet else []; rg = random.Random(seed)
     for r in range(len(mat)):
         for i, x in enumerate(xs):
             q = fill(w - r * dw, d - r * dw, vol[r], seed=(seed + i + 2 * r) % 4, mat=mat[r], tris=tris, flange=flange[r], **k); out += prop(q, x * (1 - .04 * r) + rg.uniform(-.015, .015), yb - r * gap - rg.uniform(0, .012), h, lean=lean[r] + rg.uniform(-3, 3), rz=rg.uniform(-4, 4), roll=rg.uniform(-2, 2), chop=chop[r] * rg.uniform(.6, 1.2), slump=.3, squash=squash)
@@ -21,10 +21,10 @@ def bed_queen(n):
     for x in np.linspace(-fw / 2 + .10, fw / 2 - .10, 15): P.append(rod((x, 1.055, .445), (x, 1.055, .97), .0095, o, seg=10))
     m = mattress(mw, ml, .245, h - .245).at(y=cy); head = rbox(fw, .05, 1.02, y=1.058, mat=o); base = rbox(fw, fl, .15, y=cy, z=.16, mat=o)
     d = [q for q in duvet(mw, ml, h, [m.at(y=-cy), base.at(y=-cy)], yf=.34, flap=.30, skew=.05, side=.20, foot=.20, corner=.22, mats=('lib_linen@a', 'lib_linen@a'), seed=1)]; d = group(d, y=cy)
-    pl = stack(h, 1.03, (-.37, .37), seed=3)
+    pl = stack(h, 1.03, (-.37, .37), seed=3, sheet=(mw, 0.16, ml / 2 - .02 - .02))
     def lay(u, v): return u, v - .62 + .02 * np.sin(u * 2.5) + .05 * u, 0 * u + h + .12
     th = throw(1.98, .56, [m, base] + d, lay, seed=2, mat='lib_knit@c', fringe=.07, tris=2000, res=.02, shrink=0, big=.005, small=0, bend=.8, smooth=5, t=.009)
-    save(n, P + [m] + d + pl + th, 'bed', ['queen', 'oak', 'linen'], tints=dict(a='#d9d1c3', b='#f1eee7', c='#8c6f58'), top=round(h, 2), proxy=700)
+    d = cull(d, [m, base] + d + th); th = cull(th, [m] + d + th); save(n, P + [m] + d + pl + th, 'bed', ['queen', 'oak', 'linen'], tints=dict(a='#d9d1c3', b='#f1eee7', c='#8c6f58'), top=round(h, 2), proxy=700)
 
 def mid(frame, *rest):
     """Centre everything on the frame's footprint."""
@@ -44,10 +44,10 @@ def bed_queen_b(n):
     F += [tilt(rbox(.05, .03, .60, x=s * .42, y=.029, mat=w, bevel=.004)) for s in (-1, 1)]
     m = mattress(mw, ml, .25, h - .25); base = rbox(fw, ml + .1, .12, y=-.01, z=.13)
     d = duvet(mw, ml, h, [m, base], yf=.52, flap=.22, side=.17, foot=.16, skew=-.03, seed=6, corner=.2, mats=('lib_cotton@a', 'lib_cotton@a'), big=.026)
-    pl = stack(h, yb + .015, (-.38, .38), seed=1, mat=('lib_cotton@a', 'lib_cotton@a'), lean=(19, 31), flange=(.0, .0))
+    pl = stack(h, yb + .015, (-.38, .38), seed=1, sheet=(mw, 0.36, ml / 2 - .02), mat=('lib_cotton@a', 'lib_cotton@a'), lean=(19, 31), flange=(.0, .0))
     c, s = math.cos(.42), math.sin(.42); lay = lambda u, v: (.42 + u * c - v * s, -.52 + u * s + v * c, 0 * u + h + .13)
     th = throw(1.35, .86, [m, base] + d, lay, seed=9, mat='lib_knit@c', t=.013, res=.024, tris=2000, shrink=0, big=.02, small=0, bend=.9, smooth=3, fringe=.05)
-    save(n, mid(F, [m.m('lib_cotton@a')], d, pl, th), 'bed', ['queen', 'walnut', 'white'], tints=dict(a='#f1efe9', c='#b9a88f'), top=round(h, 2), proxy=700)
+    d = cull(d, [m, base] + d + th); th = cull(th, [m] + d + th); save(n, mid(F, [m.m('lib_cotton@a')], d, pl, th), 'bed', ['queen', 'walnut', 'white'], tints=dict(a='#f1efe9', c='#b9a88f'), top=round(h, 2), proxy=700)
 
 @model('bed_king')
 def bed_king(n):
@@ -59,11 +59,11 @@ def bed_king(n):
     F += [rbox(.05, .05, .09, x=s * (fw / 2 - .12), y=y, mat='lib_walnut', bevel=.006) for s in (-1, 1) for y in (-ml / 2 + .1, ml / 2 - .1)]
     m = mattress(mw, ml, .27, h - .27); base = rbox(fw, ml + .08, .22, y=-.03, z=.09)
     d = duvet(mw, ml, h, [m, base], yf=.38, flap=.30, side=.21, foot=.20, skew=.04, seed=11, corner=.22, mats=('lib_linen@a', 'lib_cotton'), tris=11500, res=.023)
-    pl = stack(h, yb + .01, (-.455, .455), w=.82, d=.48, vol=(.029, .0265), seed=2, mat=('lib_cotton', 'lib_linen@a'))
+    pl = stack(h, yb + .01, (-.455, .455), w=.82, d=.48, vol=(.029, .0265), seed=2, sheet=(mw, 0.22, ml / 2 - .02), mat=('lib_cotton', 'lib_linen@a'))
     cu = []
     for x, wd, dd, v, mt, ln, rz, sd in ((-.24, .46, .46, .0125, 'lib_velvet@c', 34, -5, 3), (.22, .46, .46, .0125, 'lib_velvet@c', 34, 6, 1), (0, .60, .32, .009, 'lib_boucle@b', 42, 1, 2)): cu += prop(fill(wd, dd, v, seed=sd, mat=mt, tris=800), x, yb - .235 - (.08 if wd > .5 else 0), h, lean=ln, rz=rz, chop=.02 if wd < .5 else 0, squash=1.35)
     th = throw(2.36, .60, [m, base] + d, lay_at(h, -.66, .03), seed=12, mat='lib_knit@c', t=.01, res=.024, tris=2000, shrink=0, big=.006, small=0, bend=.8, smooth=4)
-    save(n, mid(F, [m.m('lib_cotton')], fit(d + th + pl, x=1.098, y0=-1.103), cu), 'bed', ['king', 'upholstered', 'linen'], tints=dict(a='#c9c0b1', b='#ddd5c8', c='#8a5a44'), top=round(h, 2), proxy=800)
+    d = cull(d, [m, base] + d + th); th = cull(th, [m] + d + th); save(n, mid(F, [m.m('lib_cotton')], fit(d + th + pl, x=1.098, y0=-1.103), cu), 'bed', ['king', 'upholstered', 'linen'], tints=dict(a='#c9c0b1', b='#ddd5c8', c='#8a5a44'), top=round(h, 2), proxy=800)
 
 @model('bed_double')
 def bed_double(n):
@@ -74,9 +74,9 @@ def bed_double(n):
     F += [rod((-fw / 2 + r, yb + r, z), (fw / 2 - r, yb + r, z), .009, k) for z in (.62,)] + [rod((x, yb + r, .62), (x, yb + r, .975), .0065, k, seg=8) for x in np.linspace(-fw / 2, fw / 2, 12)[1:-1]] + [rod((-fw / 2 + r, -ml / 2 - .005, z), (fw / 2 - r, -ml / 2 - .005, z), .010, k) for z in (.255, .43)] + slats(mw, ml, .245, 'lib_oak_light', 11)
     m = mattress(mw, ml, .235, h - .235); base = rbox(fw, ml + .04, .05, z=.23)
     d = duvet(mw, ml, h, [m, base, rod((-fw / 2, -ml / 2 - .005, .43), (fw / 2, -ml / 2 - .005, .43), .016)], yf=.36, flap=.26, side=.13, foot=.10, seed=21, corner=.2, skew=-.05, mats=('lib_cotton@a', 'lib_cotton@b'), tris=9500)
-    pl = stack(h, yb, (-.325, .325), w=.62, d=.46, vol=(.0195, .018), seed=3, mat=('lib_cotton@b', 'lib_cotton@a'))
+    pl = stack(h, yb, (-.325, .325), w=.62, d=.46, vol=(.0195, .018), seed=3, sheet=(mw, 0.20, ml / 2 - .02), mat=('lib_cotton@b', 'lib_cotton@a'))
     th = throw(1.62, .50, [m, base] + d, lay_at(h, -.56, -.04), seed=22, mat='lib_knit@c', t=.009, res=.02, tris=1700, shrink=0, big=.006, small=0, bend=.8, smooth=4)
-    save(n, mid(F, [m], fit(d + th + pl, x=.722, y0=-1.10)), 'bed', ['double', 'steel', 'small'], tints=dict(a='#b9c0bd', b='#f3f1eb', c='#c98d4e'), top=round(h, 2), proxy=700)
+    d = cull(d, [m, base] + d + th); th = cull(th, [m] + d + th); save(n, mid(F, [m], fit(d + th + pl, x=.722, y0=-1.10)), 'bed', ['double', 'steel', 'small'], tints=dict(a='#b9c0bd', b='#f3f1eb', c='#c98d4e'), top=round(h, 2), proxy=700)
 
 @model('bed_platform_queen')
 def bed_platform(n):
@@ -96,8 +96,8 @@ def bed_platform(n):
             x = -x1 + t + dw * (i + .5); F += [rbox(dw - g, .019, dh - g, x=x, y=y0 + .0275, z=z + g / 2, mat=pt, bevel=.002), rbox(.16, .014, .012, x=x, y=y0 + .0105, z=z + dh - .055, mat='lib_brass', bevel=.003)]
     F.append(rbox(fw, .024, .52, y=y1 - .012, z=H, mat=w, bevel=.004)); cy = y1 - .032 - ml / 2; m = mattress(mw, ml, .20, H, mat='lib_cotton'); deck = rbox(fw, fl, .1, y=-cy, z=H - .1)
     d = duvet(mw, ml, h, [m, deck], yf=.42, flap=.30, side=.05, foot=.04, seed=31, corner=.12, skew=.04, mats=('lib_linen@a', 'lib_linen@a'), th=.042)
-    pl = stack(h, ml / 2 + .006, (-.37, .37), seed=0, lean=(20, 34), mat=('lib_cotton', 'lib_linen@a')); th = throw(1.56, .55, [m, deck] + d, lay_at(h, -.58, .06), seed=32, mat='lib_knit@c', t=.009, res=.02, tris=1700, shrink=0, big=.008, small=0, bend=.8, smooth=3)
-    B = fit([m] + d + th + pl, x=x1 - .002, y0=y0 - cy + .002, y1=y1 - cy - .024); save(n, F + group(B, y=cy), 'bed', ['queen', 'platform', 'storage', 'container'], tints=dict(a='#cdc6ba', b='#5d6b62', c='#d9a441'), top=H, proxy=800)
+    pl = stack(h, ml / 2 + .006, (-.37, .37), seed=0, sheet=(mw, 0.26, ml / 2 - .02), lean=(20, 34), mat=('lib_cotton', 'lib_linen@a')); th = throw(1.56, .55, [m, deck] + d, lay_at(h, -.58, .06), seed=32, mat='lib_knit@c', t=.009, res=.02, tris=1700, shrink=0, big=.008, small=0, bend=.8, smooth=3)
+    d = cull(d, [m, deck] + d + th); th = cull(th, [m] + d + th); B = fit([m] + d + th + pl, x=x1 - .002, y0=y0 - cy + .002, y1=y1 - cy - .024); save(n, F + group(B, y=cy), 'bed', ['queen', 'platform', 'storage', 'container'], tints=dict(a='#cdc6ba', b='#5d6b62', c='#d9a441'), top=H, proxy=800)
 
 @model('bed_single')
 def bed_single(n):
@@ -107,8 +107,8 @@ def bed_single(n):
     F += [rbox(fw - .06, .022, .22, y=yb + .022, z=.55, mat=o, bevel=.006, seg=3), rbox(fw - .06, .022, .10, y=yb + .022, z=.38, mat=o, bevel=.006), rbox(fw - .06, .022, .20, y=-ml / 2 - .03, z=.19, mat=o, bevel=.006)] + slats(mw - .04, ml, .22, o, 10)
     m = mattress(mw, ml, .21, h - .21); base = rbox(fw, ml + .1, .1, z=.2); ft = rbox(fw, .045, .46, y=-ml / 2 - .03)
     d = duvet(mw, ml, h, [m, base, ft], yf=.42, flap=.28, side=.17, foot=.0, seed=41, corner=.08, mats=('lib_cotton@a', 'lib_cotton@b'), tris=8000, skew=.05)
-    pl = stack(h, yb, (0,), w=.70, d=.47, vol=(.023, .021), seed=1, mat=('lib_cotton@b', 'lib_cotton@a'), lean=(20, 33)); th = throw(1.30, .45, [m, base] + d, lay_at(h, -.55, .05), seed=42, mat='lib_knit@c', t=.009, tris=1500, shrink=0, big=.006, small=0, bend=.8, smooth=3, fringe=.05)
-    save(n, mid(F, [m], fit(d + th, x=.524, y0=-ml / 2 - .05), pl), 'bed', ['single', 'oak'], tints=dict(a='#8fa3a8', b='#f3f0e8', c='#e2d6c2'), top=round(h, 2), proxy=600)
+    pl = stack(h, yb, (0,), w=.70, d=.47, vol=(.023, .021), seed=1, sheet=(mw, 0.26, ml / 2 - .02), mat=('lib_cotton@b', 'lib_cotton@a'), lean=(20, 33)); th = throw(1.30, .45, [m, base] + d, lay_at(h, -.55, .05), seed=42, mat='lib_knit@c', t=.009, tris=1500, shrink=0, big=.006, small=0, bend=.8, smooth=3, fringe=.05)
+    d = cull(d, [m, base] + d + th); th = cull(th, [m] + d + th); save(n, mid(F, [m], fit(d + th, x=.524, y0=-ml / 2 - .05), pl), 'bed', ['single', 'oak'], tints=dict(a='#8fa3a8', b='#f3f0e8', c='#e2d6c2'), top=round(h, 2), proxy=600)
 
 @model('bed_kid')
 def bed_kid(n):
@@ -122,10 +122,10 @@ def bed_kid(n):
     m = mattress(mw, ml, .16, h - .16); base = rbox(fw, 2 * b, .1, z=.13); wall = [rbox(.02, 1.7, .7, x=-a - .005, y=0), rbox(1, .03, .5, y=-b)]
     d = duvet(mw, ml, h, [m, base, wall[1]], yf=.26, flap=.24, side=.07, foot=-.02, seed=51, corner=.08, mats=('lib_cotton@a', 'lib_cotton@b'), tris=6500, th=.034, skew=.06)
     pl = stack(h, b - .02, (0,), w=.58, d=.40, vol=(.0145, .012), seed=2, mat=('lib_cotton@b',), lean=(38,)); cu = prop(fill(.36, .36, .0065, seed=1, mat='lib_boucle@c', tris=700), .12, b - .19, h, lean=42, rz=12, squash=1.35)
-    save(n, F + [m] + fit(d, x=.439) + pl + cu, 'bed', ['kid', 'house'], tints=dict(a='#a9bfb4', b='#f5f1e6', c='#d98c6a'), top=h, proxy=700)
+    d = cull(d, [m, base] + d); save(n, F + [m] + fit(d, x=.439) + pl + cu, 'bed', ['kid', 'house'], tints=dict(a='#a9bfb4', b='#f5f1e6', c='#d98c6a'), top=h, proxy=700)
 
 def bunk_bedding(ml, h, seed, a, b, mw=.90, side=-.015, foot=-.02, rail=None, tris=5200, lean=30, white='lib_cotton@b'):
-    m = mattress(mw, ml, .15, h - .15, mat=white, seed=seed); d = duvet(mw, ml, h, [m] + (rail or []), yf=.36, flap=.26, side=side, foot=foot, seed=seed, corner=.07, mats=(a, b), tris=tris, th=.036, skew=.05, res=.023); return [m] + d + stack(h, ml / 2 + .0, (0,), w=.66, d=.44, vol=(.018, .016), seed=seed % 4, mat=(b,), lean=(lean,), tris=1200)
+    m = mattress(mw, ml, .15, h - .15, mat=white, seed=seed); d = duvet(mw, ml, h, [m] + (rail or []), yf=.36, flap=.26, side=side, foot=foot, seed=seed, corner=.07, mats=(a, b), tris=tris, th=.036, skew=.05, res=.023); d = cull(d, [m] + d); return [m] + d + stack(h, ml / 2 + .0, (0,), w=.66, d=.44, vol=(.018, .016), seed=seed % 4, sheet=(mw, .20, ml / 2 - .02), mat=(b,), lean=(lean,), tris=1200)
 @model('bunk_bed')
 def bunk_bed(n):
     """Timber bunk with a ladder at the right of the foot end and two different covers."""
@@ -160,7 +160,7 @@ def bunk_built_in(n):
     mw, ml = .86, 1.96
     for h, sd, c in ((h1, 71, 'lib_cotton@a'), (h2, 72, 'lib_cotton@c')): B += fit([p.at(y=.012) for p in R(bunk_bedding(ml, h, sd, c, 'lib_cotton', mw=mw, side=-.02, foot=-.03, lean=26, white='lib_cotton'))], x=.996, y0=-D / 2 + .026, y1=D / 2 - .014)
     for z, zt in ((h1 + .06, h2 - .205), (h2 + .28, H - .045)):
-        F.append(rod((-x + t, -D / 2 + .05, zt), (x - t, -D / 2 + .05, zt), .006, 'lib_brass', seg=8)); B.append(curtain(.24, zt - z, zt, seed=int(z * 10), mat='lib_linen@b', x=-x + t + .13, y=-D / 2 + .055, tris=1500, flat=.62, amp=.032))
+        F.append(rod((-x + t, -D / 2 + .05, zt), (x - t, -D / 2 + .05, zt), .006, 'lib_brass', seg=8)); B.append(curtain(.21, zt - z, zt, seed=int(z * 10), mat='lib_linen@b', x=-x + t + .165, y=-D / 2 + .055, tris=1500, flat=.62, amp=.032))
     save(n, group(F + B, y=.010), 'bed', ['bunk', 'built-in', 'kids'], tints=dict(a='#5f7f86', b='#b7b29f', c='#c9835c'), top=h1, proxy=1100)
 
 @model('murphy_queen')
@@ -174,8 +174,8 @@ def murphy_queen(n):
     F += [sweep(curve([(s * .55, -ml / 2 + .10, h - .25), (s * .55, -ml / 2 + .06, .10), (s * .55, -ml / 2 + .055, .012), (s * .40, -ml / 2 + .055, .012)], 14), .012, 'lib_steel_black', seg=8) for s in (-1, 1)] + [rod((-.41, -ml / 2 + .055, .012), (.41, -ml / 2 + .055, .012), .012, 'lib_steel_black')]
     m = mattress(mw, ml, .22, h - .22); base = rbox(mw + .06, ml, .11, z=h - .235); 
     d = duvet(mw, ml, h, [m, base], yf=.30, flap=.30, side=.13, foot=.13, skew=-.04, seed=81, corner=.16, mats=('lib_linen@a', 'lib_cotton@c'))
-    pl = stack(h, back - .02, (-.36, .36), w=.68, d=.46, vol=(.022, .020), seed=2, mat=('lib_cotton@c', 'lib_linen@a'), lean=(20, 33))
-    save(n, mid(F, [m.m('lib_cotton@c')], fit(d + pl, x=W / 2 - .002, y0=back - 2.198)), 'bed', ['queen', 'murphy', 'wall bed'], tints=dict(a='#bfb6a6', b='#8b9a8c', c='#f2efe8'), top=round(h, 2), proxy=900)
+    pl = stack(h, back - .02, (-.36, .36), w=.68, d=.46, vol=(.022, .020), seed=2, sheet=(mw, 0.14, ml / 2 - .02), mat=('lib_cotton@c', 'lib_linen@a'), lean=(20, 33))
+    d = cull(d, [m, base] + d); save(n, mid(F, [m.m('lib_cotton@c')], fit(d + pl, x=W / 2 - .002, y0=back - 2.198)), 'bed', ['queen', 'murphy', 'wall bed'], tints=dict(a='#bfb6a6', b='#8b9a8c', c='#f2efe8'), top=round(h, 2), proxy=900)
 
 @model('daybed')
 def daybed(n):
@@ -185,7 +185,7 @@ def daybed(n):
         for y, hh in ((-b, .62), (b, .74)): F.append(rbox(.045, .045, hh, x=s * a, y=y, mat=o, bevel=.012, seg=3))
         F += [rbox(.028, D - .09, .035, x=s * a, z=.565, mat=o, bevel=.010, seg=3), rbox(.026, D - .08, .09, x=s * a, z=.19, mat=o, bevel=.004)] + [rbox(.016, .022, .30, x=s * a, y=y, z=.275, mat=o, bevel=.004) for y in np.linspace(-b + .12, b - .12, 6)]
     F += [rbox(L - .09, .026, .09, y=s * b, z=.19, mat=o, bevel=.004) for s in (-1, 1)] + [rbox(L - .08, .028, .045, y=b, z=.68, mat=o, bevel=.010, seg=3)] + [rbox(.022, .016, .42, x=x, y=b, z=.275, mat=o, bevel=.004) for x in np.linspace(-a + .11, a - .11, 17)]
-    M = group(boxcushion(L - .11, D - .10, .19, seed=4, mat='lib_linen@a', tris=4200, res=.03, piping=(.004, 90), crown=.016), z=.255)
+    M = group(boxcushion(L - .11, D - .10, .19, seed=4, mat='lib_linen@a', tris=4200, res=.03, piping=(.004, 90), crown=.010, bulge=1.0), z=.255)
     top = .255 + .205; B = []
     for i, x in enumerate((-.62, 0, .62)): B += prop(fill(.62, .46, .024, seed=i, mat='lib_linen@a', tris=1200, res=.015), x, b - .02, top - .015, lean=15, rz=(-2, 1, 2)[i], squash=1.3, chop=.012)
     from m_sofas import scatter

@@ -223,7 +223,7 @@ def write_glb(path, parts, colours):
     for mat, L in by.items():
         P = np.concatenate([p.V[p.F].reshape(-1, 3) for p in L]); N = np.concatenate([p.N.reshape(-1, 3) for p in L]); U = np.concatenate([p.UV.reshape(-1, 2) for p in L])
         P = np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); N = np.stack([N[:, 0], N[:, 2], -N[:, 1]], 1); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); U = np.stack([U[:, 0], 1 - U[:, 1]], 1)
-        X = np.concatenate([np.round(P, 5), np.round(N, 3), np.round(U, 4)], 1).astype(np.float32); K, inv = np.unique(X, axis=0, return_inverse=True); I = inv.reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]
+        X = np.concatenate([np.round(P, 5), np.round(N, 3), np.round(U, 4)], 1).astype(np.float32); K, inv = np.unique(X, axis=0, return_inverse=True); I = inv.reshape(-1, 3); I = I[np.linalg.norm(np.cross(K[I[:, 1], :3].astype(float) - K[I[:, 0], :3], K[I[:, 2], :3].astype(float) - K[I[:, 0], :3]), axis=1) > 1e-10]
         K = K.copy(); nn = K[:, 3:6]; K[:, 3:6] = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); prims.append(dict(attributes=dict(POSITION=acc(K[:, :3].copy(), 5126, 'VEC3', 34962), NORMAL=acc(K[:, 3:6].copy(), 5126, 'VEC3', 34962), TEXCOORD_0=acc(K[:, 6:].copy(), 5126, 'VEC2', 34962)), indices=acc(I.reshape(-1).astype(np.uint32), 5125, 'SCALAR', 34963), material=len(mats)))
         c, rough, metal = colours(mat); mats.append(dict(name=mat, pbrMetallicRoughness=dict(baseColorFactor=[*c, 1], metallicFactor=metal, roughnessFactor=rough)))
     j = dict(asset=dict(version='2.0', generator='container soft'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, name=os.path.basename(path)[:-4])], meshes=[dict(primitives=prims)], materials=mats, accessors=accs, bufferViews=views, buffers=[dict(byteLength=sum(len(b) for b in bins))])
@@ -232,6 +232,8 @@ def write_glb(path, parts, colours):
 def save(name, parts, category, tags=(), anchor='floor', tints=None, proxy=None, centre=False, **extra):
     parts = [q for p in parts for q in (p if isinstance(p, list) else [p])]; tints = tints or {}
     if centre: lo = np.min([p.lo for p in parts], 0); hi = np.max([p.hi for p in parts], 0); d = -(lo + hi) / 2; d[2] = -lo[2] if centre == 'z' else 0; parts = [p.at(*d) for p in parts]
+    if anchor in ('floor', 'counter'):
+        for p in parts: p.V[:, 2] = np.maximum(p.V[:, 2], 0)
     def colours(mat):
         base, _, slot = mat.partition('@'); s = base.replace('lib_', ''); c = tints.get(slot) or PLAIN.get(s, '#b8b2a6'); metal = 1 if s in ('brass', 'chrome', 'steel_brushed', 'copper') else 0; return srgb(c), .35 if metal else .8, metal
     write_glb(os.path.join(RAW, name + '.glb'), parts, colours); lo = np.min([p.lo for p in parts], 0); hi = np.max([p.hi for p in parts], 0)
