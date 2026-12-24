@@ -67,6 +67,12 @@ fn look(n: &str, h: &House, tris: &[[Vec3; 3]], what: &dyn Fn(u32) -> (String, b
             if holes > all / 1000 { bad.push(format!("{n}: {holes} of {all} drops fall through the roof of {}, one at {at:.3}", c.id)); } } }
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+#[test] fn no_lamp_hangs_in_a_stair_well() {
+    let lib = library(); let mut bad = vec![]; let mut seen = 0;
+    for (n, d) in designs() { let h = build(&d, &lib); for w in container_core::outside::wells(&d, &lib) { seen += 1; for it in h.items.iter().filter(|i| i.m == "downlight" && i.room >= 0) { let p = Mat4::from_cols_array(&it.mat).w_axis.truncate(); let Some(c) = d.container(&d.rooms[it.room as usize].c) else { continue }; if d.items.iter().any(|i| i.m == "downlight" && (i.p[0] - p.x).abs() < 0.01 && (i.p[2] - p.z).abs() < 0.01) { continue; } // placed by the author: the checker's business
+        if (c.y - w.low).abs() < 0.1 && p.x > w.r[0] && p.x < w.r[2] && p.z > w.r[1] && p.z < w.r[3] { bad.push(format!("{n}: a downlight at {p:.2}")); } } } }
+    assert!(seen > 3, "no stair wells found"); assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
 #[test] fn openings_have_glass_and_frames() {
     let lib = library(); let mut bad = vec![];
     for (n, d) in designs() { let h = build(&d, &lib); let near = |lo: Vec3, hi: Vec3, f: &dyn Fn(&Key) -> bool| h.b.parts.iter().filter(|(k, _)| f(k)).map(|(_, b)| b.idx.chunks(3).filter(|t| { let c = t.iter().map(|&i| Vec3::from_slice(&b.pos[i as usize * 3..])).sum::<Vec3>() / 3.0; c.cmpge(lo).all() && c.cmple(hi).all() }).count()).sum::<usize>();
