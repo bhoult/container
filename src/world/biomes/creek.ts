@@ -14,7 +14,7 @@ import { Around, Grab, openWater, waterMesh } from '../water-surface';
 import type { BiomeDef, BuildEnv } from './types';
 import type { Home } from '../../house/home';
 import type { Place } from '../scatter';
-import type { Plot } from '../plot';
+import { Way, type Plot } from '../plot';
 import { groundColor, SNOWY } from './util';
 
 const NONE = -Infinity;
@@ -26,6 +26,16 @@ export async function creek(mirrored = false): Promise<BiomeDef> {
   const ground = (x: number, z: number) => { const u = clamp((x - gx0) / gd, 0, gn - 1.001), v = clamp((z - z0) / gd, 0, gn - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * gn + i; return dec((G[o] * (1 - a) + G[o + 1] * a) * (1 - b) + (G[o + gn] * (1 - a) + G[o + gn + 1] * a) * b); };
   const waterAt = (x: number, z: number) => { if (!inside(x, z)) return NONE; const i = Math.round((x - x0) / d), j = Math.round((z - z0) / d), w = W[j * n + i]; if (!w) return NONE; const y = dec(w); return y > ground(x, z) - 0.02 ? y : NONE; };
   const toPath = (x: number, z: number, out?: number[]) => { let b = 1e9, k = 0, t = 0; for (let i = 0; i < path.length - 4; i += 4) { const ax = path[i], az = path[i + 1], bx = path[i + 4] - ax, bz = path[i + 5] - az; const s = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)); const e = (x - ax - bx * s) ** 2 + (z - az - bz * s) ** 2; if (e < b) { b = e; k = i; t = s; } } const r = Math.sqrt(b); if (out) { const bx = path[k + 4] - path[k], bz = path[k + 5] - path[k + 1]; out[0] = k / 4 + t; out[1] = r * Math.sign(bx * (z - path[k + 1]) - bz * (x - path[k])); } return r; };
+
+  // The bank behind the bench is eased in its steepest corner, where snow would not lie and the rock showed as a smear.
+  { const R = 14, cut = (u: number, z: number) => smooth(0, 10, u) * smooth(42, 34, u) * smooth(-37, -31, z) * smooth(-9, -13, z); let a = Float32Array.from(G, dec);
+    const i0 = Math.max(R, Math.floor(((mirrored ? -43 : -1) - gx0) / gd)), i1 = Math.min(gn - R - 1, i0 + 44 / gd), j0 = Math.max(R, Math.floor((-38 - z0) / gd)), j1 = j0 + 30 / gd;
+    for (let n2 = 0; n2 < 2; n2++) for (const st of [1, gn]) { const b = a.slice(); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { let q = 0; const o = j * gn + i; for (let k = -R; k <= R; k++) q += a[o + k * st]; b[o] = q / (2 * R + 1); } a = b; }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = j * gn + i, m = cut((gx0 + i * gd) * fl, z0 + j * gd); if (m > 0) G[o] = Math.round((mix(dec(G[o]), a[o], m) - P.ylo) / P.yk); } }
+  // The drive comes up the valley along the foot of the bank, level across.
+  const drive: [number, number, number][] = [[160, 40], [134, 34], [110, 27], [92, 22], [78, 17], [64, 12.5], [52, 9], [40, 7.4], [28, 7], [18, 6.9], [10, 6.6]].map(([x, z]) => [x * fl, z, 1.4]);
+  { const line = new Way(drive).s, zc: number[] = [], hc: number[] = []; for (let i = 0; i < gn; i++) { const u = (gx0 + i * gd) * fl; let c = NaN; if (u > 20 && u < 56) for (let k = 0; k < line.length - 3; k += 3) { const a = line[k] * fl, b = line[k + 3] * fl; if (u <= a && u > b) c = mix(line[k + 1], line[k + 4], (a - u) / (a - b)); } zc.push(c); hc.push(c === c ? ground(gx0 + i * gd, c) : 0); }
+    for (let i = 0; i < gn; i++) { if (zc[i] !== zc[i]) continue; let q = 0, c = 0; for (let k = -14; k <= 14; k++) if (zc[i + k] === zc[i + k] && i + k >= 0 && i + k < gn) { q += hc[i + k]; c++; } const u = (gx0 + i * gd) * fl, h = q / c; for (let j = Math.floor((zc[i] - 5.5 - z0) / gd); j <= (zc[i] + 5.5 - z0) / gd; j++) { const o = j * gn + i, m = smooth(5.2, 1.8, Math.abs(z0 + j * gd - zc[i])) * smooth(20, 26, u); G[o] = Math.round((mix(dec(G[o]), h, m) - P.ylo) / P.yk); } } }
 
   // In front of the home the creek has laid down a low gravel bar: one gentle slope from the bench to the water, open to the view from the rooms; left and right of it the bank is steep. (G and rocks are copies: the pack is kept and used again.)
   const at0 = [0, 0]; toPath(0, 0, at0); const ours = Math.sign(at0[1]);
@@ -72,7 +82,7 @@ export async function creek(mirrored = false): Promise<BiomeDef> {
         }
       }
       if (ow2 < 50.) { float n1 = (s.fine.x - .5) * .16; float wb = smoothstep(.17, .03, ow2 + n1), un = smoothstep(.015, -.03, ow2); vec3 bc, bo; vec2 bn; if (un > 0.) { gLayer(1, s, dx, dy, bc, bn, bo); bc *= mix(vec3(1.), vec3(.95, .9, .62), smoothstep(.35, .7, s.fine.w)); g.albedo = mix(g.albedo, bc, un); g.n = normalize(mix(g.n, n + vec3(bn.x, 0., bn.y) * 1.3, un)); g.snow *= 1. - un; g.ao = mix(g.ao, bo.r, un); } g.albedo *= mix(1., .48, wb * (1. - g.snow)); g.rough = mix(g.rough, .32, wb * (1. - g.snow)); g.puddle *= 1. - un; }`.replace(/ow2/g, 'overWater(s.p)'),
-    way: () => [[46 * fl, -44, 1.4], [32 * fl, -26, 1.4], [23 * fl, -9, 1.4], [15 * fl, 3, 1.5], [10 * fl, 6.6, 1.4]], footpath: 0.6,
+    way: () => drive, footpath: 0.6,
     scatter: [
       { plants: ['fir_a', 'fir_b', 'fir_c', 'fir_d', 'pine_d'], share: [1, 1, 1, 0.8, 0.35], spacing: 5.2, to: 150, from: 14, house: 8, path: 2.6, scale: [0.62, 1.1], lean: 2, solid: 0.3, crown: true, slope: 1, density: (x, z, p) => trees(x, z, p.r) * free(x, z, 2.8) * (1 - 0.85 * aspens(x, z)) },
       { plants: ['aspen_a', 'aspen_b', 'aspen_c'], share: [1, 1, 0.8], spacing: 3.6, to: 120, from: 13, house: 7, path: 2, scale: [0.6, 1.05], lean: 3, solid: 0.2, crown: true, slope: 0.8, density: (x, z, p) => 0.8 * (1 - open(x, z)) * aspens(x, z) * smooth(2.6, 4.2, toPath(x, z)) * free(x, z, 2.3) * (1 - 0.8 * corridor(x, z)) },
