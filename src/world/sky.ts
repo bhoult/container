@@ -49,7 +49,7 @@ const weights = (x: number, y: number, z: number) => { let t = Math.min(1, Math.
 export function summarise(s: Sky, rot: number, ground: THREE.Color, tint: THREE.Color, sun: THREE.Color, sunY: number): THREE.Color[] {
   const a = lowSky(s), sums = Array.from({ length: 5 }, () => [0, 0, 0, 0]), up = [0, 0, 0], c = [0, 0, 0];
   for (let y = 0; y < LOW_H; y++) { const el = (y + 0.5) / LOW_H * Math.PI / 2, sy = Math.sin(el), cy = Math.cos(el), sa = cy * (Math.PI / 2 / LOW_H) * (2 * Math.PI / LOW_W), g = cover(sy, tint), t = [1 + (tint.r - 1) * g, 1 + (tint.g - 1) * g, 1 + (tint.b - 1) * g]; for (let x = 0; x < LOW_W; x++) { const ph = ((x + 0.5) / LOW_W - 0.5) * 2 * Math.PI; lowAt(a, rot, x, y, c); const k = weights(Math.cos(ph) * cy, sy, Math.sin(ph) * cy); for (let j = 0; j < 3; j++) { c[j] *= t[j]; up[j] += c[j] * sy * sa; } for (let q = 0; q < 5; q++) if (k[q] > 0) { const m = k[q] * sa, S = sums[q]; S[0] += c[0] * m; S[1] += c[1] * m; S[2] += c[2] * m; S[3] += m; } } }
-  const out = sums.map(q => new THREE.Color(q[0] / (q[3] || 1), q[1] / (q[3] || 1), q[2] / (q[3] || 1))); const e = new THREE.Color(up[0], up[1], up[2]).add(sun.clone().multiplyScalar(Math.max(0, sunY))); out.push(e.multiply(ground).multiplyScalar(1 / Math.PI)); return out;
+  const out = sums.map(q => new THREE.Color(q[0] / (q[3] || 1), q[1] / (q[3] || 1), q[2] / (q[3] || 1))); const e = new THREE.Color(up[0], up[1], up[2]).add(sun.clone().multiplyScalar(0.22 + 0.78 * Math.max(0, sunY))); /* things that stand upright catch a low sun */ out.push(e.multiply(ground).multiplyScalar(1 / Math.PI)); return out;
 }
 
 // ---------------------------------------------------------------- the dome
