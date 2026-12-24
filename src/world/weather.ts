@@ -7,7 +7,7 @@ import { around, falling as rainNow, melt } from '../engine/surface-weather';
 import { shared } from '../engine/lighting';
 import { veg } from './veg-material';
 import { setWaterWeather } from './water';
-import { air, Falling, MAX_LAMPS } from './weather-fall';
+import { air, Falling, MAX_LAMPS, MAX_ROOMS } from './weather-fall';
 import { GlassWeather } from './weather-glass';
 import { Shelter, WX_LAYER } from './weather-shelter';
 import { DEPTH, SnowLayer } from './weather-snow';
@@ -18,7 +18,7 @@ export class Precipitation implements PrecipitationLike {
   shelter: Shelter; fall = new Falling(); glass: GlassWeather; snow: SnowLayer; private home: Home | null = null; private panes: { p: THREE.Vector3; n: THREE.Vector3; area: number; room: number }[] = []; private outs: { p: THREE.Vector3; c: THREE.Color }[] = []; private pits: THREE.Vector3[] = []; private t = 0; private lampAge = 0;
   constructor(private ctx: Ctx) { this.shelter = new Shelter(ctx.renderer); this.glass = new GlassWeather(ctx.renderer); this.snow = new SnowLayer(this.shelter); this.snow.onEaves = e => this.eaves(e); ctx.scene.add(this.fall.group, this.snow.group); ctx.camera.layers.enable(WX_LAYER); }
   setHome(h: Home | null) {
-    this.home = h; this.panes = []; this.outs = []; this.pits = (h?.info.lamps ?? []).filter(l => l.fire && (l.room < 0 || h!.info.rooms[l.room]?.outdoor)).slice(0, 3).map(l => new THREE.Vector3(...l.p)); this.glass.setHome(h); this.snow.setHome(h); this.fall.setEaves(null); if (!h) { this.shelter.set(null); return; } this.shelter.set(h.group);
+    this.home = h; this.panes = []; this.outs = []; this.pits = (h?.info.lamps ?? []).filter(l => l.fire && (l.room < 0 || h!.info.rooms[l.room]?.outdoor)).slice(0, 3).map(l => new THREE.Vector3(...l.p)); this.glass.setHome(h); this.snow.setHome(h); this.fall.setEaves(null); const dry = (h?.info.rooms ?? []).filter(r => !r.outdoor).slice(0, MAX_ROOMS); air.uRoomN.value = dry.length; dry.forEach((r, i) => { air.uRoomA.value[i].set(...r.lo); air.uRoomB.value[i].set(...r.hi); }); if (!h) { this.shelter.set(null); return; } this.shelter.set(h.group);
     for (const q of h.info.panes) { const a = new THREE.Vector3(...q.a), b = new THREE.Vector3(...q.b), d = b.clone().sub(a); const w = Math.hypot(d.x, d.z); this.panes.push({ p: a.clone().add(b).multiplyScalar(0.5), n: new THREE.Vector3(...q.n), area: Math.abs(w * d.y), room: q.room }); }
     for (const l of h.info.lamps) if (!l.fire && (l.room < 0 || h.info.rooms[l.room]?.outdoor)) this.outs.push({ p: new THREE.Vector3(...l.p), c: new THREE.Color(1, 0.72, 0.42).multiplyScalar(l.lm * LUX / (4 * Math.PI)) });
   }
@@ -34,7 +34,7 @@ export class Precipitation implements PrecipitationLike {
   /** The snow layer and the eaves for the drips: made when the first weather comes that needs them. */
   private async layer() { const s = this.ctx.state; if (this.home && (s.season === 'winter' || s.weather === 'rain')) await this.snow.build(this.home, settings(this.ctx).extras); }
   /** Drips let go every few centimetres along the eaves, more where the edge collects water. */
-  private eaves(e: Float32Array) { const p: number[] = []; for (let i = 0; i < e.length; i += 7) { if (e[i + 5] < 0.35) continue; const r = Math.sin(e[i] * 91.7 + e[i + 2] * 57.3) * 43758.5, h = r - Math.floor(r); if (h > (e[i + 1] > 2 ? 0.28 : 0.08)) continue; p.push(e[i] + e[i + 3] * 0.006, e[i + 1] - 0.012, e[i + 2] + e[i + 4] * 0.006, h * 37 % 1); } this.fall.setEaves(new Float32Array(p.slice(0, 4 * 1300))); }
+  private eaves(e: Float32Array) { const p: number[] = []; for (let i = 0; i < e.length; i += 7) { if (e[i + 5] < 0.35) continue; const r = Math.sin(e[i] * 91.7 + e[i + 2] * 57.3) * 43758.5, h = r - Math.floor(r); if (h > (e[i + 1] > 2 ? 0.28 : 0.08)) continue; p.push(e[i] + e[i + 3] * 0.006, e[i + 1] - 0.012, e[i + 2] + e[i + 4] * 0.006, h * 37 % 1, e[i + 1] - e[i + 5] < 0.02 ? -1000 : e[i + 1] - e[i + 5]); } this.fall.setEaves(new Float32Array(p.slice(0, 5 * 1300))); }
   update(dt: number, c: Conditions) {
     this.t += dt; this.shelter.update(Math.min(dt, 0.05)); const { camera, state } = this.ctx, on = !state.wire; const u = veg.uWind.value, L = Math.hypot(u.x, u.y) || 1, gust = 1 + 0.22 * Math.sin(this.t * 0.7) * Math.sin(this.t * 0.31 + 1), sp = c.wind * 5; const wx = u.x / L * sp, wz = u.y / L * sp; rainNow.uRain.value = c.rain; around.uAround.value.fromArray(AROUND[state.biome]); setWaterWeather(c.rain, u.x / L * c.wind, u.y / L * c.wind);
     if (Math.max(c.rain, c.snowfall, c.wet, c.snow) > 0.004) { const s = c.rain >= c.snowfall ? 7.5 : 0.95 / 0.55; this.shelter.setSlope(wx / s, wz / s); air.uTime.value = shared.time.value; for (let i = 0; i < 6; i++) air.uSky.value[i].copy(c.light.sky[i]); const hpx = this.ctx.renderer.domElement.height || 1080; air.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / hpx; if ((this.lampAge += dt) > 0.25 || dt > 0.015) { this.lampAge = 0; this.lamps(c); } }
