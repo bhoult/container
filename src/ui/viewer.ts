@@ -8,7 +8,7 @@ import { axo } from './axo';
 import { hearts, PlanView } from './facts';
 import { settingPicker, settingText, type Picker } from './setting';
 import { outside, roomSize } from './compare';
-import { bedsText, costText, ft2, ftin, m2, makeup, rectArea, type Design, type Summary } from './summary';
+import { bedsText, COST_NOTE, costText, ft2, ftin, m2, makeup, rectArea, type Design, type Summary } from './summary';
 
 const MODES: [Mode, string, string][] = [['tour', 'Tour', 'Follow the tour'], ['walk', 'Walk', 'Walk around at eye height'], ['orbit', 'Orbit', 'Turn around the home from outside'], ['fly', 'Fly', 'Fly anywhere']]; const SPEEDS = [0.5, 1, 1.5, 2];
 const INKS: [string, string][] = [['Structure', '#d3e8ff'], ['Windows and doors', '#ffc877'], ['Furniture', '#ff9d86'], ['Lamps', '#ffe9a8'], ['Plants', '#7fdca4'], ['Land', '#4d7fae'], ['Water', '#45c8ea']]; // as in src/engine/wireframe.ts
@@ -95,7 +95,7 @@ export class Viewer {
     const rooms = d.rooms.filter(r => !r.outdoor), out = d.rooms.filter(r => r.outdoor); const li = (r: Design['rooms'][number]) => h('li', null, h('button', { type: 'button', class: 'text', onclick: () => { this.see(); this.dir.goRoom(r.id); } }, r.name), h('span', null, roomSize(r)), h('span', null, ft2(rectArea(r.rect))));
     const act = (n: string, label: string, f: (e: Event) => void) => h('button', { type: 'button', class: 'text', onclick: f }, icon(n), label);
     this.about.replaceChildren(h('div', { class: 'intro' }, h('h3', null, s.name), h('p', null, s.description)), h('figure', { class: 'drawing', role: 'img', 'aria-label': makeup(s) }, svg(axo(s, Math.min(1, 15 / (s.size[0] * 0.88 + s.size[1] * 0.48)), 'rem'))),
-      h('dl', { class: 'facts2' }, ([['Built from', makeup(s)], ['Floor area', `${ft2(s.area)}, ${m2(s.area)}`], ['Bedrooms', `${bedsText(s)}${s.sleeps ? `, sleeps ${s.sleeps}` : ''}`], ['Bathrooms', String(s.baths)], ['Outside', `${outside(s)}, ${ftin(s.size[2])} high`], ...(s.outdoor ? [['Decks', `${ft2(s.outdoor)}, ${m2(s.outdoor)}`]] : []), ['Rough cost', costText(s.cost)]] as [string, string][]).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+      h('dl', { class: 'facts2' }, ([['Built from', makeup(s)], ['Floor area', `${ft2(s.area)}, ${m2(s.area)}`], ['Bedrooms', `${bedsText(s)}${s.sleeps ? `, sleeps ${s.sleeps}` : ''}`], ['Bathrooms', String(s.baths)], ['Outside', `${outside(s)}, ${ftin(s.size[2])} high`], ...(s.outdoor ? [['Decks', `${ft2(s.outdoor)}, ${m2(s.outdoor)}`]] : []), ['Rough cost', costText(s.cost)]] as [string, string][]).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])), ...(s.cost ? [h('p', { class: 'note' }, COST_NOTE)] : []),
       h('h3', null, 'Rooms'), h('ul', { class: 'rooms' }, rooms.map(li)), ...(out.length ? [h('h3', null, 'Outdoors'), h('ul', { class: 'rooms' }, out.map(li))] : []), h('div', { class: 'acts' }, act('save', 'Save a picture', () => void this.save()), act('link', 'Copy a link', e => void this.copy(e.currentTarget as HTMLElement)), act('full', 'Full screen', () => this.full()), act('back', 'Previous home', () => this.ui.step(-1)), act('next', 'Next home', () => this.ui.step(1)), act('keys', 'Keys', () => this.panel('help')))); this.about.scrollTop = 0;
   }
   private say(b: HTMLElement, t: string) { const n = b.lastChild!; const was = n.textContent; n.textContent = t; setTimeout(() => { n.textContent = was; }, 2200); }
