@@ -12,7 +12,7 @@ import { veg, VEG_WIND, type VegTag } from '../world/veg-material';
 import type { BakeOut, GeoJob, Placed } from './wire-worker';
 
 const KIND = { structure: 0, opening: 1, furniture: 2, plant: 3, land: 4, water: 5, lamp: 6, rock: 7 };
-const INK = ['#d3e8ff', '#ffc877', '#ff9d86', '#7fdca4', '#4d7fae', '#45c8ea', '#ffe9a8', '#8fa9c4']; // line colour by kind of thing
+const INK = ['#d3e8ff', '#ffc877', '#ff9d86', '#7fdca4', '#5b93c8', '#45c8ea', '#ffe9a8', '#8fa9c4']; // line colour by kind of thing
 const TINT = ['#22405f', '#4a4030', '#4a3140', '#1d4437', '#10243a', '#0d3a50', '#5c5230', '#223346']; // the same for surfaces, added faintly to the paper
 const BUILT = new Set(['container', 'stairs', 'foundation', 'structure', 'service', 'path']); // models that are part of the building
 const SECONDS = 0.85;
@@ -51,11 +51,11 @@ void main(){
   float s1 = dot(n1, eye), s2 = dot(n2, eye); bool outline = !open && s1 * s2 < 0.; float piece = dec(C.y >> 8) * sc / dist * uRes.y * projectionMatrix[1][1] * .5 / uPx; // radius of the loose piece in pixels
   int kind = uKind < 0 ? int(C.z) : uKind; bool grows = kind == ${KIND.plant}, land = kind == ${KIND.land} || kind == ${KIND.water};
   float mesh = mix(.24, .46, fold) * smoothstep(2.5, 14., g), sharp = (open || fold >= 1.) ? .92 * smoothstep(.8, 5., g) : 0., al = max(mesh, sharp); if (outline) al = max(al, .85);
-  al *= smoothstep(.8, 7., piece); if (grows) al = (uLeafy > 0. ? .5 : outline ? .8 : .45) * smoothstep(.7, 7., g) * mix(1., .42, smoothstep(8., 55., dist)); if (land) al = mix(.5, .3, fold) * smoothstep(1.5, 14., g);
+  al *= smoothstep(.8, 7., piece); if (grows) al = (uLeafy > 0. ? .5 : outline ? .8 : .45) * smoothstep(.7, 7., g) * mix(1., .42, smoothstep(8., 55., dist)); if (land) al = mix(.62, .4, fold) * smoothstep(1.5, 13., g);
   al *= fade * mix(1., .4, smoothstep(25., 260., dist)); if (al < .012) return;
   float w = (sharp > .3 || outline ? mix(1.05, 1.5, smoothstep(40., 4., dist)) : .95) * uPx; float hw = w * .5, ext = hw + 1.;
   vec2 s = sp + q * side * ext + d * (end ? .4 : -.4) * w; gl_Position = vec4(s / (.5 * uRes), cp.z / cp.w, 1.); // already divided: everything is then linear on the screen
-  vS = side * ext; vH = hw; vQ = q; vA = al; vC = uInk[kind]; vHid = kind == ${KIND.structure} || kind == ${KIND.opening} ? .2 : kind == ${KIND.furniture} || kind == ${KIND.lamp} ? .3 : land ? .0 : .22;
+  vS = side * ext; vH = hw; vQ = q; vA = al; vC = uInk[kind]; vHid = kind == ${KIND.structure} || kind == ${KIND.opening} ? .2 : kind == ${KIND.furniture} || kind == ${KIND.lamp} ? .2 : land ? .0 : .22;
 }`;
 const LIN = /* glsl */`uniform vec2 uZ; float lin(float z){ return uZ.x * uZ.y / (uZ.y - z * (uZ.y - uZ.x)); }`; // depth buffer value to distance along the view; uZ = near, far
 const fragment = /* glsl */`

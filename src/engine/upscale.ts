@@ -1,13 +1,17 @@
 // Last step of the picture: takes the finished image at the internal size and draws it on the canvas at the screen's size, keeping edges sharp.
 // The upscale follows the edges of the image (after AMD's FidelityFX Super Resolution 1, MIT licence); at full size only the light sharpening is left.
-// Input: linear display colour (0..1). Output: sRGB. Film grain is added here, at the screen's own pixel size.
+// Input: linear display colour (0..1), or its square roots with `rooted`. Output: sRGB. Film grain is added here, at the screen's own pixel size.
 import * as THREE from 'three';
 import { Pass } from 'postprocessing';
 
 const frag = /* glsl */`
 uniform sampler2D tIn; uniform vec2 inSize, outSize; uniform float sharp, grain, time;
 ivec2 hi;
+#ifdef ROOTED
+vec3 T(ivec2 p){ return texelFetch(tIn, clamp(p, ivec2(0), hi), 0).rgb; }
+#else
 vec3 T(ivec2 p){ return sqrt(clamp(texelFetch(tIn, clamp(p, ivec2(0), hi), 0).rgb, 0., 1.)); }
+#endif
 float L(vec3 c){ return c.g + .5 * (c.r + c.b); }
 void corner(inout vec2 dir, inout float len, float w, float a, float b, float c, float d, float e){
   vec2 m = max(max(abs(vec2(d - c, e - c)), abs(vec2(c - b, c - a))), 1e-5), s = vec2(d - b, e - a); dir += s * w; vec2 l = clamp(abs(s) / m, 0., 1.); len += dot(l * l, vec2(w));
@@ -38,9 +42,11 @@ void main(){
 
 export class UpscalePass extends Pass {
   /** 0 to 1. */ sharp = 0.5; /** strength of the film grain, about 0.006 */ grain = 0;
+  /** The input holds square roots of the colour (fits 10 bits, and saves taking 12 roots per pixel). */
+  get rooted() { return 'ROOTED' in (this.fullscreenMaterial as THREE.ShaderMaterial).defines; } set rooted(v: boolean) { const m = this.fullscreenMaterial as THREE.ShaderMaterial; if (v === this.rooted) return; if (v) m.defines.ROOTED = ''; else delete m.defines.ROOTED; m.needsUpdate = true; }
   constructor() {
     super('Upscale'); this.needsSwap = false;
-    this.fullscreenMaterial = new THREE.ShaderMaterial({ name: 'Upscale', depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tIn: { value: null }, inSize: { value: new THREE.Vector2() }, outSize: { value: new THREE.Vector2() }, sharp: { value: 0.5 }, grain: { value: 0 }, time: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: frag });
+    this.fullscreenMaterial = new THREE.ShaderMaterial({ name: 'Upscale', defines: {}, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tIn: { value: null }, inSize: { value: new THREE.Vector2() }, outSize: { value: new THREE.Vector2() }, sharp: { value: 0.5 }, grain: { value: 0 }, time: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: frag });
   }
   override render(r: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget | null, output: THREE.WebGLRenderTarget | null, dt = 0.016) {
     const u = (this.fullscreenMaterial as THREE.ShaderMaterial).uniforms; u.tIn.value = input!.texture; u.inSize.value.set(input!.width, input!.height); const canvas = this.renderToScreen || !output; canvas ? r.getDrawingBufferSize(u.outSize.value) : u.outSize.value.set(output!.width, output!.height); u.sharp.value = this.sharp; u.grain.value = this.grain; u.time.value = (u.time.value + dt) % 97;
