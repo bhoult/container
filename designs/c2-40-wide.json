@@ -7,8 +7,8 @@
  "containers": [ {"id":"A","size":40,"x":-6.096,"z":-2.438,"y":0.45,"dir":"x"}, {"id":"B","size":40,"x":-6.096,"z":0,"y":0.45,"dir":"x","clad":[{"side":"south","set":"cedar_clad","span":[-2.45,0.75],"boards":"vertical"}]} ],
  "openings": [
   {"c":"A","side":"south","type":"open","span":[-0.80,5.79],"head":2.35,"style":"beam"},
-  {"c":"A","side":"south","type":"door","span":[-3.30,-2.56],"head":2.05,"style":"panel"},
-  {"c":"A","side":"south","type":"door","span":[-1.80,-1.05],"head":2.05,"style":"panel"},
+  {"c":"B","side":"north","type":"door","span":[-3.30,-2.56],"head":2.05,"style":"panel"},
+  {"c":"B","side":"north","type":"door","span":[-1.80,-1.05],"head":2.05,"style":"panel"},
   {"c":"B","side":"south","type":"door","span":[-0.55,0.40],"head":2.15,"entry":true,"style":"half"},
   {"c":"B","side":"south","type":"window","span":[1.05,2.75],"sill":0.75,"head":2.3,"panes":2},
   {"c":"B","side":"south","type":"slider","span":[3.15,5.60],"head":2.3,"panes":3},
@@ -32,9 +32,9 @@
   {"id":"kitchen","name":"Kitchen and dining","type":"kitchen","c":"A","rect":[-0.90,-2.438,2.75,2.438],"panels":[{"side":"north","span":[0.355,2.675],"y":[0.91,1.50],"set":"marble_white"}]},
   {"id":"living","name":"Living room","type":"living","c":"A","rect":[2.75,-2.438,6.096,2.438]},
   {"id":"hall","name":"Hall","type":"hall","c":"A","rect":[-3.40,-0.945,-0.90,0]},
-  {"id":"bath","name":"Bathroom","type":"bath","c":"A","rect":[-3.40,-2.438,-0.90,-0.945],"floor":{"set":"floor_slate","tint":"#9aa0a2"},"wall":{"set":"tile_large","tint":"#e9e5da"}},
+  {"id":"bath","name":"Bathroom","type":"bath","c":"A","rect":[-3.40,-2.438,-0.90,-0.945],"floor":{"set":"tile_large","tint":"#8f9699"},"wall":{"set":"tile_large","tint":"#e9e5da"}},
   {"id":"guest","name":"Second bedroom","type":"bedroom","c":"A","rect":[-6.096,-2.438,-3.40,0]},
-  {"id":"laundry","name":"Laundry and boots","type":"laundry","c":"B","rect":[-2.45,0,-0.90,2.438],"floor":{"set":"floor_slate","tint":"#9aa0a2"}},
+  {"id":"laundry","name":"Laundry and boots","type":"laundry","c":"B","rect":[-2.45,0,-0.90,2.438],"floor":{"set":"tile_large","tint":"#8f9699"}},
   {"id":"bed","name":"Main bedroom","type":"bedroom","c":"B","rect":[-6.096,0,-2.45,2.438],"accent":{"north":{"set":"plaster","tint":"#3a4b5a"}}},
   {"id":"deck","name":"Deck","type":"deck","c":"B","rect":[-1.0,2.44,6.1,5.6],"outdoor":true}
  ],
@@ -48,7 +48,7 @@
   {"m":"art_f","p":[-3.0,1.1,-0.90]},{"m":"art_e","p":[-1.25,1.2,-0.90]},{"m":"ceiling_disc","p":[-2.1,0,-0.5]},
   {"m":"shower_120x80","p":[-2.755,0,-2.338]},{"m":"toilet_wall","p":[-1.80,0,-2.338]},{"m":"vanity_60","p":[-0.945,0,-1.335],"r":-90},{"m":"mirror_cabinet_60","p":[-0.945,1.15,-1.335],"r":-90},{"m":"towel_rail","p":[-3.05,0.35,-0.99],"r":180},{"m":"bath_mat","p":[-2.7,0,-1.28]},{"m":"toilet_roll","p":[-1.30,0.70,-2.338]},
   {"m":"laundry_counter_130","p":[-1.72,0,2.338],"r":180},{"m":"drying_rack_wall","p":[-2.405,1.35,0.95],"r":90},{"m":"laundry_basket","p":[-2.15,0,1.35]},
-  {"m":"bed_platform_queen","p":[-5.19,0,1.17]},{"m":"wardrobe_150","p":[-3.35,0,2.338],"r":180},{"m":"art_d","p":[-5.19,1.35,0.10]},{"m":"plant_mid_b","p":[-2.7,0,0.4]},
+  {"m":"bed_platform_queen","p":[-5.19,0,1.17]},{"m":"wardrobe_150","p":[-3.35,0,2.338],"r":180},{"m":"art_d","p":[-5.19,1.35,0.10]},{"m":"plant_mid_b","p":[-2.68,0,1.45]},{"m":"rug_120x180","p":[-3.62,0,0.92],"r":90,"s":[0.85,1,0.8]},
   {"m":"bed_double","p":[-5.22,0,-1.24]},{"m":"wardrobe_100","p":[-3.96,0,-2.338]},{"m":"sconce_b","p":[-5.85,1.35,-2.338]},{"m":"sconce_b","p":[-4.58,1.35,-2.338]},{"m":"mirror_arch","p":[-3.445,0.95,-1.35],"r":-90},{"m":"art_h","p":[-5.22,1.25,-2.338]},{"m":"rug_sheepskin","p":[-4.1,0,-1.1]},
   {"m":"sofa_out_200","p":[1.85,0,2.93]},{"m":"coffee_table_out","p":[1.85,0,3.85]},{"m":"lounge_chair_out","p":[3.05,0,3.95],"r":-105},{"m":"dining_set_out","p":[4.85,0,4.35]},{"m":"planter_long_120","p":[-0.3,0,5.2]},{"m":"doormat","p":[-0.08,0,2.8]},{"m":"bench_out","p":[-3.6,0,2.9],"on":"ground"},{"m":"heat_pump","p":[-4.6,0,-2.85],"r":180,"on":"ground"}
  ],
