@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import type { Sky } from './sky-decode';
 import { HAZE_PARS, LOW_H, LOW_W, hazeUniforms } from './haze';
 /** The light outside, as the house light solver wants it. sky: radiance of zenith, north, east, south, west, ground. */
-export interface SkyLight { sky: THREE.Color[]; sunDir: THREE.Vector3; sun: THREE.Color; lamps: number; fire: number }
+export interface SkyLight { sky: THREE.Color[]; sunDir: THREE.Vector3; sun: THREE.Color; /** 0 to 1, a floor for all rooms */ lamps: number; fire: number; /** the lamps are left to themselves: dark rooms may switch theirs on by day */ auto?: boolean }
+/** The light outside right now, for whoever has no Conditions at hand (the exposure). */
+export const outside: { now: { light: SkyLight } | null } = { now: null };
 
 /** Bearing of a direction, radians clockwise from north (-Z). */
 export const bearing = (x: number, z: number) => Math.atan2(x, -z);

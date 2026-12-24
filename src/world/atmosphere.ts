@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { AtmosphereLike, Biome, Conditions, Ctx, Hour, State, WorldLike } from '../state';
 import { LOOK } from '../engine/look-settings';
 import { loadSky, type Sky } from './sky-decode';
-import { Dome, EnvMaker, bearing, fromBearing, lowAt, lowSky, summarise, turnTo } from './sky';
+import { Dome, EnvMaker, fromBearing, lowAt, lowSky, outside, summarise, turnTo } from './sky';
 import { LOW_H, LOW_W, air, skyLow } from './haze';
 import { SunShadow, setSunTaps, useSunMap } from './sun';
 
@@ -37,11 +37,11 @@ export class Atmosphere implements AtmosphereLike {
   private async sky(name: string): Promise<Sky> { try { return await loadSky(name); } catch { return loadSky('clear_noon'); } } // only while images are still being made
   async target(s: State, world: WorldLike | null, snap: boolean) {
     const sky = await this.sky(skyName(s)); if (this.t < 1 && this.started) { this.rate = 4; await new Promise<void>(r => { if (snap) { this.t = 1; r(); } else this.done = r; }); } // a change during a change: hurry the first one along
-    const az = (world?.sunAzimuth(s.hour) ?? 150) * Math.PI / 180, rot = turnTo(sky, az), dir = new THREE.Vector3(...sky.meta.sun.dir), el = Math.asin(dir.y); const sun = new THREE.Color(...sky.meta.sun.color).multiplyScalar(sky.meta.sun.lux_rel); const ground = world?.ground(s.season) ?? new THREE.Color(0.2, 0.2, 0.15), tint = world?.horizon(s.season) ?? new THREE.Color(1, 1, 1);
+    const az = (world?.sunAzimuth(s.hour) ?? 150) * Math.PI / 180, rot = turnTo(sky, az), dir = new THREE.Vector3(...sky.meta.sun.dir), el = Math.asin(dir.y); const sun = new THREE.Color(...sky.meta.sun.color).multiplyScalar(s.hour === 'night' ? Math.min(0.0015, sky.meta.sun.lux_rel) : sky.meta.sun.lux_rel); const ground = world?.ground(s.season) ?? new THREE.Color(0.2, 0.2, 0.15), tint = world?.horizon(s.season) ?? new THREE.Color(1, 1, 1);
     const sum = summarise(sky, rot, ground, tint, sun, dir.y), winter = s.season === 'winter', falling = s.weather === 'rain', dark = s.weather !== 'sun' ? 0.7 : 0;
     const aim: Aim = { snow: winter ? 1 : 0, wet: falling && !winter ? 1 : 0, rain: falling && !winter ? 1 : 0, snowfall: falling && winter ? 1 : 0, wind: falling ? 0.65 : s.weather === 'cloud' ? 0.45 : 0.28, night: s.hour === 'night' ? 1 : s.hour === 'dusk' ? 0.6 : 0, lamps: s.lamps === 'on' ? 1 : s.lamps === 'off' ? 0 : Math.max(LAMPS[s.hour], dark), fire: s.fire === 'on' ? 1 : s.fire === 'off' ? 0 : winter || s.hour === 'dusk' || s.hour === 'night' || falling ? 1 : 0, az, el, sun, sky: sum, ...airOf(s) };
     this.ctx.renderer.initTexture(sky.bg); this.ctx.renderer.initTexture(sky.env); this.keep(sky); const first = !this.started; if (first || snap) { this.from = this.now = aim; this.skies = [sky, sky]; this.rots = [rot, rot]; } else { this.from = this.now; this.skies = [this.skies![1], sky]; this.rots = [turnTo(this.skies[0], az), rot]; [this.ends[0], this.ends[1]] = [this.ends[1], this.ends[0]]; }
-    this.to = aim; const a = fromBearing(az, el); this.ends[1] = this.env.make(sky, rot, a, tint, sum[5], this.ends[1] ?? null); if (!this.ends[0]) this.ends[0] = this.env.make(sky, rot, a, tint, sum[5], null); if (!this.live) { this.live = this.env.make(sky, rot, a, tint, sum[5], null); this.ctx.scene.environment = this.live.texture; }
+    this.to = aim; this.conditions.light.auto = s.lamps === 'auto'; outside.now = this.conditions; const a = fromBearing(az, el); this.ends[1] = this.env.make(sky, rot, a, tint, sum[5], this.ends[1] ?? null); if (!this.ends[0]) this.ends[0] = this.env.make(sky, rot, a, tint, sum[5], null); if (!this.live) { this.live = this.env.make(sky, rot, a, tint, sum[5], null); this.ctx.scene.environment = this.live.texture; }
     this.dome.put('a', this.skies[0]); this.dome.put('b', sky); this.started = true; this.rate = 1 / FADE; this.t = first || snap ? 1 : 0; this.blend(this.t); this.dirty = true;
   }
   /** Big sky pictures leave the graphics memory when four newer ones have been used. */
