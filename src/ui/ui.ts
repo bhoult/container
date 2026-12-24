@@ -45,8 +45,8 @@ export class Ui {
     try {
       const cam = o.at ?? pl?.shot.cam ?? null; const pose = cam ? { eye: cam.eye, look: cam.look, fov: o.at ? cam.fov : coverFov(cam) } : {}; await frames(1); const loaded = app.set({ design: id, ...first, mode: 'tour', wire: false, lamps: 'auto', fire: 'auto', ...pose } as any, true); await moved; if (turn !== this.turn) return; app.paused = true; await loaded; if (turn !== this.turn) return;
       if (!cam && app.home) { const p = app.director.heroPose(app.home); await app.set({ eye: p.eye.toArray(), look: p.look.toArray(), fov: p.fov } as any, true); }
-      off(); this.gallery.el.inert = true; this.paper(true); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); await this.stage.lift(s.shot ? 1100 : 500); if (turn !== this.turn) return;
-      await app.set({ weather: set.weather, hour: set.hour, mode: o.mode ?? 'tour', ...(o.wire ? { wire: true } : {}) } as Partial<State>); if (turn !== this.turn) return; this.paper(); this.replace(); this.emit('open');
+      off(); this.gallery.el.inert = true; this.paper(true); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); const up = this.stage.lift(500); await frames(2); if (turn !== this.turn) return; // the first frames stand exactly in the picture; the tour sets off gently while it fades
+      await app.set({ weather: set.weather, hour: set.hour, mode: o.mode ?? 'tour', ...(o.wire ? { wire: true } : {}) } as Partial<State>); if (turn !== this.turn) return; await up; if (turn !== this.turn) return; this.paper(); this.replace(); this.emit('open');
     } catch (e) { off(); if (turn !== this.turn) return; console.error(e); app.state.design = app.home?.design.id ?? null; this.viewer.trouble(`${s.name} could not be opened.`); }
   }
   /** Back into the picture, and the picture back into its place in the gallery. */
