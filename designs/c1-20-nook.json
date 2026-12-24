@@ -1,9 +1,9 @@
 {
  "id": "c1-20-nook", "name": "The Nook", "tagline": "A 20 ft off-grid cabin with a window you can lie in",
- "description": "You come in at the side, hang up your coat and turn towards the light: a daybed fills the glazed end, framed by the open cargo doors, with the stove within reach and the kitchen along one wall. The shower room stands in the middle and hides a bed that runs from wall to wall, so sleeping and living never share a space. Sun, rain and firewood do the work: panels and flue on the roof, a water tank behind, a composting toilet and a washer-dryer under the worktop.",
+ "description": "You come in at the side, hang up your coat and turn towards the light: a seat you can stretch out on fills the glazed end, framed by the open cargo doors, with a fold-down table and the stove beside it and the kitchen along the other wall. The shower room stands in the middle and hides a bed that runs from wall to wall, so sleeping and living never share a space. Sun, rain and firewood do the work: panels and flue on the roof, a water tank behind, a composting toilet and a washer-dryer under the worktop.",
  "sleeps": 2, "order": 10, "cost": [75, 125],
  "palette": { "shell": "#7a2c22", "trim": "#ebe4d6", "skirting": "none", "wall": {"set":"shiplap","tint":"#e9e2d3"}, "floor": {"set":"floor_cork"}, "ceiling": {"set":"pine_boards"},
-   "item_tints": { "k_": {"a":"#2f4744","b":"#e8e2d5","c":"#1f1f1f"}, "bed_": {"a":"#e9e3d6","b":"#f4f0e7","c":"#8e3426"}, "daybed": {"a":"#d8cfbd","b":"#8e3426","c":"#3d5753"}, "towel": {"c":"#8e3426"}, "adirondack": {"c":"#ebe4d6"} } },
+   "item_tints": { "k_": {"a":"#2f4744","b":"#e8e2d5","c":"#1f1f1f"}, "bed_": {"a":"#e9e3d6","b":"#f4f0e7","c":"#8e3426"}, "window_seat": {"a":"#d8cfbd","b":"#8e3426","c":"#3d5753"}, "towel": {"c":"#8e3426"}, "adirondack": {"c":"#ebe4d6"} } },
  "containers": [ {"id":"A","size":20,"x":-1.219,"z":-3.029,"y":0.45,"dir":"z","doors":"south","doors_open":true} ],
  "openings": [
   {"c":"A","side":"south","type":"glass","span":[-1.0,1.0],"head":2.3,"panes":2},
@@ -18,7 +18,7 @@
   {"c":"A","from":[-0.20,-1.28],"to":[-0.20,0.14],"openings":[{"type":"pocket","span":[-0.62,0.08]}]}
  ],
  "rooms": [
-  {"id":"living","name":"Kitchen and window seat","type":"living","c":"A","rect":[-1.219,0.14,1.219,3.029],"panels":[{"side":"east","span":[0.19,1.99],"y":[0.91,1.38],"set":"tile_zellige","tint":"#e6e6dc"},{"side":"west","span":[0.90,1.82],"y":[0,1.60],"set":"stone_stack"}]},
+  {"id":"living","name":"Kitchen and window seat","type":"living","c":"A","rect":[-1.219,0.14,1.219,3.029],"panels":[{"side":"east","span":[0.19,1.99],"y":[0.91,1.38],"set":"tile_zellige","tint":"#e6e6dc"},{"side":"west","span":[0.55,1.48],"y":[0,1.60],"set":"stone_stack"}]},
   {"id":"entry","name":"Entrance","type":"entry","c":"A","rect":[-1.219,-1.28,-0.20,0.14]},
   {"id":"bath","name":"Wet room","type":"bath","c":"A","rect":[-0.20,-1.28,1.219,0.14],"floor":{"set":"tile_large","tint":"#8d8a82"},"wall":{"set":"tile_zellige","tint":"#e6e6dc"},"ceiling":{"set":"plaster","tint":"#f4f2ee"}},
   {"id":"bed","name":"Sleeping nook","type":"bedroom","c":"A","rect":[-1.219,-3.029,1.219,-1.28],"wall":{"set":"pine_boards"}},
@@ -29,9 +29,9 @@
   {"m":"k_compact_120","p":[1.119,0,0.79],"r":-90},{"m":"k_base_washer_60","p":[1.119,0,1.69],"r":-90},
   {"m":"k_wall_open_60","p":[1.119,1.72,1.24],"r":-90},
   {"m":"c_kettle","p":[0.85,0.91,1.50]},{"m":"c_boards","p":[1.03,0.91,1.82],"r":-90},{"m":"c_mugs","p":[0.72,0.91,1.78],"r":-70},
-  {"m":"daybed","p":[0,0,2.45],"r":180},{"m":"books_stack_a","p":[0.85,0.46,2.75],"r":-20},
-  {"m":"tray_set","p":[-0.55,0.46,2.30]},{"m":"rug_sheepskin","p":[0.05,0,1.15],"r":90},
-  {"m":"hearth_plate_90","p":[-0.67,0,1.36],"r":90},{"m":"stove_small","p":[-0.60,0,1.36],"r":90},
+  {"m":"window_seat_180","p":[0,0,2.59],"r":180,"s":[1.15,1,1.2]},{"m":"table_foldown_90","p":[-1.119,0.30,1.94],"r":90,"s":[0.8,1,1]},{"m":"dining_chair_b","p":[-0.47,0,1.94],"r":-90},{"m":"books_stack_a","p":[-0.96,0.74,1.75],"r":70},
+  {"m":"vase_c","p":[-1.02,0.74,2.10],"r":90},{"m":"rug_sheepskin","p":[0.55,0.47,2.58],"r":90,"s":[0.8,1,0.8]},
+  {"m":"hearth_plate_90","p":[-0.67,0,1.03],"r":90},{"m":"stove_small","p":[-0.77,0,1.04],"r":90},
   {"m":"sconce_a","p":[-1.119,1.45,2.35],"r":90},{"m":"pendant_b","p":[0.80,0,1.60]},
   {"m":"shelf_wall_90","p":[-1.119,1.85,2.35],"r":90},{"m":"books_row_60","p":[-1.0,1.88,2.35],"r":90},
   {"m":"composting_toilet","p":[1.119,0,-0.16],"r":-90},{"m":"basin_corner_40","p":[0.13,0,-1.235]},{"m":"mirror_round_60","p":[0.16,1.20,-1.235]},{"m":"shower_fittings","p":[1.119,0,-0.95],"r":-90},{"m":"toilet_roll","p":[0.44,0.62,0.095],"r":180,"collide":false},{"m":"ceiling_disc","p":[0.5,0,-0.5]},
