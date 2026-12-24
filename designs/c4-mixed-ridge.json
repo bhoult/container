@@ -6,7 +6,7 @@
  "sleeps": 6,
  "order": 430,
  "cost": [300, 430],
- "palette": {"shell": "#5a3527", "trim": "#1c1a19", "wall": {"set": "plaster", "tint": "#efe6d8"}, "floor": {"set": "floor_concrete"}, "ceiling": {"set": "plywood_birch"}, "item_tints": {"k_": {"a": "#7a3f28", "b": "#d9d2c4", "c": "#1f1d1c"}, "sofa_": {"a": "#a08a72", "b": "#2f5d5a", "c": "#e6dccb"}, "armchair_": {"a": "#2f5d5a", "b": "#e6dccb"}, "bed_": {"a": "#dccfbb", "b": "#f1eadd", "c": "#2f5d5a"}, "towel": {"c": "#2f5d5a"}, "bath_mat": {"c": "#cdbfa9"}, "cushion": {"a": "#2f5d5a"}, "dining_chair": {"a": "#2b2523"}}},
+ "palette": {"shell": "#5a3527", "trim": "#1c1a19", "wall": {"set": "plaster", "tint": "#efe6d8"}, "floor": {"set": "floor_concrete", "tint": "#efe7da"}, "ceiling": {"set": "plywood_birch"}, "item_tints": {"k_": {"a": "#7a3f28", "b": "#d9d2c4", "c": "#1f1d1c"}, "sofa_": {"a": "#a08a72", "b": "#2f5d5a", "c": "#e6dccb"}, "armchair_": {"a": "#2f5d5a", "b": "#e6dccb"}, "bed_": {"a": "#dccfbb", "b": "#f1eadd", "c": "#2f5d5a"}, "towel": {"c": "#2f5d5a"}, "bath_mat": {"c": "#cdbfa9"}, "cushion": {"a": "#2f5d5a"}, "dining_chair": {"a": "#2b2523"}}},
  "containers": [
   {"id":"A","size":40,"x":-9.125,"z":0,"y":0.45,"dir":"x"},
   {"id":"B","size":40,"x":-3.067,"z":-2.438,"y":0.45,"dir":"x"},

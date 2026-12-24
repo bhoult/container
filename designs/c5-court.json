@@ -2,15 +2,15 @@
  "id": "c5-court",
  "name": "The Courtyard House",
  "tagline": "Closed to the road, open to its own garden",
- "description": "From outside it is a quiet black house with small windows. Inside, every room looks through glass into a sheltered court with a hot tub, a fire and a tree. The living rooms take the north side to catch the sun, the main suite has the west wing, and children or guests have the east wing with the office at its end.",
+ "description": "From outside it is a quiet black house with small windows. Inside, every room looks through glass into a sheltered court with a hot tub and a fire. The living rooms take the north side to catch the sun, the main suite has the west wing, and children or guests have the east wing with the office at its end.",
  "sleeps": 6,
  "order": 510,
  "cost": [420, 610],
- "palette": {"shell": "#23211f", "trim": "#141312", "wall": {"set": "plaster", "tint": "#f2eee4"}, "floor": {"set": "floor_oak", "tint": "#efe2cc"}, "ceiling": {"set": "cedar_clad", "tint": "#e9cfa8"}, "item_tints": {"k_": {"a": "#4d5a41", "b": "#e9e4d6", "c": "#2a2622"}, "sofa_": {"a": "#d8d0be", "b": "#4d5a41", "c": "#c9a878"}, "armchair_": {"a": "#4d5a41", "b": "#d8d0be"}, "bed_": {"a": "#e6dfd0", "b": "#f5f1e8", "c": "#4d5a41"}, "towel": {"c": "#4d5a41"}, "bath_mat": {"c": "#d8d0be"}, "cushion": {"a": "#4d5a41"}, "dining_chair": {"a": "#c9a878"}}},
+ "palette": {"shell": "#23211f", "trim": "#141312", "wall": {"set": "plaster", "tint": "#f2eee4"}, "floor": {"set": "floor_oak", "tint": "#efe2cc"}, "ceiling": {"set": "pine_boards", "tint": "#f3e6cf"}, "item_tints": {"k_": {"a": "#4d5a41", "b": "#e9e4d6", "c": "#2a2622"}, "sofa_": {"a": "#d8d0be", "b": "#4d5a41", "c": "#c9a878"}, "armchair_": {"a": "#4d5a41", "b": "#d8d0be"}, "bed_": {"a": "#e6dfd0", "b": "#f5f1e8", "c": "#4d5a41"}, "towel": {"c": "#4d5a41"}, "bath_mat": {"c": "#d8d0be"}, "cushion": {"a": "#4d5a41"}, "dining_chair": {"a": "#c9a878"}}},
  "containers": [
   {"id":"N","size":40,"x":-6.096,"z":-6.1,"y":0.45,"dir":"x","clad":[{"side":"south","set":"cedar_clad"}]},
   {"id":"P","size":20,"x":0.038,"z":-8.538,"y":0.45,"dir":"x"},
-  {"id":"W","size":40,"x":-6.096,"z":-3.662,"y":0.45,"dir":"z","clad":[{"side":"east","set":"cedar_clad"}]},
+  {"id":"W","size":40,"x":-6.096,"z":-3.662,"y":0.45,"dir":"z","clad":[{"side":"east","set":"cedar_clad"},{"side":"west","set":"cedar_clad","span":[-3.15,-1.1]}]},
   {"id":"S","size":20,"x":-8.534,"z":2.472,"y":0.45,"dir":"z"},
   {"id":"E","size":40,"x":6.096,"z":-8.3,"y":0.45,"dir":"z","clad":[{"side":"west","set":"cedar_clad"}]}
  ],
@@ -119,10 +119,11 @@
   {"m":"bench_out","p":[-2.4,0,-3.35],"on":"engawa"},{"m":"light_wall_out","p":[0.62,1.7,-3.662],"on":"engawa"},{"m":"lantern_out","p":[5.75,0,-3.4],"on":"engawa"},
   {"m":"hot_tub","p":[4.2,0,-0.6],"on":"tub"},
   {"m":"lounge_chair_out","p":[-2.7,0,6.0],"r":40,"on":"morning"},{"m":"pots_group","p":[-3.2,0,4.65],"on":"morning"},
-  {"m":"doormat","p":[-6.496,0,-2.12],"r":-90,"on":"stoop"},
-  {"m":"firepit","p":[0.3,0,1.2],"on":"ground"},{"m":"firepit_seats","p":[0.3,0,1.2],"on":"ground"},{"m":"stepping_stones","p":[0.9,0,3.3],"on":"ground"},{"m":"screen_slats_120","p":[-1.75,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[-0.55,0,3.842],"on":"ground"},
-  {"m":"gate_out","p":[0.7,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[1.92,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[3.12,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[4.32,0,3.842],"on":"ground"},
-  {"m":"heat_pump","p":[-7.4,0,-1.6],"r":-90,"on":"ground"},{"m":"mailbox","p":[2.2,0,6.6],"on":"ground"}
+  {"m":"doormat","p":[-6.496,0,-2.12],"r":-90,"on":"stoop"},{"m":"light_wall_out","p":[-6.096,1.7,-1.42],"r":-90,"on":"stoop"},{"m":"screen_slats_120","p":[-6.816,0,-3.05],"on":"stoop"},
+  {"m":"planter_long_120","p":[-3.2,0,2.2],"r":90,"on":"sidewalk"},{"m":"planter_square","p":[-3.2,0,3.4],"on":"sidewalk"},{"m":"planter_herbs","p":[-3.3,0,-0.9],"r":90,"on":"sidewalk"},{"m":"firepit","p":[0.3,0,1.2],"on":"ground"},
+  {"m":"firepit_seats","p":[0.3,0,1.2],"on":"ground"},{"m":"stepping_stones","p":[0.9,0,3.3],"on":"ground"},{"m":"string_pole","p":[-1.95,0,3.35],"on":"ground"},{"m":"string_pole","p":[2.15,0,3.35],"on":"ground"},{"m":"string_lights_4m","p":[0.1,2.52,3.35],"on":"ground"},
+  {"m":"screen_slats_120","p":[-1.75,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[-0.55,0,3.842],"on":"ground"},{"m":"gate_out","p":[0.7,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[1.92,0,3.842],"on":"ground"},
+  {"m":"screen_slats_120","p":[3.12,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[4.32,0,3.842],"on":"ground"},{"m":"heat_pump","p":[-7.4,0,-1.6],"r":-90,"on":"ground"},{"m":"mailbox","p":[2.2,0,6.6],"on":"ground"}
  ],
  "decks": [
   {"rect":[-3.658,-3.662,6.096,-2.162],"y":0.6,"steps":["south"],"boards":"x"},
