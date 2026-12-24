@@ -6,6 +6,7 @@ import { shared } from './engine/lighting';
 import { Post } from './engine/post';
 import { RoomProbes } from './engine/probes';
 import { Wire } from './engine/wireframe';
+import { compileScene } from './engine/compile';
 import { streamAhead, streamSharp } from './engine/stream';
 import { QualityControl } from './engine/quality';
 import { Home } from './house/home';
@@ -47,11 +48,12 @@ export class App {
    *  (BRIEF.md, "Found on the way"), so the reflections are taken again: at once for pictures (`snap`), else little by little while the program runs. */
   private async settle(snap: boolean) {
     // all shaders first and in the background, where the driver compiles them side by side; whatever draws before that compiles its own one after the other
-    streamAhead(this.scene, this.camera, this.quality.height); this.renderer.setRenderTarget(this.post.composer.inputBuffer); this.scene.updateMatrixWorld(); const ready = this.renderer.compileAsync(this.scene, this.camera); this.renderer.setRenderTarget(null); await ready;
+    streamAhead(this.scene, this.camera, this.quality.height); await compileScene(this.renderer, this.scene, this.camera, this.post.composer.inputBuffer, f => this.ctx.emit('loading', 0.8 + 0.15 * f));
     this.air.update(0); this.world?.update(0.016, this.air.conditions); this.home?.update(0.016, this.camera, this.air.conditions);
     const reflect = () => { if (!this.home) return; this.probes.request(this.home.rooms, this.camera.position); while (this.probes.pending) this.probes.step(this.scene); };
     reflect(); if (snap) { await new Promise(f => setTimeout(f, 120)); reflect(); } else { this.relit = true; this.probeWait = 0; } this.post.snap(); for (let i = 0; i < 4; i++) this.frame(0.016);
-    await streamSharp(snap ? 2500 : 1500, this.scene, this.camera, this.quality.height, () => this.frame(0.016)); this.frame(0.016); // textures as sharp as this view needs them; the rest comes while the program runs
+    const t = performance.now(); await streamSharp(snap ? 2500 : 1500, this.scene, this.camera, this.quality.height, () => this.frame(0.016)); // textures as sharp as this view needs them; the rest comes while the program runs
+    if (performance.now() - t > 50) { this.post.snap(); for (let i = 0; i < 8; i++) this.frame(0.016); } // the antialiasing starts again after a pause
   }
   frame(dt: number) {
     this.frames++; this.renderer.info.reset(); shared.time.value += dt; this.quality.tick(dt, this.post); if (!this.pinned) this.director.update(dt); this.camera.updateMatrixWorld(); const moving = this.air.update(dt), c = this.air.conditions;

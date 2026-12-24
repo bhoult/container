@@ -97,11 +97,11 @@ function look(scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: nu
 const goal = (it: Item) => Math.max(0, Math.min(it.level, Math.floor(it.want + 0.3)));
 
 // ---- loading the larger sizes
-const uploads: (() => void)[] = []; let running = 0, driven = false, timer = 0, stamp = 0; const fading = new Set<Item>();
+const uploads: { f: () => void; b: number }[] = []; let running = 0, driven = false, timer = 0, stamp = 0; const fading = new Set<Item>();
 const resident = () => { let n = 0; for (const it of all) n += size(it, it.level); return n; };
 /** Call once per drawn frame. */
 export function streamTick(now: number, scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number) {
-  driven = true; const dt = Math.min(0.1, now - clock); clock = now; uploads.shift()?.(); for (const it of fading) { it.fade -= dt * it.want0! / FADE; if (it.fade <= 0) { it.fade = 0; fading.delete(it); } params(it); }
+  driven = true; const dt = Math.min(0.1, now - clock); clock = now; for (let left = Math.max(5e6, dt * 2e8); uploads.length && left > 0;) { const u = uploads.shift()!; u.f(); left -= u.b; if (uploads.length && uploads[0].b > left) break; } for (const it of fading) { it.fade -= dt * it.want0! / FADE; if (it.fade <= 0) { it.fade = 0; fading.delete(it); } params(it); }
   if (!all.length || now - stamp < 0.3) return; stamp = now; for (const it of all) params(it); look(scene, camera, height, now - 1); choose(6, true);
 }
 interface Item { /** levels to fade over */ want0?: number }
@@ -117,9 +117,9 @@ function choose(parallel: number, ahead: boolean) {
 async function raise(it: Item, to: number) {
   it.busy = true; running++; try {
     const got = await Promise.all(it.parts.map(async p => { if (!p) return null; if (p.have > to) { const a = p.i.off[p.have - 1]; const r = await bytes(p.url, a, p.i.off[to] + p.i.len[to], it.want < it.level ? 'auto' : 'low'); keep(p, r.b, r.part ? a : 0); if (p.have > to) throw new Error('short'); } return (await parse(pack(p, to))).mipmaps as THREE.CompressedTextureMipmap[]; }));
-    await new Promise<void>((ok, no) => { let id: WebGLTexture; const step = (f: () => void) => { const g = () => { try { f(); } catch (e) { no(e); } }; if (driven) uploads.push(g); else g(); }; const n = ref(it).i.levels - to;
-      step(() => { id = storage(it, to); for (let l = n - 1; l >= Math.min(2, n - 1); l--) got.forEach((m, z) => m && put(it, id, l, z, m[l])); }); for (let l = Math.min(1, n - 2); l >= 0; l--) got.forEach((m, z) => { if (m) step(() => put(it, id, l, z, m[l])); });
-      step(() => { const old = it.id, up = it.level - to; it.id = id; it.level = to; it.set = ''; it.fade = 0; if (up > 0 && it.used >= clock - 0.5 && !hurry) { it.fade = it.want0 = up; fading.add(it); } else fading.delete(it); params(it); gl.deleteTexture(old); ok(); }); });
+    await new Promise<void>((ok, no) => { let id: WebGLTexture; const step = (b: number, f: () => void) => { const g = () => { try { f(); } catch (e) { no(e); } }; if (driven) uploads.push({ f: g, b }); else g(); }; const n = ref(it).i.levels - to;
+      step(1e5, () => { id = storage(it, to); for (let l = n - 1; l >= Math.min(2, n - 1); l--) got.forEach((m, z) => m && put(it, id, l, z, m[l])); }); for (let l = Math.min(1, n - 2); l >= 0; l--) got.forEach((m, z) => { if (m) step((m[l].data as Uint8Array).byteLength, () => put(it, id, l, z, m[l])); });
+      step(0, () => { const old = it.id, up = it.level - to; it.id = id; it.level = to; it.set = ''; it.fade = 0; if (up > 0 && it.used >= clock - 0.5 && !hurry) { it.fade = it.want0 = up; fading.add(it); } else fading.delete(it); params(it); gl.deleteTexture(old); ok(); }); });
     for (const p of it.parts) if (p) { for (const l of p.data.keys()) if (l < it.base && (to === 0 || to === it.base)) p.data.delete(l); p.have = Math.min(...p.data.keys()); }
   } catch { it.failed = true; /* it stays at the size that it has */ } finally { it.busy = false; running--; }
 }
@@ -129,7 +129,7 @@ export function streamAhead(scene: THREE.Object3D, camera: THREE.PerspectiveCame
 /** Load what the present view needs, at most `ms`. `draw` draws one frame (it shows which textures are on the screen). Used before a new home is shown and before a picture is saved. */
 export async function streamSharp(ms: number, scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number, draw: () => void): Promise<boolean> {
   if (!all.length || opt.all) return true; driven = true; const end = performance.now() + ms; clock = performance.now() / 1000; const t = clock; draw(); hurry = true; try {
-    for (;;) { look(scene, camera, height, t); const todo = all.filter(it => !it.failed && goal(it) < it.level); if (!todo.length) return true; if (performance.now() > end) return false; choose(12, false); await new Promise(r => setTimeout(r, 8)); const u = performance.now(); while (uploads.length && performance.now() - u < 12) uploads.shift()!(); }
+    for (;;) { look(scene, camera, height, t); const todo = all.filter(it => !it.failed && goal(it) < it.level); if (!todo.length) return true; if (performance.now() > end) return false; choose(12, false); await new Promise(r => setTimeout(r, 8)); const u = performance.now(); while (uploads.length && performance.now() - u < 12) uploads.shift()!.f(); }
   } finally { hurry = false; stamp = 0; }
 }
 /** A page without a frame loop of ours (tools): everything to full size. */
