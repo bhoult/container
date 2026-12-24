@@ -6,7 +6,7 @@ import { wasmReady, type Home } from '../house/home';
 import type { Ctx, DirectorLike, Mode, TourStop, WorldLike } from '../state';
 import { Walker } from '../wasm/core.js';
 import { Controls, type Wish } from './controls';
-import { fitFov, flat, look, pose, smooth, Track, wrap, type Pose } from './track';
+import { circle, fitFov, flat, look, pose, smooth, Track, wrap, type Pose } from './track';
 
 const EYE = 1.55, D = Math.PI / 180, IN_FOV = 62, OUT_FOV = 50, FAR = 110, HIGH = 45, CLEAR = 0.35;
 interface Leaf { mover: number; hinge: [number, number, number]; edge: [number, number, number]; turn: number; side: number }
@@ -15,11 +15,11 @@ type Free = 'walk' | 'orbit' | 'fly';
 
 export class Director implements DirectorLike {
   stops: TourStop[] = []; duration = 0; playing = true; speed = 1; controls: Controls; /** Metres to what is looked at, for depth of field. */ focus = 6; /** Resolves when the tour of the present home is planned. */ ready: Promise<void> = Promise.resolve(); notes: string[] = []; /** Called when the picture jumps (seeking): set it to `() => post.snap()`. */ onCut: (() => void) | null = null;
-  private time = 0; private rate = 0; private stopAt = -1; private tour?: Track; private doors: [number, number, number, number][] = []; private leaves: Leaf[] = []; private home: Home | null = null; private land: World | null = null; private walker?: Walker; private worker?: Worker; private calls = new Map<number, (m: any) => void>(); private n = 0; private gen = 0;
+  private time = 0; private rate = 0; private stopAt = -1; private tour?: Track; private doors: [number, number, number, number][] = []; private leaves: Leaf[] = []; private home: Home | null = null; private land: World | null = null; private walker?: Walker; private worker?: Worker; private calls = new Map<number, (m: any) => void>(); private n = 0; private gen = 0; private held: Home | null = null; /** Only for tests: so many of the next plans crash the planner. */ breakPlans = 0;
   private who: 'tour' | 'trip' | 'free' = 'tour'; private free: Free = 'walk'; private trip?: { track: Track; t: number; then: 'tour' | Free; wait?: boolean }; private asked = 0;
   private now = pose(); private tmp = pose(); private hero = look({ x: 9, y: 2, z: 10 }, { x: 0, y: 1.5, z: 0 }, 50);
   /** A leftover difference to where the camera was, let go smoothly, so that nothing ever jumps. */ private rest = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 0, k: 0 };
-  private vel = new THREE.Vector3(); private feet = 0; private fall = 0; private stand = EYE; private aim = { yaw: 0, pitch: 0 }; private pivot = new THREE.Vector3(); private far = 12; private farTo = 12; private zoomAt = new THREE.Vector3(); private zoomLeft = 0;
+  private vel = new THREE.Vector3(); private feet = 0; private fall = 0; private stand = EYE; /** Height the eye rests at: where the viewer took over, then his own height as he walks. */ private tall = EYE; private aim = { yaw: 0, pitch: 0 }; private pivot = new THREE.Vector3(); private far = 12; private farTo = 12; private zoomAt = new THREE.Vector3(); private zoomLeft = 0;
 
   constructor(private ctx: Ctx) { this.controls = new Controls(ctx.canvas); this.controls.onGo = (x, y) => void this.goPoint(x, y); }
 
@@ -31,7 +31,7 @@ export class Director implements DirectorLike {
   setHome(home: Home | null, world: WorldLike | null) {
     const same = home === this.home && !!home; this.home = home; this.land = world as World | null; const gen = ++this.gen; if (!home) { this.tour = undefined; this.stops = []; this.duration = 0; return; }
     if (!same) { const h = this.heroPose(home); this.hero = look(h.eye, h.look, home.design.hero?.fov ?? 42); this.tour = undefined; this.stops = []; this.doors = []; this.leaves = []; this.duration = 0; this.time = 0; this.rate = 0; this.stopAt = -1; this.trip = undefined; this.walker?.free(); this.walker = undefined; if (this.ctx.state.mode === 'tour' || this.ctx.state.mode === 'gallery') { this.who = 'tour'; this.playing = true; } else this.who = 'tour'; this.rest.k = 0; }
-    this.ready = this.plan(home, gen, same);
+    this.ready = this.plan(home, gen).catch(e => { console.error('camera:', e); });
   }
   play() { if (this.who === 'free') { this.back(); return; } this.playing = true; if (this.trip && this.trip.then !== 'tour') this.back(); this.tell('tour'); }
   pause() { this.playing = false; }
@@ -43,15 +43,25 @@ export class Director implements DirectorLike {
   }
 
   // ---- planning
-  private call(m: any, move: Transferable[] = []): Promise<any> { if (!this.worker) { this.worker = new Worker(new URL('./nav-worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = e => { const f = this.calls.get(e.data.id); this.calls.delete(e.data.id); if (e.data.error) console.warn('camera:', e.data.error); f?.(e.data); }; } const id = ++this.n; return new Promise(r => { this.calls.set(id, r); this.worker!.postMessage({ ...m, id }, move); }); }
-  private async plan(home: Home, gen: number, same: boolean) {
-    const things = this.land?.obstacles?.() ?? new Float32Array(0);
-    if (!same || !this.walker) { const proxies = await home.proxies(); if (gen !== this.gen) return; const r = await this.call({ type: 'load', ...home.source, proxies }); await wasmReady(); if (this.home !== home || r.error) return; this.walker?.free(); this.walker = new Walker(r.tris, r.kinds); this.leaves = r.leaves.map((l: Leaf) => ({ ...l, side: 0 })); for (const l of this.leaves) home.hold(l.mover, 0); }
-    this.walker!.things(things); const half = 60, n = 121, heights = new Float32Array(n * n); if (this.land) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = this.low((i / (n - 1) * 2 - 1) * half, (j / (n - 1) * 2 - 1) * half);
-    const r = await this.call({ type: 'tour', half, heights, things: things.slice() }, [heights.buffer]); if (gen !== this.gen || r.error) return; const track = new Track(r.keys), before = this.stops, dur = this.duration; const stops: TourStop[] = r.info.stops.map((s: any) => ({ label: s.label, t: track.duration ? s.time / track.duration : 0, ...(s.room ? { room: s.room } : {}) })); this.notes = r.info.notes; for (const w of this.notes) console.info('tour:', w);
+  /** Ask the planner. Always answers; after an error the worker is thrown away with everything it held, and the next question starts a new one. */
+  private call(m: any, move: Transferable[] = []): Promise<any> {
+    if (!this.worker) { const w = this.worker = new Worker(new URL('./nav-worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { if (w !== this.worker) return; const f = this.calls.get(e.data.id); this.calls.delete(e.data.id); f?.(e.data); if (e.data.error) this.scrap(String(e.data.error)); }; w.onerror = e => { if (w === this.worker) this.scrap(e.message || 'the worker did not start'); }; }
+    const id = ++this.n; return new Promise(r => { const late = setTimeout(() => { if (this.calls.has(id)) this.scrap('no answer for a minute'); }, 60000); this.calls.set(id, v => { clearTimeout(late); r(v); }); this.worker!.postMessage({ ...m, id }, move); });
+  }
+  private scrap(why: string) { console.warn('camera: planner started again after:', why); this.worker?.terminate(); this.worker = undefined; this.held = null; const all = [...this.calls.values()]; this.calls.clear(); for (const f of all) f({ error: why }); }
+  /** See to it that the worker holds this home; false if that failed. */
+  private async hold(home: Home): Promise<boolean> { if (this.held === home) return true; const proxies = await home.proxies(); if (this.home !== home) return false; const r = await this.call({ type: 'load', ...home.source, proxies }); if (r.error || this.home !== home) return false; this.held = home; if (!this.walker) { await wasmReady(); if (this.home !== home) return false; this.walker = new Walker(r.tris, r.kinds); this.leaves = r.leaves.map((l: Leaf) => ({ ...l, side: 0 })); for (const l of this.leaves) home.hold(l.mover, 0); } return true; }
+  private async plan(home: Home, gen: number) {
+    const things = this.land?.obstacles?.() ?? new Float32Array(0), half = 60, n = 121; let r: any = null;
+    // a second try with a fresh worker; if that fails too there is still a turn round the house
+    for (let k = 0; k < 2 && !r; k++) { if (!await this.hold(home)) { if (gen !== this.gen) return; continue; } if (gen !== this.gen) return; const heights = new Float32Array(n * n); if (this.land) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = this.low((i / (n - 1) * 2 - 1) * half, (j / (n - 1) * 2 - 1) * half); const crash = this.breakPlans > 0; if (crash) this.breakPlans--; const q = await this.call({ type: 'tour', half, heights, things: things.slice(), crash }, [heights.buffer]); if (gen !== this.gen) return; if (!q.error && q.keys?.length) r = q; }
+    this.walker?.things(things); let track: Track; const before = this.stops, dur = this.duration; let stops: TourStop[];
+    if (r) { track = new Track(r.keys); stops = r.info.stops.map((s: any) => ({ label: s.label, t: track.duration ? s.time / track.duration : 0, ...(s.room ? { room: s.room } : {}) })); this.notes = r.info.notes; this.doors = r.info.doors; }
+    else { const h = this.heroPose(home); track = circle(this.hero, h.look, home.info.lo, home.info.hi, (x, z) => this.low(x, z)); stops = [{ label: 'Outside', t: 0 }]; this.doors = []; this.notes = ['planning failed: only a turn round the house']; }
+    for (const w of this.notes) console.info('tour:', w);
     // the setting changed under a running tour: stay at the same place in it
     if (this.tour && dur && this.time > 0) { const p = this.time / dur; let i = 0; while (i + 1 < before.length && before[i + 1].t <= p) i++; const a = before[i].t, b = before[i + 1]?.t ?? 1, c = stops[Math.min(i, stops.length - 1)].t, d = stops[i + 1]?.t ?? 1; if (this.who === 'tour') this.keep(); this.time = (c + (d - c) * (p - a) / Math.max(1e-6, b - a)) * track.duration; }
-    this.tour = track; this.duration = track.duration; this.doors = r.info.doors; this.stops = stops; this.stopAt = -1; this.ctx.emit('stop', stops[0]);
+    this.tour = track; this.duration = track.duration; this.stops = stops; this.stopAt = -1; this.ctx.emit('stop', stops[0]);
   }
   /** Ground or water, whichever is higher. */
   private low(x: number, z: number) { const g = this.land?.heightAt(x, z) ?? 0; return Math.max(g, this.land?.waterAt?.(x, z) ?? -Infinity); }
@@ -66,13 +76,13 @@ export class Director implements DirectorLike {
   /** Remember the present view, so that what follows starts from it. Call before changing the source of the pose. */
   private keep() { const c = this.now; this.rest = { x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: c.pitch, fov: this.ctx.camera.fov, k: -1 }; }
   /** Feet under the camera, if it is where a standing person's eyes would be. */
-  private footing() { const p = this.now; const g = this.low(p.x, p.z); let f = this.walker?.floor(p.x, p.z, p.y - 2.3, p.y - 0.9) ?? NaN; if (Number.isNaN(f)) f = -Infinity; if (g > p.y - 2.3) f = Math.max(f, g); if (f === -Infinity || p.y - f < 0.9) return false; this.feet = f; this.stand = p.y - f; this.fall = 0; return true; }
+  private footing() { const p = this.now; const g = this.low(p.x, p.z); let f = this.walker?.floor(p.x, p.z, p.y - 2.3, p.y - 0.9) ?? NaN; if (Number.isNaN(f)) f = -Infinity; if (g > p.y - 2.3) f = Math.max(f, g); if (f === -Infinity || p.y - f < 0.9) return false; this.feet = f; this.stand = p.y - f; this.tall = Math.min(EYE, Math.max(1.3, this.stand)); this.fall = 0; return true; }
   private orbitFrom() { const p = this.now, c = this.home?.info; const f = this.ahead(p); const mid = c ? new THREE.Vector3((c.lo[0] + c.hi[0]) / 2, Math.min(1.6, c.hi[1] / 2), (c.lo[2] + c.hi[2]) / 2) : new THREE.Vector3(); this.far = this.farTo = Math.min(60, Math.max(2.5, mid.sub(new THREE.Vector3(p.x, p.y, p.z)).dot(f))); this.pivot.set(p.x, p.y, p.z).addScaledVector(f, this.far); }
   private ahead(p: Pose, v = new THREE.Vector3()) { const c = Math.cos(p.pitch); return v.set(-Math.sin(p.yaw) * c, Math.sin(p.pitch), -Math.cos(p.yaw) * c); }
   /** Fly from here to a room, a spot on the floor or a pose, then go on as `then`. */
   private async travel(to: { room?: string; spot?: number[]; reach?: number; to?: Pose; yaw?: number; pitch?: number }, then: 'tour' | Free, hurry = 1) {
     if (!this.home) return; const ask = ++this.asked; if (this.who !== 'free') { const paused = !this.playing; this.grab(); this.fovWas(); if (!paused && then !== 'tour') this.playing = false; } const from = flat(this.now); this.vel.set(0, 0, 0); const home = this.home; await this.ready; if (ask !== this.asked || home !== this.home) return;
-    const r = await this.call({ type: 'route', from, room: to.room, spot: to.spot, reach: to.reach, yaw: to.yaw, pitch: to.pitch, to: to.to && flat(to.to), hurry }); if (ask !== this.asked || home !== this.home) return; if (!r.keys?.length) { if (then !== 'tour') return; this.keep(); this.arrive('tour'); return; }
+    if (!await this.hold(home) || ask !== this.asked) { if (then === 'tour' && ask === this.asked) { this.keep(); this.arrive('tour'); } return; } const r = await this.call({ type: 'route', from, room: to.room, spot: to.spot, reach: to.reach, yaw: to.yaw, pitch: to.pitch, to: to.to && flat(to.to), hurry }); if (ask !== this.asked || home !== this.home) return; if (!r.keys?.length) { if (then !== 'tour') return; this.keep(); this.arrive('tour'); return; }
     this.keep(); this.trip = { track: new Track(r.keys), t: 0, then }; this.who = 'trip';
   }
   private back() { if (!this.tour) { this.who = 'tour'; this.playing = true; this.tell('tour'); return; } this.playing = true; this.rate = 0; const at = this.tour.at(this.time, pose()); this.tell('tour'); const c = this.now; if (Math.hypot(at.x - c.x, at.y - c.y, at.z - c.z) < 0.05 && Math.abs(wrap(at.yaw - c.yaw)) < 0.05) { this.keep(); this.arrive('tour'); return; } void this.travel({ to: at }, 'tour', 1.15); }
@@ -82,7 +92,9 @@ export class Director implements DirectorLike {
   private ray(x: number, y: number) { const c = this.ctx.camera, e = this.ctx.canvas; return new THREE.Vector3(x / e.clientWidth * 2 - 1, 1 - y / e.clientHeight * 2, 0.5).unproject(c).sub(c.position).normalize(); }
 
   // ---- every frame
-  update(dt: number) {
+  /** Never lets an error out: the picture must go on. If the collision code itself fails, the camera moves without it. */
+  update(dt: number) { try { this.advance(dt); } catch (e) { if (!this.walker) throw e; console.warn('camera: goes on without collision after:', e); this.walker = undefined; } }
+  private advance(dt: number) {
     const w = this.controls.read(dt), c = this.now; if (this.ctx.state.mode === 'gallery' && this.who === 'free') this.who = 'tour';
     if (this.who !== 'free' && w.kind && this.home && this.ctx.state.mode !== 'gallery') { this.grab(); const on = this.footing() && this.stand > 1.2 && this.stand < 1.95; const i = this.home.info, close = c.x > i.lo[0] - 1.5 && c.x < i.hi[0] + 1.5 && c.z > i.lo[2] - 1.5 && c.z < i.hi[2] + 1.5; const m: Free = on && (close || w.kind === 'key') ? 'walk' : w.kind === 'key' ? 'fly' : 'orbit'; this.take(m); this.tell(m); }
     let relax = 1;
@@ -121,7 +133,7 @@ export class Director implements DirectorLike {
     const g = w.zoom * 5 + w.panY * 9, h = -w.panX * 6; this.vel.x += -s * g + k * h; this.vel.z += -k * g - s * h; const v = Math.hypot(this.vel.x, this.vel.z), top = 5; if (v > top) { this.vel.x *= top / v; this.vel.z *= top / v; }
     let left = dt; while (left > 1e-5) { const q = Math.min(left, 0.03); left -= q; const dx = this.vel.x * q, dz = this.vel.z * q; if (!this.walker) { c.x += dx; c.z += dz; this.feet = this.low(c.x, c.z); continue; } const r = this.walker.walk(c.x, this.feet, c.z, dx, dz, this.low(c.x + dx, c.z + dz), 3.5); const wet = (this.land?.waterAt?.(r[0], r[2]) ?? -Infinity) - (this.land?.heightAt(r[0], r[2]) ?? 0) > 0.4 && r[3] <= this.low(r[0], r[2]) + 0.01; if (wet || Math.hypot(r[0], r[2]) > FAR) { this.vel.x = this.vel.z = 0; break; } const mx = (r[0] - c.x) / q, mz = (r[2] - c.z) / q; c.x = r[0]; c.z = r[2]; if (Math.hypot(mx, mz) < v) { this.vel.x += (mx - this.vel.x) * 0.3; this.vel.z += (mz - this.vel.z) * 0.3; }
       const was = this.feet; this.feet = r[1]; const drop = this.feet - r[3]; if (drop > 0.27) { this.fall += 9.8 * q; this.feet = Math.max(r[3], this.feet - this.fall * q); } else { this.feet = r[3]; this.fall = 0; } this.stand -= this.feet - was; } // the eye does not jump with the feet: it catches up
-    this.stand += (EYE - this.stand) * (1 - Math.exp(-dt * (Math.abs(EYE - this.stand) > 0.5 ? 6 : 11))); c.y = this.feet + this.stand;
+    this.tall += (EYE - this.tall) * (1 - Math.exp(-dt * Math.hypot(this.vel.x, this.vel.z) * 0.8)); this.stand += (this.tall - this.stand) * (1 - Math.exp(-dt * (Math.abs(this.tall - this.stand) > 0.5 ? 6 : 11))); c.y = this.feet + this.stand;
   }
   private bounds(c: Pose) { const r = Math.hypot(c.x, c.z); if (r > FAR) { c.x *= FAR / r; c.z *= FAR / r; } c.y = Math.min(HIGH, Math.max(this.low(c.x, c.z) + CLEAR, c.y)); }
   private fly(dt: number, w: Wish) {

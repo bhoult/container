@@ -28,6 +28,8 @@ impl Planner {
     pub fn leaves(&self) -> String { self.nav.as_ref().map_or("[]".into(), |n| json!(Leaf::all(&n.h).iter().map(|l| json!({"mover": l.mover, "hinge": l.hinge.to_array(), "edge": l.edge.to_array(), "turn": l.turn})).collect::<Vec<_>>()).to_string()) }
     /// Plan the tour; returns the control values (7 per step: pose and how far indoors), 0.1 s apart. See `Move`.
     pub fn tour(&mut self) -> Vec<f32> { if let Some(n) = &self.nav { self.tour = n.tour(); } keys(&self.tour.mv) }
+    /// Only for tests: a crash like the ones that must not happen. It leaves this wasm instance unusable, as they do.
+    pub fn crash(&mut self) { panic!("a crash on request"); }
     pub fn tour_info(&self) -> String { json!({"stops": self.tour.stops.iter().map(|s| json!({"label": s.label, "room": s.room, "time": s.time})).collect::<Vec<_>>(), "doors": self.tour.doors, "notes": self.tour.notes, "clear": self.tour.clear}).to_string() }
     /// A trip from one pose to another through doors and round the house.
     pub fn route(&self, from: &[f32], to: &[f32], hurry: f32) -> Vec<f32> { self.nav.as_ref().map_or(vec![], |n| keys(&n.route(pose(from), pose(to), hurry))) }

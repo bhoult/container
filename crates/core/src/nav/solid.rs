@@ -8,7 +8,7 @@ pub const SOLID: u8 = 0;
 pub const GLASS: u8 = 1; // solid, but one sees through it
 pub const SOFT: u8 = 2; // seen, not bumped into: rugs, curtains, things out of reach
 pub const LIGHT: u8 = 3; // chairs and other low things that people move out of their way: one can pass, but would rather not
-pub const EYE: f32 = 1.55;
+pub const EYE: f32 = 1.42; // of the tour: a level lens at the middle of a container's height keeps walls upright and shows floor and ceiling alike
 pub const BODY: f32 = 0.22; // half the width of a person, a little slim so that doors feel wide
 pub const STEP: f32 = 0.26; // the highest step taken without jumping (stairs are at most 0.21)
 
