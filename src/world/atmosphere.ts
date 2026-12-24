@@ -15,7 +15,7 @@ export const FADE = 2.5;
 
 /** Ground mist by place: strength per metre and depth in metres on a clear morning. */
 const MIST: Record<Biome, [number, number]> = { forest: [0.009, 9], creek: [0.006, 6], lake: [0.006, 4], meadow: [0.004, 3], desert: [0, 5] };
-const HOUR_MIST: Record<Hour, number> = { morning: 1, noon: 0, golden: 0.3, dusk: 0.45, night: 0.35 };
+const HOUR_MIST: Record<Hour, number> = { morning: 0.5, noon: 0, golden: 0.3, dusk: 0.45, night: 0.35 };
 interface Aim { snow: number; wet: number; rain: number; snowfall: number; wind: number; night: number; lamps: number; fire: number; az: number; el: number; sun: THREE.Color; sky: THREE.Color[]; clear: number[]; mist: number; depth: number; share: number; glow: number }
 /** The air of a setting: extinction of clear air per metre (red, green, blue: blue goes first, so distance turns blue) and the mist. */
 function airOf(s: State): Pick<Aim, 'clear' | 'mist' | 'depth' | 'share' | 'glow'> {
@@ -25,6 +25,9 @@ function airOf(s: State): Pick<Aim, 'clear' | 'mist' | 'depth' | 'share' | 'glow
 }
 /** What throws light up at a house is not the bare colour of the grass: decks, paths and trodden earth belong to it, and blades and leaves shine. Snow stays nearly as it is. */
 const around = (g: THREE.Color) => { const l = g.r * 0.21 + g.g * 0.72 + g.b * 0.07, k = l > 0.45 ? 0.08 : 0.42; return new THREE.Color(g.r + (0.25 - g.r) * k + 0.025, g.g + (0.215 - g.g) * k + 0.025, g.b + (0.175 - g.b) * k + 0.03); };
+const STRIP = 64;
+/** The next drawn frame, or a tenth of a second in a tab that nobody looks at. */
+const nextFrame = () => new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
 const mixN = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export class Atmosphere implements AtmosphereLike {
@@ -38,13 +41,23 @@ export class Atmosphere implements AtmosphereLike {
   }
   private async sky(name: string): Promise<Sky> { try { return await loadSky(name); } catch { return loadSky('clear_noon'); } } // only while images are still being made
   async target(s: State, world: WorldLike | null, snap: boolean) {
-    const sky = await this.sky(skyName(s)); if (this.t < 1 && this.started) { this.rate = 4; await new Promise<void>(r => { if (snap) { this.t = 1; r(); } else this.done = r; }); } // a change during a change: hurry the first one along
+    const sky = await this.sky(skyName(s)); await this.bring(sky, snap || !this.started); if (this.t < 1 && this.started) { this.rate = 4; await new Promise<void>(r => { if (snap) { this.t = 1; r(); } else this.done = r; }); } // a change during a change: hurry the first one along
     const az = (world?.sunAzimuth(s.hour) ?? 150) * Math.PI / 180, rot = turnTo(sky, az), dir = new THREE.Vector3(...sky.meta.sun.dir), el = Math.asin(dir.y); const sun = sunOf(sky); if (s.hour === 'night') sun.multiplyScalar(Math.min(1, 0.0015 / Math.max(1e-6, sun.r, sun.g, sun.b))); const ground = around(world?.ground(s.season) ?? new THREE.Color(0.2, 0.2, 0.15)), tint = world?.horizon(s.season) ?? new THREE.Color(1, 1, 1);
     const sum = summarise(sky, rot, ground, tint, sun, dir.y), winter = s.season === 'winter', falling = s.weather === 'rain', dark = s.weather !== 'sun' ? 0.7 : 0;
     const aim: Aim = { snow: winter ? 1 : 0, wet: falling && !winter ? 1 : 0, rain: falling && !winter ? 1 : 0, snowfall: falling && winter ? 1 : 0, wind: falling ? 0.65 : s.weather === 'cloud' ? 0.45 : 0.28, night: s.hour === 'night' ? 1 : s.hour === 'dusk' ? 0.6 : 0, lamps: s.lamps === 'on' ? 1 : s.lamps === 'off' ? 0 : Math.max(LAMPS[s.hour], dark), fire: s.fire === 'on' ? 1 : s.fire === 'off' ? 0 : winter || s.hour === 'dusk' || s.hour === 'night' || falling ? 1 : 0, az, el, sun, sky: sum, ...airOf(s) };
-    this.ctx.renderer.initTexture(sky.bg); this.ctx.renderer.initTexture(sky.env); this.keep(sky); const first = !this.started; if (first || snap) { this.from = this.now = aim; this.skies = [sky, sky]; this.rots = [rot, rot]; } else { this.from = this.now; this.skies = [this.skies![1], sky]; this.rots = [turnTo(this.skies[0], az), rot]; [this.ends[0], this.ends[1]] = [this.ends[1], this.ends[0]]; }
+    this.keep(sky); const first = !this.started; if (first || snap) { this.from = this.now = aim; this.skies = [sky, sky]; this.rots = [rot, rot]; } else { this.from = this.now; this.skies = [this.skies![1], sky]; this.rots = [turnTo(this.skies[0], az), rot]; [this.ends[0], this.ends[1]] = [this.ends[1], this.ends[0]]; }
     this.to = aim; this.conditions.light.auto = s.lamps === 'auto'; outside.now = this.conditions; const a = fromBearing(az, el); this.ends[1] = this.env.make(sky, rot, a, tint, sum[5], this.ends[1] ?? null); if (!this.ends[0]) this.ends[0] = this.env.make(sky, rot, a, tint, sum[5], null); if (!this.live) { this.live = this.env.make(sky, rot, a, tint, sum[5], null); this.ctx.scene.environment = this.live.texture; }
     this.dome.put('a', this.skies[0]); this.dome.put('b', sky); this.started = true; this.rate = 1 / FADE; this.t = first || snap ? 1 : 0; this.blend(this.t); this.dirty = true;
+  }
+  private coming = new Map<Sky, Promise<void>>();
+  /** A sky picture is 37 MB, about 90 ms in one piece: put it into graphics memory in strips, one a frame, before the change begins. `now` when nobody is watching. */
+  private bring(s: Sky, now: boolean): Promise<void> {
+    if (this.used.includes(s)) return Promise.resolve(); let p = this.coming.get(s); if (p) return p;
+    p = (async () => {
+      const r = this.ctx.renderer, bg = s.bg, bmp = bg.image as unknown as ImageBitmap; bg.source.dataReady = now; bg.needsUpdate = true; r.initTexture(bg); r.initTexture(s.env); if (now) return;
+      for (let y = 0, at = new THREE.Vector2(); y < bmp.height; y += STRIP) { const strip = await createImageBitmap(bmp, 0, y, bmp.width, Math.min(STRIP, bmp.height - y)); await nextFrame(); const t = new THREE.Texture(strip as unknown as HTMLImageElement); r.copyTextureToTexture(t, bg, null, at.set(0, y)); strip.close(); }
+      bg.source.dataReady = true;
+    })().finally(() => this.coming.delete(s)); this.coming.set(s, p); return p;
   }
   /** Big sky pictures leave the graphics memory when four newer ones have been used. */
   private keep(s: Sky) { this.used = [s, ...this.used.filter(x => x !== s)]; for (const x of this.used.splice(4)) { x.bg.dispose(); x.env.dispose(); } }

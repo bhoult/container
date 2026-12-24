@@ -6,7 +6,7 @@ import { HAZE_PARS, LOW_H, LOW_W, hazeUniforms } from './haze';
 /** The light outside, as the house light solver wants it. sky: radiance of zenith, north, east, south, west, ground. */
 export interface SkyLight { sky: THREE.Color[]; sunDir: THREE.Vector3; sun: THREE.Color; /** 0 to 1, a floor for all rooms */ lamps: number; fire: number; /** the lamps are left to themselves: dark rooms may switch theirs on by day */ auto?: boolean }
 /** The light outside right now, for whoever has no Conditions at hand (the exposure). */
-export const outside: { now: { light: SkyLight; night: number } | null } = { now: null };
+export const outside: { now: { light: SkyLight; night: number; snow: number } | null } = { now: null };
 
 /** Bearing of a direction, radians clockwise from north (-Z). */
 export const bearing = (x: number, z: number) => Math.atan2(x, -z);
@@ -19,8 +19,8 @@ type RGB = [number, number, number];
 /** Colour of a photographed sky as we want it: multipliers near the horizon, overhead, and (on top) towards the sun; and the sun's own colour and strength where the photo's is too tame.
  *  Applied where a sky is read, so that the picture, reflections, haze and the light on the house all agree. */
 export const GRADE: Record<string, { low: RGB; top: RGB; near: RGB; sun?: RGB; lux?: number }> = {
-  clear_morning: { low: [1.1, 1.02, 0.9], top: [1, 1, 1], near: [1.15, 1.03, 0.86] },
-  clear_golden: { low: [1.22, 0.96, 0.62], top: [0.98, 0.96, 0.96], near: [1.4, 1.04, 0.64], sun: [1, 0.58, 0.26], lux: 1.7 },
+  clear_morning: { low: [1.1, 1.02, 0.92], top: [0.94, 1, 1.1], near: [1.18, 1.04, 0.86], sun: [1, 0.84, 0.64], lux: 3.3 },
+  clear_golden: { low: [1.2, 0.93, 0.74], top: [0.8, 0.94, 1.32], near: [1.38, 0.99, 0.68], sun: [1, 0.58, 0.29], lux: 1.9 },
   clear_dusk: { low: [1.1, 0.96, 0.92], top: [0.8, 0.88, 1.06], near: [1.25, 1, 0.8] },
   clear_night: { low: [0.42, 0.5, 0.62], top: [0.24, 0.32, 0.5], near: [1, 1, 1] },
   overcast_night: { low: [0.5, 0.56, 0.7], top: [0.45, 0.55, 0.75], near: [1, 1, 1] },
@@ -83,7 +83,7 @@ export class Dome extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
           float s = dot( d, discDir ), w = max( fwidth( s ), 1e-7 ); c += disc * smoothstep( 0.999989 - w, 0.999989 + w, s ) * step( 0.0, d.y ) + disc * 0.03 * exp( - sqrt( max( 2.0 - 2.0 * s, 0.0 ) ) / 0.007 ); float m = mistThrough( d, 3e4, cameraPosition ); gl_FragColor = vec4( c * m + mistColour( d, hazeSky( d ) ) * ( 1.0 - m ), 1.0 ); }` }));
     this.a = a; this.b = b; this.u = u; this.frustumCulled = false; this.renderOrder = 50; this.name = 'sky'; this.castShadow = this.receiveShadow = false; this.raycast = () => {};
   }
-  put(which: 'a' | 'b', s: Sky) { const t = this[which], K = which.toUpperCase(); t.env = s.env; t.bg = s.bg; gradeOf(s, t.g); t.p.y = s.meta.bg_range; t.p.z = s.meta.bg_scale; t.p.w = /night/.test(s.meta.name) ? 0 : 1; this.u.lift.value[which === 'a' ? 'x' : 'y'] = /noon/.test(s.meta.name) ? 1.35 : 1; /* a sky at noon is remembered brighter than it measures next to sunlit ground */ this.u['env' + K].value = s.env; this.u['bg' + K].value = s.bg; }
+  put(which: 'a' | 'b', s: Sky) { const t = this[which], K = which.toUpperCase(); t.env = s.env; t.bg = s.bg; gradeOf(s, t.g); t.p.y = s.meta.bg_range; t.p.z = s.meta.bg_scale; t.p.w = /night/.test(s.meta.name) ? 0 : 1; this.u.lift.value[which === 'a' ? 'x' : 'y'] = /noon/.test(s.meta.name) ? 1.35 : /clear_(morning|golden)/.test(s.meta.name) ? 1.2 : 1; /* a sky at noon is remembered brighter than it measures next to sunlit ground */ this.u['env' + K].value = s.env; this.u['bg' + K].value = s.bg; }
 }
 
 // ---------------------------------------------------------------- the environment map
