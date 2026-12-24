@@ -162,10 +162,11 @@ export class Wire implements WireLike {
   /** Send a chunk to the graphics card and make sure its shaders are ready, with a drawing nobody sees, so that the switch itself never waits. */
   private async warm(d: Drawn) {
     const { renderer: r, camera } = this.ctx; const list = [d.lines, d.fill].filter(Boolean) as THREE.Mesh[]; if (!this.compiled) { this.compiled = true; await r.compileAsync(this.warmScene, camera).catch(() => {}); }
-    if (!this.on) await idle(); for (const m of list) { const im = m as THREE.InstancedMesh; m.frustumCulled = false; if (im.isInstancedMesh) im.count = 1; this.warmScene.clear(); this.warmScene.add(m); const was = r.getRenderTarget(); r.setRenderTarget(this.tiny); r.render(this.warmScene, camera); r.setRenderTarget(was); this.warmScene.clear(); m.frustumCulled = !im.isInstancedMesh; }
-    this.lineScene.add(d.lines); if (d.fill) this.fillScene.add(d.fill); this.sheetCold = true;
+    if (!this.on) await idle(); for (const m of list) { const im = m as THREE.InstancedMesh; m.frustumCulled = false; if (im.isInstancedMesh) im.count = 1; this.warmScene.clear(); this.warmScene.add(m); const was = r.getRenderTarget(); r.setRenderTarget(this.tiny); r.render(this.warmScene, camera); r.render(this.warmScene, camera); r.setRenderTarget(was); // twice: the driver sometimes drops the first draw of a new material
+      this.warmScene.clear(); m.frustumCulled = !im.isInstancedMesh; }
+    this.lineScene.add(d.lines); if (d.fill) this.fillScene.add(d.fill); this.sheetCold = 2;
   }
-  private warmScene = new THREE.Scene(); private tiny = new THREE.WebGLRenderTarget(4, 4); private compiled = false; private sheetCold = false;
+  private warmScene = new THREE.Scene(); private tiny = new THREE.WebGLRenderTarget(4, 4); private compiled = false; private sheetCold = 0;
   private drop(d: Drawn) { this.lineScene.remove(d.lines); d.lines.geometry.dispose(); if (d.fill) { this.fillScene.remove(d.fill); d.fill.geometry.dispose(); } d.mat.forEach(m => m.dispose()); d.tex.dispose(); }
 
   // ---- drawing
@@ -178,7 +179,7 @@ export class Wire implements WireLike {
     return s;
   }
   render(dt: number): boolean {
-    if (this.phase === 0) { if (!this.sheetCold || this.busy) return false; this.sheetCold = false; } // once after loading: a full pass that leaves the picture as it is
+    if (this.phase === 0) { if (!this.sheetCold || this.busy) return false; this.sheetCold--; } // twice after loading: a full pass that leaves the picture as it is
     const { renderer: r, camera } = this.ctx; const u = this.u; if (this.phase < 1) this.post.render(dt); const s = this.targets(); const css = innerHeight || s.y; const dens = s.y / css; u.uRes.value.copy(s); u.uPx.value = dens * Math.max(1, Math.min(1.5, css / 1080)); u.uNear.value = camera.near; u.uZ.value.set(camera.near, camera.far); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
     u.tZ.value = this.a!.depthTexture; u.tF.value = this.a!.texture; u.tL.value = this.b!.texture; const x = this.phase; u.uP.value = x >= 1 ? 1 : 1 - (1 - x) ** 1.6; if (x < 1) { const i = this.ctx.home()?.info; u.uFar.value = i ? Math.max(4, Math.min(45, u.uCam.value.distanceTo(new THREE.Vector3((i.lo[0] + i.hi[0]) / 2, 1.5, (i.lo[2] + i.hi[2]) / 2)))) : 10; } u.uInv.value.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse);
     for (const d of this.drawn) { const src = d.chunk.source; if (src) { (d.lines as THREE.InstancedMesh).count = src.count; d.lines.visible = src.count > 0; if (d.fill) { (d.fill as THREE.InstancedMesh).count = src.count; d.fill.visible = src.count > 0; } } }
