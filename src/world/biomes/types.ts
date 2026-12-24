@@ -5,11 +5,13 @@ import type { Plot, Way } from '../plot';
 import type { Relief } from '../relief';
 import type { Rule, Scatter } from '../scatter';
 import type { Terrain } from '../terrain';
+import type { Distant } from '../treeline';
 
 export interface BiomeDef {
   id: Biome;
   /** Offline heightfields to load from assets/world/, handed to `height` in this order. */
   reliefs?: string[];
+  /** The first relief is the land from 768 m outwards (a separate, error-driven mesh, shaded with <name>_shade.ktx2 when `shade` is set). `height` must have become relief[0].at(x, z) by then. */ far?: boolean; shade?: string;
   /** The natural land, metres; any scale from centimetres to mountains. Must be near 0 around the origin: it is pulled down to exactly 0 on the pad, over `blend` metres outside it. */
   height(x: number, z: number, relief: Relief[]): number;
   blend?: number;
@@ -44,8 +46,9 @@ export interface BiomeDef {
   /** half width of the footpath between the way's end and the door */ footpath?: number;
 
   scatter: Rule[] | ((plot: Plot) => Rule[]);
+  /** Woods beyond the reach of real plants. */ distant?: Distant[];
   /** How closed the trees' roof is, 0..1, and its height: darkens sky light under it. */
-  canopy?: [number, number];
+  canopy?: [number, number]; /** where crowns begin, as a share of the tree's height (for shade) */ crownFrom?: number;
 
   ground(season: Season): THREE.Color; horizon(season: Season): THREE.Color; sunAzimuth(hour: Hour): number;
 

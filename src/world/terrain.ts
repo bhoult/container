@@ -3,19 +3,21 @@
 import * as THREE from 'three';
 import type { Home } from '../house/home';
 import type { BiomeDef, Spot } from './biomes/types';
+import { farMesh } from './far';
 import { groundShared, makeGround, MAP_N, NEAR, SNOW, WIDE, type GroundMat, type GroundShared } from './ground';
 import { clamp, fbm, mix, noise, rectDist, smooth } from './noise';
 import { Plot, Way, type Rect } from './plot';
 import type { Relief } from './relief';
 
 interface Level { cell: number; n: number; half: number; h: Float32Array; inner: number }
+const FAR_IN = 768; // half edge of the ringed part when an offline relief carries on from there
 const PAD = 23; // the ground is flat this far from the origin: 15 m round footprints up to 16 x 16 m
 export class Terrain {
   group = new THREE.Group(); material: GroundMat; levels: Level[] = []; plot = new Plot(null); way = new Way([]); radius: number; private pad: Rect = [-PAD, -PAD, PAD, PAD]; private all: Float32Array; private made: GroundMat[] = [];
   private constructor(public def: BiomeDef, public shared: GroundShared, public reliefs: Relief[]) {
     this.group.name = 'land'; this.radius = def.radius ?? 5700; this.all = new Float32Array(MAP_N * MAP_N * 4 * 3); this.material = this.makeMaterial({ displace: true }); this.shape();
   }
-  static async create(def: BiomeDef, reliefs: Relief[]) { return new Terrain(def, await groundShared(def), reliefs); }
+  static async create(def: BiomeDef, reliefs: Relief[]) { return new Terrain(def, await groundShared(def, reliefs[0]), reliefs); }
   /** A ground material for a mesh of the biome's own, looking exactly like the shared land. */
   makeMaterial(o: Parameters<typeof makeGround>[2] = {}) { const m = makeGround(this.def, this.shared, o); this.made.push(m); return m; }
   /** The height function itself: natural land, flat pad, then the biome's carving. */
@@ -31,14 +33,15 @@ export class Terrain {
   /** Steepness (rise over run) and the direction downhill are often needed for planting. */
   slopeAt(x: number, z: number) { const e = Math.max(0.5, Math.max(Math.abs(x), Math.abs(z)) * 0.01); return Math.hypot(this.heightAt(x + e, z) - this.heightAt(x - e, z), this.heightAt(x, z + e) - this.heightAt(x, z - e)) / (2 * e); }
   private shape() {
-    for (const c of [...this.group.children]) { (c as THREE.Mesh).geometry.dispose(); this.group.remove(c); } this.levels = []; let cell = 0.25, half = 24, inner = 0;
-    while (half < this.radius * 1.35) {
+    for (const c of [...this.group.children]) { if (c.name !== 'land:far') (c as THREE.Mesh).geometry.dispose(); this.group.remove(c); } this.levels = []; let cell = 0.25, half = 24, inner = 0;
+    const R0 = this.def.far ? this.reliefs[0] : null; const last = R0 ? FAR_IN : this.radius * 0.675; while (half < last * 2) {
       const n = Math.round(2 * half / cell), w = n + 1; const h = new Float32Array(w * w); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = -half + i * cell, z = -half + j * cell; if (Math.max(Math.abs(x), Math.abs(z)) < inner - cell * 1.5) continue; h[j * w + i] = this.height(x, z); }
       // the outer edge must follow the coarser neighbour's straight edges
-      if (half * 2 < this.radius * 1.35) for (let i = 1; i < n; i += 2) for (const o of [i, n * w + i]) h[o] = (h[o - 1] + h[o + 1]) / 2; if (half * 2 < this.radius * 1.35) for (let j = 1; j < n; j += 2) for (const o of [j * w, j * w + n]) h[o] = (h[o - w] + h[o + w]) / 2;
+      if (half < last) { for (let i = 1; i < n; i += 2) for (const o of [i, n * w + i]) h[o] = (h[o - 1] + h[o + 1]) / 2; for (let j = 1; j < n; j += 2) for (const o of [j * w, j * w + n]) h[o] = (h[o - w] + h[o + w]) / 2; }
+      else if (R0) for (let i = 0; i <= n; i++) { const t = -half + i * cell; h[i] = R0.edge(t, -half); h[n * w + i] = R0.edge(t, half); h[i * w] = R0.edge(-half, t); h[i * w + n] = R0.edge(half, t); } // meets the far mesh
       this.levels.push({ cell, n, half, h, inner }); inner = half; half *= 2; cell *= 2;
     }
-    for (const l of this.levels) this.mesh(l);
+    for (const l of this.levels) this.mesh(l); if (R0) for (const g of this.farGeo ??= farMesh(R0, FAR_IN, this.radius, 0.0008)) this.add(g, 'far');
   }
   private mesh(l: Level) {
     const { n, cell, half, h, inner } = l, w = n + 1, R = this.radius; const B = inner ? 2 : 2; // four quarters, each a piece the camera can leave out
@@ -53,9 +56,11 @@ export class Terrain {
         const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); idx.push(a, c, b, b, c, d);
       }
       if (!idx.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); g.boundingSphere!.radius += 1;
-      const q = new THREE.Mesh(g, this.material); q.name = `land:${cell}`; q.receiveShadow = true; q.userData = { cat: 'land', cell }; q.matrixAutoUpdate = false; this.group.add(q);
+      this.add(g, String(cell));
     }
   }
+  private farGeo: THREE.BufferGeometry[] | null = null;
+  private add(g: THREE.BufferGeometry, name: string) { const q = new THREE.Mesh(g, this.material); q.name = `land:${name}`; q.receiveShadow = name !== 'far'; q.userData = { cat: 'land' }; q.matrixAutoUpdate = false; this.group.add(q); }
   /** Fit pad, way, painted maps and snow to a home. */
   setHome(home: Home | null) {
     for (const m of this.made) m.setHome(home); const p = this.plot = new Plot(home); const need: Rect = [Math.min(-PAD, p.lo.x - 15), Math.min(-PAD, p.lo.z - 15), Math.max(PAD, p.hi.x + 15), Math.max(PAD, p.hi.z + 15)];
