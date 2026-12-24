@@ -12,7 +12,7 @@ import { Atmosphere } from './world/atmosphere';
 import { Precipitation } from './world/weather';
 import { loadWorld } from './world/world';
 import { Director } from './camera/director';
-import { DEFAULTS, type Ctx, type Pin, type PrecipitationLike, type State, type WorldLike } from './state';
+import { DEFAULTS, type Ctx, type Pin, type PrecipitationLike, type State, type WireLike, type WorldLike } from './state';
 
 export class App {
   state: State = { ...DEFAULTS }; renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 1, 0.05, 6000);
@@ -31,10 +31,12 @@ export class App {
     const { eye, look, fov, ...rest } = change; const before = { ...this.state }; Object.assign(this.state, rest); const s = this.state; const newWorld = !this.world || this.world.biome !== s.biome, newHome = s.design !== before.design || (!!s.design && !this.home);
     if (s.design && newHome) { this.ctx.emit('loading', 0); const [home, world] = await Promise.all([Home.load(s.design, f => this.ctx.emit('loading', f * 0.8)), newWorld ? loadWorld(this.ctx, s.biome) : this.world]); if (this.home) { this.scene.remove(this.home.group); this.home.dispose(); } this.home = home; this.scene.add(home.group); if (newWorld) this.swapWorld(world); this.world?.setHome(home); this.falling.setHome(home); this.director.setHome(home, this.world); this.ctx.emit('home', home); }
     else if (newWorld && (s.design || this.home)) { this.swapWorld(await loadWorld(this.ctx, s.biome)); this.world!.setHome(this.home); this.director.setHome(this.home, this.world); }
-    if (this.world) { await this.air.target(s, this.world, snap || newHome || newWorld); if (this.home) await this.home.relight(this.air.conditions.light); this.relit = true; }
-    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, snap); if (newHome || newWorld) this.wire.refresh(); this.quality.apply(this.post);
+    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, snap); if (newHome || newWorld) this.wire.refresh();
+    // solving the light takes 40 to 95 ms: only when something changed that gives light
+    const light = snap || newHome || newWorld || (['season', 'weather', 'hour', 'lamps', 'fire'] as const).some(k => s[k] !== before[k]);
+    if (this.world && light) { await this.air.target(s, this.world, snap || newHome || newWorld); if (this.home) await this.home.relight(this.air.conditions.light); this.relit = true; } this.quality.apply(this.post);
     if (eye) { this.pinned = true; this.camera.position.set(...eye); this.camera.lookAt(...(look ?? [0, 1.5, 0])); this.camera.fov = fov ?? 50; this.camera.updateProjectionMatrix(); } else if (rest.mode) this.pinned = false;
-    if (snap || newHome) { await this.falling.prepare?.(); this.settle(); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
+    if (snap || newHome) { await this.falling.prepare?.(); if (snap && s.wire) await (this.wire as WireLike).ready?.(); this.settle(); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
   }
   private swapWorld(w: WorldLike | null) { if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.world = w; if (w) this.scene.add(w.group); }
   /** Bring reflections, exposure and moving things to rest at once. */

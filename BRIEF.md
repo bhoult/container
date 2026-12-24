@@ -84,3 +84,7 @@ Need something from another area? Message its owner (`SendMessage`, addresses in
 - Set `DESIGNS="id1 id2"` to bake only those; `BAKE_SPP=512` for cleaner light when judging.
 - Frame budget at 1920x1080 on this machine (RTX 5080): the whole frame under 7 ms at `high`, so that ordinary computers manage with lower settings. Measure with `--fps`.
 - Nothing may print errors or warnings in the console in normal use.
+
+## Found on the way
+- **Draw twice what is drawn once.** The graphics driver sometimes drops the very first draw of a new material, without an error; which parts are missing changes from run to run (measured: one pass gave 4 to 6 different pictures in 6 to 8 page loads, two passes back to back always the same one; `compileAsync` beforehand does not help). On the screen the next frame repairs it. Anything rendered a single time and kept (reflection probes, shelter map, cached shadow maps, thumbnails, impostors) must be rendered twice.
+- Only changes of season, weather, hour, lamps, fire, home or place solve the light again (`src/app.ts`).

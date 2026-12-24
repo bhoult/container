@@ -60,4 +60,4 @@ export interface DirectorLike {
   play(): void; pause(): void; seek(t: number): void; goRoom(id: string): void; setMode(m: Mode): void; update(dt: number): void;
 }
 /** Wireframe. src/engine/wireframe.ts exports class Wire. */
-export interface WireLike { set(on: boolean, snap: boolean): void; refresh(): void; update(dt: number): void; /** Draws the frame instead of the normal post chain when it returns true. */ render(dt: number): boolean }
+export interface WireLike { set(on: boolean, snap: boolean): void; refresh(): void; update(dt: number): void; /** Resolves when the lines of everything loaded exist. */ ready?(): Promise<unknown>; /** Draws the frame instead of the normal post chain when it returns true. */ render(dt: number): boolean }
