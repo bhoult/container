@@ -6,17 +6,18 @@
 set -euo pipefail
 pool=$1; mem=$2; shift 2
 case $pool in chrome) n=4;; blender) n=3;; build) n=2;; cpu) n=3;; *) echo "unknown pool $pool" >&2; exit 2;; esac
-dir=${XDG_RUNTIME_DIR:-/tmp}/container-slots; mkdir -p "$dir"
+dir=${CONTAINER_SLOTS:-${XDG_RUNTIME_DIR:-/tmp}/container-slots}; mkdir -p "$dir"
 quota=CPUQuota=1000%; [ -n "$(find "$dir/governor" -newermt '-60 seconds' 2>/dev/null)" ] && quota= # tools/governor.py steers it
 systemctl --user set-property --runtime container.slice $quota MemoryMax=24G MemorySwapMax=2G 2>/dev/null || true
+go() { exec systemd-run --user --scope -q --slice=container.slice -p MemoryMax="$mem" -p MemorySwapMax=0 env DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/bus PULSE_SERVER=unix:/nonexistent/pulse PIPEWIRE_REMOTE=/nonexistent/pipewire SDL_AUDIODRIVER=dummy nice -n 10 "$@"; }
+[ -n "${CONTAINER_QUIET:-}" ] && [ "$CONTAINER_QUIET" = "$(cat "$dir/quiet" 2>/dev/null)" ] && go "$@" # inside tools/quiet.sh, which holds every slot for us
 exec 6>"$dir/$pool.queue"; flock 6 # first come, first served: only the head of the queue looks for a slot
 while :; do
   for i in $(seq 1 $n); do
     exec 9>"$dir/$pool.$i"
     if flock -n 9; then
       exec 6>&-
-      exec systemd-run --user --scope -q --slice=container.slice -p MemoryMax="$mem" -p MemorySwapMax=0 \
-        env DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/bus PULSE_SERVER=unix:/nonexistent/pulse PIPEWIRE_REMOTE=/nonexistent/pipewire SDL_AUDIODRIVER=dummy nice -n 10 "$@"
+      go "$@"
     fi
     exec 9>&-
   done
