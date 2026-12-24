@@ -18,9 +18,11 @@ export function initLoaders(renderer: THREE.WebGLRenderer) {
 export let faults = 0;
 export const fault = () => { faults++; };
 const glbCache = new Map<string, Promise<GLTF>>();
+/** Glass with `transmission` in a model makes three.js draw the whole scene twice, as long as the thing is in view (reading glasses on a pile of books did that in nine homes). Small glass is a thin clear film instead. */
+function plainGlass(g: GLTF) { g.scene.traverse(o => { const l = (o as THREE.Mesh).material; for (const m of l ? (Array.isArray(l) ? l : [l]) : []) { const p = m as THREE.MeshPhysicalMaterial; if (!(p.transmission > 0)) continue; p.transmission = 0; p.thickness = 0; p.transparent = true; p.opacity = 0.16; p.depthWrite = false; p.side = THREE.FrontSide; p.needsUpdate = true; } }); return g; }
 /** Load a .glb once; callers clone what they need. Path is relative to public/assets. */
 export function loadGLB(path: string): Promise<GLTF> {
-  let p = glbCache.get(path); if (!p) { glbCache.set(path, p = gltf!.loadAsync(asset(path))); p.catch(() => { fault(); glbCache.delete(path); }); } return p;
+  let p = glbCache.get(path); if (!p) { glbCache.set(path, p = gltf!.loadAsync(asset(path)).then(plainGlass)); p.catch(() => { fault(); glbCache.delete(path); }); } return p;
 }
 const texCache = new Map<string, Promise<THREE.Texture>>();
 /** Load a .ktx2 texture once, repeating, with anisotropy. It resolves with the small sizes; the large ones follow while it is drawn (engine/stream.ts). A file that does not arrive gives plain grey (userData.standIn) until somebody asks for it again. */

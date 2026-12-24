@@ -15,7 +15,7 @@ const pause = (ms = 0) => new Promise<void>(f => setTimeout(f, ms)), drawn = (o:
 const some = (l: THREE.Object3D[]) => ({ traverse: (f: (o: THREE.Object3D) => void) => l.forEach(f), traverseVisible() { /* the lights come from the whole scene */ } }) as unknown as THREE.Scene;
 const roomOf = (o: THREE.Object3D): number => { for (let q: THREE.Object3D | null = o; q; q = q.parent) { if (q.userData.item) return q.userData.item.room ?? -1; if (typeof q.userData.room === 'number') return q.userData.room; } return -1; };
 
-const W = 320, H = 180, SIDE = 4, WARM = 29, FEW = 4;
+const W = 320, H = 180, SIDE = 4, WARM = 29, FEW = 4, /** about so many shaders does a home with its place need, for the progress sign */ USUAL = 70;
 const number = new THREE.ShaderMaterial({ name: 'number', side: THREE.DoubleSide, toneMapped: false, uniforms: { id: { value: 0 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'uniform float id; void main(){ gl_FragColor = vec4( id, 0.0, 0.0, 1.0 ); }' });
 /** The rooms that show from these views, through glass too: a small picture for each view, with the number of the room at each point. */
 export async function roomsSeen(r: THREE.WebGLRenderer, group: THREE.Group, camera: THREE.PerspectiveCamera, views: View[]): Promise<Set<number>> {
@@ -38,8 +38,8 @@ export class Staging {
 
   private get programs() { return (this.r.info.programs ?? []) as unknown as Program[]; }
   private into<T>(target: THREE.WebGLRenderTarget, f: () => T) { const r = this.r, was = r.getRenderTarget(); r.setRenderTarget(target); const x = f(); r.setRenderTarget(was); return x; }
-  /** Ask for the shaders of one object; those it has after that. */
-  private one(o: Drawn, target: THREE.WebGLRenderTarget) { this.into(target, () => this.r.compile(some([o]), this.camera, this.scene)); return list(o.material).map(m => (this.r as any).properties.get(m).currentProgram as Program).filter(Boolean); }
+  /** Ask for the shaders of these objects; those they have after that. */
+  private some(l: Drawn[], target: THREE.WebGLRenderTarget) { this.into(target, () => this.r.compile(some(l), this.camera, this.scene)); return [...new Set(l.flatMap(o => list(o.material)))].map(m => (this.r as any).properties.get(m).currentProgram as Program).filter(Boolean); }
   /** Programs outlive the home or place that needed them, so that coming back compiles nothing. Not those of ShaderMaterials: three gives each new one another name, so they would never be found again. */
   private keep(p: Program) { this.used.add(p); if (this.programs.length < 400 && !this.kept.has(p) && !/ShaderMaterial$/.test(p.type)) { this.kept.add(p); p.usedTimes++; } }
   /** Until the graphics process has worked off everything sent so far. A fence can be looked at without waiting; any other question, also whether a program is ready, stands in line behind the compiler and blocks the page. */
@@ -48,10 +48,11 @@ export class Staging {
   private async finish(p: Program) { this.r.state.useProgram(p.program); await this.drained(); p.getUniforms(); this.keep(p); }
   /** Ask for the shaders of all these, one after the other with room for the page in between, at most `most` in the making at a time. The driver still has to finish each program when it is used for the first time: that is done here too. */
   private async order(l: Drawn[], target: THREE.WebGLRenderTarget, most: number, go: Go, step?: (f: number) => void): Promise<boolean> {
-    let open: Program[] = [], t = performance.now(), n = 0, done = 0; const total = l.length * 1.5;
-    const finish = async (left: number) => { for (;;) { const p = open.find(p => p.isReady()); if (p) { open = open.filter(q => q !== p); await this.finish(p); done++; if (n === l.length) step?.(n / total + (1 - n / total) * done / (done + open.length)); } if (!p || performance.now() - t > 6) { if (!p && open.length > left) await pause(10); if (!(await go())) return false; t = performance.now(); } if (!p && open.length <= left) return true; } };
-    for (const o of l) { n++; const cold = this.one(o, target).filter(p => !this.used.has(p) && !open.includes(p)); if (cold.length) { open.push(...cold); await this.drained(); if (!(await finish(most))) return false; } else if (performance.now() - t > 6) { step?.(n / total); if (!(await go())) return false; t = performance.now(); } }
-    return finish(0);
+    let open: Program[] = [], t = performance.now(), n = 0, asked = 0, done = 0; const tell = () => step?.(Math.min(0.97, (asked + done) / 2 / USUAL));
+    const finish = async (left: number) => { for (;;) { const p = open.find(p => p.isReady()); if (p) { open = open.filter(q => q !== p); await this.finish(p); done++; tell(); } if (!p || performance.now() - t > 6) { if (!p && open.length > left) await pause(10); if (!(await go())) return false; t = performance.now(); } if (!p && open.length <= left) return true; } };
+    // One call goes through the whole scene for its lights, so objects whose shaders are there are asked about in growing groups; as soon as one is missing, one by one again
+    for (let many = 1; n < l.length;) { const part = l.slice(n, n + many); n += part.length; const cold = this.some(part, target).filter(p => !this.used.has(p) && !open.includes(p)); many = cold.length ? 1 : Math.min(64, many * 2); if (cold.length) { open.push(...cold); asked += cold.length; await this.drained(); tell(); if (!(await finish(most))) return false; } else if (performance.now() - t > 6) { if (!(await go())) return false; t = performance.now(); } }
+    if (!(await finish(0))) return false; step?.(1); return true;
   }
   /** Compile what the scene shows, and what is switched off at the moment (rain, snow, other states of doors): at once if `off`, else later in tick(). Things on layers that the camera does not draw are left out.
    *  `target` must be of the kind that the scene is drawn into (its format is part of a shader). */
@@ -78,7 +79,7 @@ export class Staging {
   /** Once per frame, after drawing: the shaders of things that are switched off, each used once on a tiny target. */
   tick(target: THREE.WebGLRenderTarget) {
     const end = performance.now() + 2; let warm = 1; this.waiting = this.waiting.filter(w => { if (!w.programs.every(p => p.isReady())) return true; const cold = w.programs.filter(p => !this.used.has(p)); if (!cold.length) return false; if (warm-- > 0) { this.warm([w.o]); for (const p of cold) this.keep(p); return false; } return true; });
-    while (this.queue.length && this.waiting.length < 3 && performance.now() < end) { const o = this.queue.shift()!, programs = this.one(o, target); if (programs.some(p => !this.used.has(p))) this.waiting.push({ o, programs }); }
+    while (this.queue.length && this.waiting.length < 3 && performance.now() < end) { const o = this.queue.shift()!, programs = this.some([o], target); if (programs.some(p => !this.used.has(p))) this.waiting.push({ o, programs }); }
   }
   /** Draw a few objects on 4 by 4 points, with all the lights of the scene. */
   private warm(l: Drawn[]) {

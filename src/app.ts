@@ -57,7 +57,9 @@ export class App {
     let there = false, bad: unknown; void Promise.all([this.early!.home, this.early!.world]).catch(x => { bad = x; }).finally(() => { there = true; }); while (!there) { await new Promise(f => setTimeout(f, 30)); if (!(await go())) return false; } if (bad) { this.early = null; throw bad; } return true;
   }
   private drop(e: App['early'], home = true, world = true) { if (home) e?.home.then(x => x.dispose(), () => {}); if (world) e?.world?.then(x => x.dispose(), () => {}); }
-  private loaded(design: string, f: number) { if (this.state.design === design) this.ctx.emit('loading', f * 0.8); }
+  private loaded(design: string, f: number) { if (this.state.design === design) this.along(0, f); }
+  /** How far opening has come, for the sign in the interface: files, light, shaders, reflections. Shares of the time as measured: on the first visit the shaders take most of it. */
+  private along(part: 0 | 1 | 2 | 3, f: number) { const to = this.ripe ? [0.4, 0.55, 0.65, 1] : [0.15, 0.22, 0.86, 1], from = part ? to[part - 1] : 0; this.ctx.emit('loading', from + (to[part] - from) * Math.min(1, f)); }
   /** A home, a place or both: those that prepare() has begun, if they are the right ones. */
   private fetch(s: State, home: boolean, world: boolean): Promise<[Home | null, WorldLike | null]> {
     const e = this.early, design = s.design, mine = home && e?.w.design === design, here = world && !!e?.world && e.w.biome === s.biome; this.early = null; this.drop(e, !mine, !here); const fresh = () => loadWorld(this.ctx, s.biome, design ?? this.home?.design.id ?? null);
@@ -67,15 +69,15 @@ export class App {
   private async apply(change: Partial<State> & Pin, snap: Snap) {
     const { eye, look, fov, ...rest } = change; const before = { ...this.state }; Object.assign(this.state, rest); const s = this.state; const newWorld = !this.world || this.world.biome !== s.biome || !(await (this.world.suits?.(s.design) ?? true)), newHome = s.design !== before.design || (!!s.design && (this.home?.design.id !== s.design || (!!rest.design && !this.home.whole))); // also after a failed or incomplete download
     const mark = (n: string) => performance.mark('open:' + n); /* tools/perf.mjs load prints these */ mark('start');
-    if (s.design && newHome) { this.ctx.emit('loading', 0); const [home, world] = await this.fetch(s, true, newWorld); if (!home) return; mark('loaded'); this.holding = true; if (this.home) { this.scene.remove(this.home.group); this.home.dispose(); } this.home = home; this.scene.add(home.group); if (newWorld) this.swapWorld(world); this.world?.setHome(home); this.falling.setHome(home); this.director.setHome(home, this.world); this.ctx.emit('home', home); }
+    if (s.design && newHome) { this.ctx.emit('loading', 0); const [home, world] = await this.fetch(s, true, newWorld); if (!home) return; mark('loaded'); this.along(1, 0); this.holding = true; if (this.home) { this.scene.remove(this.home.group); this.home.dispose(); } this.home = home; this.scene.add(home.group); if (newWorld) this.swapWorld(world); this.world?.setHome(home); this.falling.setHome(home); this.director.setHome(home, this.world); this.ctx.emit('home', home); }
     else if (newWorld && (s.design || this.home)) { const [, world] = await this.fetch(s, false, true); this.holding = true; this.swapWorld(world); this.world!.setHome(this.home); this.director.setHome(this.home, this.world); }
-    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, !!snap); const fresh = newHome || newWorld || this.raw; if (fresh && snap !== 'ahead') this.wire.refresh();
+    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, !!snap); const fresh = !!this.world && (newHome || newWorld || this.raw); if (fresh && snap !== 'ahead') this.wire.refresh();
     // solving the light takes 40 to 95 ms: only when something changed that gives light
     const light = snap === true || fresh || (['season', 'weather', 'hour', 'lamps', 'fire'] as const).some(k => s[k] !== before[k]);
     if (this.world && light) { await this.air.target(s, this.world, !!snap || fresh); if (this.home) await this.home.relight(this.air.conditions.light); this.relit = true; } this.quality.apply(this.post); mark('light');
     if (eye) { this.pinned = true; this.camera.position.set(...eye); this.camera.lookAt(...(look ?? [0, 1.5, 0])); this.camera.fov = fov ?? 50; this.camera.updateProjectionMatrix(); } else if (snap === 'view' && (newHome || this.raw) && this.home) { const p = this.director.heroPose(this.home); this.pinned = true; this.camera.position.copy(p.eye); this.camera.lookAt(p.look); this.camera.fov = p.fov; this.camera.updateProjectionMatrix(); } else if (rest.mode) this.pinned = false;
     this.raw = snap === 'ahead'; if (this.raw) return;
-    if (snap || fresh) { await this.falling.prepare?.(); mark('snow'); if (snap && s.wire) await (this.wire as WireLike).ready?.(); if (snap === 'view' && !fresh) { this.post.snap(); for (let i = 0; i < 5; i++) this.frame(0.016); } else await this.settle(snap, mark); this.ripe = true; mark('settled'); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
+    if (snap || fresh) { await this.falling.prepare?.(); mark('snow'); if (snap && s.wire) await (this.wire as WireLike).ready?.(); if (snap === 'view' && !fresh) { this.post.snap(); for (let i = 0; i < 5; i++) this.frame(0.016); } else await this.settle(snap, mark); if (this.home) this.ripe = true; mark('settled'); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
   }
   private swapWorld(w: WorldLike | null) { if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.world = w; if (w) this.scene.add(w.group); }
   /** Bring reflections, exposure and moving things to rest. The graphics driver sometimes drops draws of a new material without an error; only a repeat a moment later is safe
@@ -83,7 +85,7 @@ export class App {
   private async settle(snap: Snap, mark: (n: string) => void) {
     if (snap === true && PICTURES) await this.home?.settled(); // the sun's bounce in its final quality; visitors do not wait for it, it comes by itself a few seconds later
     // all shaders first and in the background, where the driver compiles them side by side; whatever draws before that compiles its own one after the other
-    const target = this.post.composer.inputBuffer, home = this.home, step = (f: number) => this.ctx.emit('loading', 0.8 + 0.15 * f), rest = () => new Promise<void>(f => setTimeout(f)); // lets the page answer between two heavy steps; the canvas keeps the old picture meanwhile
+    const target = this.post.composer.inputBuffer, home = this.home, step = (f: number) => this.along(2, f), rest = () => new Promise<void>(f => setTimeout(f)); // lets the page answer between two heavy steps; the canvas keeps the old picture meanwhile
     streamAhead(this.scene, this.camera, this.quality.height); let rooms = home?.rooms ?? [];
     const ready = this.staging.compile(target, snap !== 'view', step);
     if (snap === 'view' && home) { // reflections first for the rooms one sees into now and in the first seconds of the tour, if that is planned in time
@@ -91,7 +93,7 @@ export class App {
       if (plan.length) for (const k of await roomsSeen(this.renderer, home.group, this.camera, plan)) into.add(k); const lead = new Set([...into].map(k => home.rooms[k]?.peers[0])); rooms = home.rooms.filter(r => lead.has(r)); }
     await ready; mark('programs');
     this.air.update(0); this.world?.update(0.016, this.air.conditions); home?.update(0.016, this.camera, this.air.conditions);
-    const reflect = async () => { if (!home) return; this.probes.request(rooms, this.camera.position); while (this.probes.pending) { this.probes.step(this.scene, 2); await rest(); } };
+    const reflect = async () => { if (!home) return; this.probes.request(rooms, this.camera.position); const n = this.probes.pending; while (this.probes.pending) { this.probes.step(this.scene, 2); this.along(3, 0.7 * (1 - this.probes.pending / n)); await rest(); } };
     mark('updated'); await reflect(); mark('reflections'); if (snap === true) { await new Promise(f => setTimeout(f, 120)); await reflect(); } else { this.relit = true; this.probeWait = 0; }
     // textures as sharp as this view needs them, drawn beside the canvas; the rest comes while the program runs
     if (!this.state.wire) await streamSharp(snap === true ? 2500 : 1500, this.scene, this.camera, this.quality.height, () => { const r = this.renderer; this.camera.updateMatrixWorld(); r.setRenderTarget(this.post.composer.inputBuffer); r.render(this.scene, this.camera); r.setRenderTarget(null); });
