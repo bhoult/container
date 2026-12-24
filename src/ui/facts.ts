@@ -4,7 +4,7 @@ import type { Ui } from './ui';
 import { h, svg, type Kid } from './dom';
 import { axo } from './axo';
 import { drawPlan, levels, type Plan, type PlanOpts } from './plan';
-import { type Design, type Summary } from './summary';
+import { type Design, type Shot, type Summary } from './summary';
 
 const HALF = 'M12 20.600C6.800 16.200 3.200 12.900 3.200 8.900A4.700 4.700 0 0 1 7.900 4.200C9.700 4.200 11.200 5.200 12 6.700z';
 /** One heart, half for each of the two people. It closes when both like the home. */
@@ -13,12 +13,17 @@ export function hearts(ui: Ui, s: Summary) {
   const show = () => { const l = ui.likes(s.id); b.forEach((e, i) => { e.setAttribute('aria-pressed', String(l[i])); e.title = l[i] ? `${ui.who(i)} liked this` : `${ui.who(i)}: like this`; e.setAttribute('aria-label', `${ui.who(i)} likes ${s.name}`); }); el.classList.toggle('both', l[0] && l[1]); }; show(); ui.on('likes', show); return el;
 }
 export const thumb = (s: Summary, size: '' | '-s' | '-l' = '') => s.shot ? `${asset(`thumbs/${s.id}${size}.webp`)}?v=${s.shot.v}` : null;
-/** The home in a chosen place and season, if that picture has been taken. */
-export const thumbIn = (s: Summary, p: { biome: string; season: string } | null) => { const k = p && `${p.biome}-${p.season}`; return k && s.every?.[k] && !(s.shot && s.shot.setting.biome === p.biome && s.shot.setting.season === p.season) ? `${asset(`thumbs/${s.id}@${k}.webp`)}?v=${s.every[k]}` : null; };
-/** Follows the place chosen in the gallery. */
+export interface Plate { src: string; large: string; set: string; shot: Shot }
+/** The picture that stands for a home, in the chosen place and season where that has been taken, with the camera, weather and hour it was taken in. */
+export function plate(s: Summary, p: { biome: string; season: string } | null): Plate | null {
+  const k = p && `${p.biome}-${p.season}`, e = k ? s.every?.[k] : undefined, main = s.shot; const own = main && p && main.setting.biome === p.biome && main.setting.season === p.season;
+  if (e && !own) { const f = (x: string) => `${asset(`thumbs/${s.id}@${k}${x}.webp`)}?v=${e.v}`; return { src: f('-s'), large: f(''), set: `${f('-s')} 800w, ${f('')} 1920w`, shot: e }; }
+  return main ? { src: thumb(s)!, large: thumb(s, '-l')!, set: `${thumb(s, '-s')} 640w, ${thumb(s)} 1280w, ${thumb(s, '-l')} 2560w`, shot: main } : null;
+}
+/** Follows the place chosen in the gallery. Loaded only when it comes into view. */
 export function picture(ui: Ui, s: Summary, sizes: string, eager = false): HTMLElement {
   if (!s.shot) return h('span', { class: 'nopic' }, svg(axo(s, 0.95, 'rem'))); const img = h('img', { alt: `${s.name} seen from outside`, loading: eager ? 'eager' : 'lazy', decoding: 'async', draggable: 'false', sizes });
-  const show = () => { const t = thumbIn(s, ui.pick); if (t) { img.removeAttribute('srcset'); img.src = t; } else { img.srcset = `${thumb(s, '-s')} 640w, ${thumb(s)} 1280w, ${thumb(s, '-l')} 2560w`; img.src = thumb(s)!; } }; show(); ui.on('pick', show); return img;
+  const show = () => { const p = plate(s, ui.pick)!; if (img.srcset === p.set) return; img.srcset = p.set; img.src = p.src; }; show(); ui.on('pick', show); return img;
 }
 
 /** A floor plan that fits its box, with a switch between floors where there is more than one. */

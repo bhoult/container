@@ -8,7 +8,7 @@ import { calm, frames, kept } from './dom';
 import { Compare } from './compare';
 import { coverFov, Stage } from './stage';
 import { Gallery } from './gallery';
-import { thumb, thumbIn } from './facts';
+import { plate } from './facts';
 import { isDark } from './setting';
 import type { Models } from './plan';
 import { ready, type Cam, type Design, type Setting, type Summary } from './summary';
@@ -40,23 +40,24 @@ export class Ui {
 
   /** From a picture into the home. The live view starts at the picture's own camera, place and light. */
   async open(id: string, o: OpenOpts = {}) {
-    const s = this.find(id); if (!s) return; const turn = ++this.turn, app = this.app; const set: Setting = { ...(this.pick ?? s.shot?.setting ?? this.nowSetting()), ...o.setting } as Setting; this.current = s; this.viewer.hide(); const seen = (o.from?.querySelector('img') as HTMLImageElement | null)?.currentSrc, there = thumbIn(s, set); const moved = this.stage.show(thumb(s) && (seen || there || thumb(s)), there ?? thumb(s, '-l'), o.from ?? null); this.stage.progress(s, `Opening ${s.name}`); const off = app.ctx.on('loading', f => this.stage.at(f)); document.title = `${s.name}, container`; document.body.dataset.view = 'home'; if (o.push !== false) this.push(this.query(set, o.mode ?? 'tour'));
+    const s = this.find(id); if (!s) return; const turn = ++this.turn, app = this.app; const set: Setting = { ...(this.pick ?? s.shot?.setting ?? this.nowSetting()), ...o.setting } as Setting; this.current = s; this.viewer.hide(); const pl = plate(s, set), was = pl?.shot.setting; const seen = (o.from?.querySelector('img') as HTMLImageElement | null)?.currentSrc; const moved = this.stage.show(pl && (seen && pl.set.includes(seen.split('/').pop()!) ? seen : pl.src), pl?.large ?? null, o.from ?? null);
+    /* The first live frame has the light of the picture. Another weather or hour comes over it afterwards. */ const first = was && !o.at && was.biome === set.biome && was.season === set.season ? was : set; this.stage.progress(s, `Opening ${s.name}`); const off = app.ctx.on('loading', f => this.stage.at(f)); document.title = `${s.name}, container`; document.body.dataset.view = 'home'; if (o.push !== false) this.push(this.query(set, o.mode ?? 'tour'));
     try {
-      const cam = o.at ?? s.shot?.cam ?? null; const pose = cam ? { eye: cam.eye, look: cam.look, fov: o.at ? cam.fov : coverFov(cam) } : {}; await frames(1); const loaded = app.set({ design: id, ...set, mode: 'tour', wire: false, lamps: 'auto', fire: 'auto', ...pose } as any, true); await moved; if (turn !== this.turn) return; app.paused = true; await loaded; if (turn !== this.turn) return;
+      const cam = o.at ?? pl?.shot.cam ?? null; const pose = cam ? { eye: cam.eye, look: cam.look, fov: o.at ? cam.fov : coverFov(cam) } : {}; await frames(1); const loaded = app.set({ design: id, ...first, mode: 'tour', wire: false, lamps: 'auto', fire: 'auto', ...pose } as any, true); await moved; if (turn !== this.turn) return; app.paused = true; await loaded; if (turn !== this.turn) return;
       if (!cam && app.home) { const p = app.director.heroPose(app.home); await app.set({ eye: p.eye.toArray(), look: p.look.toArray(), fov: p.fov } as any, true); }
       off(); this.gallery.el.inert = true; this.paper(true); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); await this.stage.lift(s.shot ? 1100 : 500); if (turn !== this.turn) return;
-      await app.set({ mode: o.mode ?? 'tour', ...(o.wire ? { wire: true } : {}) }); this.emit('open');
+      await app.set({ weather: set.weather, hour: set.hour, mode: o.mode ?? 'tour', ...(o.wire ? { wire: true } : {}) } as Partial<State>); if (turn !== this.turn) return; this.paper(); this.replace(); this.emit('open');
     } catch (e) { off(); if (turn !== this.turn) return; console.error(e); app.state.design = app.home?.design.id ?? null; this.viewer.trouble(`${s.name} could not be opened.`); }
   }
   /** Back into the picture, and the picture back into its place in the gallery. */
   async close(push = true) {
-    const s = this.current; if (!s) return; const turn = ++this.turn; this.viewer.hide(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); await this.stage.show(thumbIn(s, this.pick) ?? thumb(s), null, null); if (turn !== this.turn) return; this.app.paused = true; delete document.body.dataset.live; this.current = null; document.title = 'container'; document.body.dataset.view = 'gallery'; this.gallery.el.inert = false; this.quiet = true; this.paper(true); this.emit('open'); if (push) this.push({}); await frames(1); const to = this.gallery.target(s.id); void this.app.set({ mode: 'gallery', wire: false }); await this.stage.shrink(to); if (turn === this.turn) (to as HTMLElement | null)?.focus({ preventScroll: true });
+    const s = this.current; if (!s) return; const turn = ++this.turn; this.viewer.hide(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); const pl = plate(s, this.pick); await this.stage.show(pl?.large ?? null, null, null); if (turn !== this.turn) return; this.app.paused = true; delete document.body.dataset.live; this.current = null; document.title = 'container'; document.body.dataset.view = 'gallery'; this.gallery.el.inert = false; this.quiet = true; this.paper(true); this.emit('open'); if (push) this.push({}); await frames(1); const to = this.gallery.target(s.id); void this.app.set({ mode: 'gallery', wire: false }); await this.stage.shrink(to); if (turn === this.turn) (to as HTMLElement | null)?.focus({ preventScroll: true });
   }
   /** The home before or after this one, in the gallery's order. */
   step(d: number) { const L = this.gallery.order.length ? this.gallery.order : this.list; const i = L.findIndex(s => s.id === this.current?.id); if (L.length > 1) void this.open(L[(i + d + L.length) % L.length].id); }
   /** Fetch and unpack a home's files while the pointer rests on its picture, so that opening it is quick. */
   prefetch(id: string) {
-    if (this.fetched.has(id) || (navigator as any).connection?.saveData) return; this.fetched.add(id); const l = thumb(this.find(id)!, '-l'); if (l) new Image().src = l; const low = { priority: 'low' } as RequestInit;
+    if (this.fetched.has(id) || (navigator as any).connection?.saveData) return; this.fetched.add(id); const l = plate(this.find(id)!, this.pick)?.large; if (l) new Image().src = l; const low = { priority: 'low' } as RequestInit;
     void Promise.all([this.design(id), this.models()]).then(async ([d, m]) => {
       const names = [...new Set((d.items ?? []).map(i => i.m))].filter(n => m[n]); const sets = new Set(['steel_painted', 'paint_satin', 'plaster', 'steel_black']); const walk = (v: unknown) => { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if ((k === 'set' || k === 'soffit' || k === 'skirt') && typeof x === 'string') sets.add(x); else walk(x); } }; walk({ ...d, items: null }); for (const n of names) for (const x of m[n].materials ?? []) if (x.startsWith('lib_')) sets.add(x.slice(4).split(/[@.]/)[0]); if (d.decks?.length) sets.add('wood_deck');
       const jobs: (() => Promise<unknown>)[] = [() => fetch(asset(`bake/${id}.gib.gz`), low), ...names.flatMap(n => [() => loadGLB(`models/${n}.glb`), () => fetch(asset(`models/${n}.prx`), low)]), ...[...sets].flatMap(n => (['color', 'normal', 'orm'] as const).filter(k => libSet(n)?.maps[k]).map(k => () => loadKTX2(`textures/${n}/${k}.ktx2`)))]; const next = async (): Promise<void> => { if (this.current && this.current.id !== id) return; const j = jobs.shift(); if (!j) return; await j().catch(() => {}); return next(); }; await Promise.all(Array.from({ length: 6 }, next));
