@@ -46,7 +46,8 @@ export class QualityControl {
   resize(w: number, h: number, post: Post) { this.w = w; this.h = h; this.post = post; this.size(); }
   private size() {
     if (!this.post) return; this.dpr = devicePixelRatio || 1; const max = QUALITY[this.level].maxPixels * 1e6; const k = Math.min(1, Math.sqrt(max / (this.w * this.h * this.dpr * this.dpr))) * this.dpr; const W = Math.max(1, Math.round(this.w * k)), H = Math.max(1, Math.round(this.h * k)); const r = this.ctx.renderer;
-    if (W !== this.W || H !== this.H) { this.W = W; this.H = H; r.setPixelRatio(1); r.setSize(W, H, false); } this.post.size(Math.max(2, Math.round(W * this.scale)), Math.max(2, Math.round(H * this.scale)));
+    this.W = W; this.H = H; if (r.domElement.width !== W || r.domElement.height !== H) { r.setPixelRatio(1); r.setSize(W, H, false); } // asks the canvas itself: saving a picture changes its size for a moment
+    this.post.size(Math.max(2, Math.round(W * this.scale)), Math.max(2, Math.round(H * this.scale)));
   }
   /** Pixels per CSS pixel on the canvas: for line widths and other things measured on the screen. */
   get density() { return this.W / this.w; }
