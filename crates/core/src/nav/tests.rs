@@ -63,6 +63,14 @@ fn stairs(n: &Nav) {
             assert!(r.ends < 0.01 && r.clear > 0.09 && r.fast_out < 4.8 && r.turn < 0.75 && r.time < 215.0, "{id} turned {turn}"); let mut s = 0.0; while s < r.time { let p = t.mv.eye(s); assert!(p.y > n.g.at(p.x, p.z) + 0.3, "{id}: into the ground at {s:.1} s"); s += 0.1; } } }
 }
 
+/// Where the camera stands for its best view of each room, and how much of that picture is something right before the lens.
+#[test] fn views_from_good_places() {
+    let mut bad = vec![]; for (id, json) in designs() { let Ok(n) = build(&json) else { continue }; let t = n.tour(); for q in &t.stops { let Some(r) = n.h.rooms.iter().position(|k| q.room.as_ref() == Some(&k.id)) else { continue }; let k = &n.h.rooms[r]; if k.outdoor { continue; }
+        let v = t.mv.at(q.time); let e = t.mv.eye(q.time); let c = n.crowded(e, v[3], None); let feet = Vec3::new(e.x, k.lo[1], e.z); let area = (k.hi[0] - k.lo[0]) * (k.hi[2] - k.lo[2]); let lived = area > 5.0 && matches!(k.kind.as_str(), "living" | "studio" | "kitchen" | "dining" | "bedroom" | "kids" | "office"); let ok = n.good_place(r, feet); let from = n.h.rooms.iter().find(|k| feet.x > k.lo[0] && feet.x < k.hi[0] && feet.z > k.lo[2] && feet.z < k.hi[2] && (feet.y - k.lo[1]).abs() < 0.4).map_or("nowhere", |k| k.id.as_str());
+        let told = format!("{id} {} ({}, {area:.0} m2) from {from}: {:.0} % close", k.id, k.kind, c * 100.0); if std::env::var("NAV_CHAPTERS").is_ok() && lived { println!("   from {told}"); } if lived && (!ok || c > 0.27) || c > 0.45 { println!("   place {told}"); if lived { bad.push(told); } } } }
+    println!("{} lived-in rooms seen from a poor place", bad.len());
+}
+
 /// The same with a file of real views (design id: eye, look, fov): NAV_HEROES=file.
 #[test] fn hero_views_of_a_place() {
     let Ok(f) = std::env::var("NAV_HEROES") else { return }; let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(f).unwrap()).unwrap(); let mut bad = vec![];

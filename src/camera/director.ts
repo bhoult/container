@@ -11,13 +11,18 @@ import { circle, fitFov, flat, look, pose, smooth, Track, wrap, type Pose } from
 const EYE = 1.55, D = Math.PI / 180, IN_FOV = 62, OUT_FOV = 50, OUT = 42, FAR = 110, HIGH = 45, CLEAR = 0.35;
 /** A chapter of the tour. `t`: the camera comes into the room; `view`: the moment that shows it best (both 0..1). `again`: another walk through a room with a chapter of its own; it has no `room`. */
 export interface Chapter extends TourStop { view: number; again?: boolean }
+/** The same chapter in another plan of the same home: the same room, or the same walk back through it; else the nearest in order. */
+function matching(a: TourStop[], i: number, b: TourStop[]): number {
+  const like = (s: TourStop) => s.label === a[i].label && s.room === a[i].room; const nth = a.slice(0, i).filter(like).length; const all = b.map((s, k) => like(s) ? k : -1).filter(k => k >= 0);
+  return all.length ? all[Math.min(nth, all.length - 1)] : i === a.length - 1 ? b.length - 1 : Math.min(i, b.length - 1);
+}
 interface Leaf { mover: number; hinge: [number, number, number]; edge: [number, number, number]; turn: number; /** how far it can open before it meets a thing, as built and the other way: 1 is fully open */ free: [number, number]; side: number }
 interface World extends WorldLike { waterAt?(x: number, z: number): number; obstacles?(): Float32Array }
 type Free = 'walk' | 'orbit' | 'fly';
 
 export class Director implements DirectorLike {
   stops: TourStop[] = []; duration = 0; playing = true; speed = 1; controls: Controls; /** Metres to what is looked at, for depth of field. */ focus = 6; /** Resolves when the tour of the present home is planned. */ ready: Promise<void> = Promise.resolve(); notes: string[] = []; /** Called when the picture jumps (seeking): set it to `() => post.snap()`. */ onCut: (() => void) | null = null;
-  private time = 0; private rate = 0; private stopAt = -1; private tour?: Track; private doors: [number, number, number, number][] = []; private leaves: Leaf[] = []; private home: Home | null = null; private land: World | null = null; private walker?: Walker; private worker?: Worker; private calls = new Map<number, (m: any) => void>(); private n = 0; private gen = 0; private held: Home | null = null; /** Only for tests: so many of the next plans crash the planner. */ breakPlans = 0;
+  private time = 0; private rate = 0; /** After a jump to a chapter the camera looks at the room for a moment before it goes on. */ private linger = 0; private stopAt = -1; private tour?: Track; private doors: [number, number, number, number][] = []; private leaves: Leaf[] = []; private home: Home | null = null; private land: World | null = null; private walker?: Walker; private worker?: Worker; private calls = new Map<number, (m: any) => void>(); private n = 0; private gen = 0; private held: Home | null = null; /** Only for tests: so many of the next plans crash the planner. */ breakPlans = 0;
   private who: 'tour' | 'trip' | 'free' = 'tour'; private free: Free = 'walk'; private trip?: { track: Track; t: number; then: 'tour' | Free; wait?: boolean }; private asked = 0; private peek = false;
   private now = pose(); private tmp = pose(); private hero = look({ x: 9, y: 2, z: 10 }, { x: 0, y: 1.5, z: 0 }, 50);
   /** A leftover difference to where the camera was, let go smoothly, so that nothing ever jumps. */ private rest = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 0, k: 0 };
@@ -41,7 +46,7 @@ export class Director implements DirectorLike {
   play() { if (this.who === 'free') { this.back(); return; } this.playing = true; if (this.trip && this.trip.then !== 'tour') this.back(); this.tell('tour'); }
   pause() { this.playing = false; }
   /** Jump to a place in the tour. Given exactly the `t` of a chapter it goes to the moment that shows that room best. */
-  seek(p: number) { const q = this.stops.find(s => s.t === p && p > 0) as Chapter | undefined; if (q?.view) p = q.view; this.time = Math.min(1, Math.max(0, p)) * this.duration; if (this.who !== 'tour') { this.who = 'tour'; this.trip = undefined; this.playing = false; this.tell('tour'); } this.rest.k = 0; this.stopAt = -1; if (this.tour) { const a = this.tour.at(this.time, this.tmp), c = this.ctx.camera.position; if (Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > 0.6) this.onCut?.(); } }
+  seek(p: number) { const q = this.stops.find(s => s.t === p && p > 0) as Chapter | undefined; if (q?.view) p = q.view; this.linger = q ? 2.5 : 0; this.time = Math.min(1, Math.max(0, p)) * this.duration; if (this.who !== 'tour') { this.who = 'tour'; this.trip = undefined; this.playing = false; this.tell('tour'); } this.rest.k = 0; this.stopAt = -1; if (this.tour) { const a = this.tour.at(this.time, this.tmp), c = this.ctx.camera.position; if (Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > 0.6) this.onCut?.(); } }
   /** The first `seconds` of the tour as `n` poses, the first being the hero view, with the vertical field of view for this window. Moves nothing. Empty while no tour is planned: wait for `ready`. */
   preview(seconds: number, n: number): Pose[] { const t = this.tour; if (!t) return []; return Array.from({ length: n }, (_, i) => { const s = Math.min(t.duration, n > 1 ? seconds * i / (n - 1) : 0), p = t.at(s, pose()); p.fov = fitFov(p.fov, this.ctx.camera.aspect, smooth(Math.min(s, t.duration - s) / 5)); return p; }); }
   goRoom(id: string) { void this.travel({ room: id }, 'walk'); }
@@ -68,7 +73,7 @@ export class Director implements DirectorLike {
     else { track = circle(this.hero, v.look, home.info.lo, home.info.hi, (x, z) => this.low(x, z)); stops = [{ label: 'Outside', t: 0 }]; this.doors = []; this.notes = ['planning failed: only a turn round the house']; }
     for (const w of this.notes) console.info('tour:', w);
     // the setting changed under a running tour: stay at the same place in it
-    if (this.tour && dur && this.time > 0) { const p = this.time / dur; let i = 0; while (i + 1 < before.length && before[i + 1].t <= p) i++; const a = before[i].t, b = before[i + 1]?.t ?? 1, c = stops[Math.min(i, stops.length - 1)].t, d = stops[i + 1]?.t ?? 1; if (this.who === 'tour') this.keep(); this.time = (c + (d - c) * (p - a) / Math.max(1e-6, b - a)) * track.duration; }
+    if (this.tour && dur && this.time > 0) { const p = this.time / dur; let i = 0; while (i + 1 < before.length && before[i + 1].t <= p) i++; const at = matching(before, i, stops); const a = before[i].t, b = before[i + 1]?.t ?? 1, c = stops[at].t, d = stops[at + 1]?.t ?? 1; if (this.who === 'tour') this.keep(); this.time = (c + (d - c) * (p - a) / Math.max(1e-6, b - a)) * track.duration; }
     this.tour = track; this.duration = track.duration; this.stops = stops; this.stopAt = -1; this.ctx.emit('stop', stops[0]);
   }
   /** Ground or water, whichever is higher. */
@@ -107,7 +112,7 @@ export class Director implements DirectorLike {
     if (this.who !== 'free' && w.kind && this.home && this.ctx.state.mode !== 'gallery') { this.grab(); const on = this.footing() && this.stand > 1.2 && this.stand < 1.95; const i = this.home.info, close = c.x > i.lo[0] - 1.5 && c.x < i.hi[0] + 1.5 && c.z > i.lo[2] - 1.5 && c.z < i.hi[2] + 1.5; const m: Free = on && (close || w.kind === 'key') ? 'walk' : w.kind === 'key' ? 'fly' : 'orbit'; this.take(m); this.tell(m); }
     let relax = 1;
     if (this.who === 'tour') {
-      if (this.tour) { const a = this.time; this.rate += ((this.playing ? 1 : 0) - this.rate) * (1 - Math.exp(-dt * 3)); if (this.playing || this.rate > 0.004) this.time += dt * this.rate * this.speed; else this.rate = 0; if (this.time >= this.duration) this.time %= this.duration; if (this.time < 0) this.time = 0; this.tour.at(this.time, c); this.float(Math.min(this.time, this.duration - this.time)); this.pass(a); relax = smooth(Math.min(this.time, this.duration - this.time) / 5); }
+      if (this.tour) { const a = this.time; if (this.playing && this.linger > 0) this.linger -= dt; this.rate += ((this.playing && this.linger <= 0 ? 1 : 0) - this.rate) * (1 - Math.exp(-dt * 3)); if (this.playing && this.linger <= 0 || this.rate > 0.004) this.time += dt * this.rate * this.speed; else this.rate = 0; if (this.time >= this.duration) this.time %= this.duration; if (this.time < 0) this.time = 0; this.tour.at(this.time, c); this.float(Math.min(this.time, this.duration - this.time)); this.pass(a); relax = smooth(Math.min(this.time, this.duration - this.time) / 5); }
       else { Object.assign(c, this.hero); relax = 0; }
     } else if (this.who === 'trip' && this.trip) { const t = this.trip; t.t = Math.min(t.track.duration, t.t + dt); t.track.at(t.t, c); relax = t.then === 'tour' ? 1 - smooth((t.t - t.track.duration + 2) / 2) * (1 - smooth(Math.min(this.time, this.duration - this.time) / 5)) : 1; if (t.t >= t.track.duration) { this.show(dt, relax); this.arrive(t.then); return; } }
     else { if (this.free === 'walk') this.walk(dt, w); else if (this.free === 'fly') this.fly(dt, w); else this.orbit(dt, w); const inside = this.indoors(c) ? 1 : 0; c.inside += (inside - c.inside) * (1 - Math.exp(-dt * 1.6)); const want = OUT_FOV + (IN_FOV - OUT_FOV) * c.inside; c.fov += (want - c.fov) * (1 - Math.exp(-dt * 0.9)); }
