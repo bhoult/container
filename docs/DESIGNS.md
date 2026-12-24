@@ -20,5 +20,23 @@ One JSON file per home in `designs/`. The exact schema, with a comment on every 
 - **hero** is the thumbnail and the first frame of the tour: a flattering three-quarter view, eye 1.6 to 4 m high, 9 to 16 m away, fov 35 to 50.
 - **tour** is optional: without it the path is worked out from the rooms.
 
+## Check your design
+`target/release/bake --check [ids or paths]` (build it with `tools/prep.sh`, or `cargo build --release -p bake`) prints what is wrong in plain English: rooms that do not tile, rooms nobody can reach, passages under 0.65 m, furniture in walls, doors or other furniture, missing rooms and appliances, unknown names. `FIX` lines must go; `note:` lines are advice. Models that do not exist yet are skipped, so run it again when they do.
+
+## More pieces (all optional)
+- **Styles of openings** (`style`, words in any order). Window: `fixed`, `casement`, `awning` (hinged at the top), `louvre` (bathrooms), `clerestory`; `timber` anywhere gives oak frames instead of aluminium in the trim colour. Sliders: `bifold` (folding leaves; `open: 1` stacks them at one side). Doors: `glass`, `half` (glazed top), `panel`, `plank`, `flush`, `steel`; a door wider than 1.25 m gets two leaves. `open` type: `beam` shows the steel beam and posts of the cut. Two windows that meet at a container's corner, both with `corner` in their style, share a slim glazed corner.
+- **Partition openings**: `door` (`style`: `panel`, `flush`, `plank`, `glazed`), `glass`, `pocket`, `barn`, `open`, `window` (a hole), and for a porch inside a container `slider` and `fixed` (outside-grade glazing, `panes`, `open`, `entry`). `hinge: "b"` puts hinge or pocket at the end of the span; `swing: 1` opens towards +z or +x, `-1` the other way.
+- **Porch inside a container**: a room of type `porch` (not `outdoor`), a partition with `slider`, and `open` cuts in the outside walls. No lamps are added to it.
+- **links**: glazed passages between boxes that do not touch: `"links": [{"id":"L","x":-0.7,"z":-1.2,"y":0.45,"size":[1.4,2.4]}]` (least corner, outside size along x and z). Use its id as `c` for its room, its glazing (`glass` or `door` openings on its free sides), and an `open` on each side that lies against a box.
+- **steel**: visible columns, beams, struts: `"steel": [{"from":[x,y,z],"to":[x,y,z],"size":0.15,"shape":"box"}]` (`i` for an I-beam; `set` for timber).
+- **decks**: `rail` sides with `rail_style` `steel`, `glass`, `cable` or `timber` and `rail_gaps` [x, z, width]; a side against a wall needs none. A deck higher than 1.2 m that is not `on_roof` stands on posts (`support`: `posts`, `brackets`, `none`). Steps: as many as the height needs.
+- **roofs**: `shed`, `gable`, `butterfly` (standing-seam metal, boarded `soffit`, `gutter: false` to leave gutters off), `flat`, `canopy` (thin), `green` (sedum). `high` names the high side of a shed, or for gable and butterfly the way the ridge or valley runs (`north` = along z, `east` = along x). `tint`, `soffit_tint`.
+- **stairs**: place the stair in the lower room. The generator cuts the ceiling, the lower container's roof, the upper container's floor (the `opening` in the model's sidecar), lines the shaft and puts a rail round it upstairs, open where the stair arrives. The way off a stair is over the opening's -z edge in the model's own directions.
+- **flues**: place only the stove. Pipe, ceiling collar and cowl are added up to 0.7 m above whatever roof is over it. Do not place `flue_1m` or `flue_cowl` yourself.
+- **Upstairs, roof decks and anything under a bridge**: always give items `on: "<room id>"`; the position alone finds the first room in the list that holds it.
+- **rooms**: `ceiling_style` (`battens`, `slats`, `beams`); `panels`: `[{"side":"north","span":[0,2.4],"y":[0.91,1.45],"set":"tile_zellige","tint":"#dfe6e0"}]` for tiled upstands, panelling or a stone wall behind the stove; an `accent` with `"set": "corrugated"` leaves the container's steel showing (`tint` for its paint).
+- **containers**: `skirt` closes the gap to the ground (a texture set or `slats`); `clad` takes `boards`: `vertical`, `horizontal` or `flat`.
+- **palette.skirting**: `board`, `shadow` or `none`.
+
 ## What makes a home (every design)
 Kitchen, bathroom, bedroom (a bed that is always a bed or a good murphy bed), living space, laundry (even if it is a combined machine in a cupboard), a **fireplace or stove**, windows that frame something, an entrance with somewhere for coats and shoes, storage, lamps for the evening, an outdoor place to sit. Furnished as if people live there: books, plants, a throw, pans, towels, art, not a showroom.

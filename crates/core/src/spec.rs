@@ -26,7 +26,7 @@ pub enum Dir { X, Z }
 #[serde(deny_unknown_fields)]
 pub struct Container {
     pub id: String,
-    pub size: u32, // 20 or 40
+    #[serde(default)] pub size: u32, // 20 or 40
     pub x: f32, // least corner of the outside footprint
     pub z: f32,
     pub y: f32, // underside: 0.30 to 0.45 on piers, plus 2.896 per storey
@@ -36,12 +36,15 @@ pub struct Container {
     #[serde(default)] pub doors_open: bool, // leaves swung open, showing whatever opening is cut in that end
     #[serde(default)] pub clad: Vec<Cladding>, // timber or other cladding over the steel on some sides
     #[serde(default)] pub open_air: bool, // no inside finish at all (a porch, a carport)
+    #[serde(default)] pub skirt: Option<String>, // closes the space down to the ground: a texture set, or "slats"
+    #[serde(skip)] pub link: Option<[f32; 2]>, // not a container but a glazed passage of this outside size (from `links`)
 }
 impl Container {
-    pub fn len(&self) -> f32 { if self.size == 20 { L20 } else { L40 } }
+    pub fn len(&self) -> f32 { if let Some(l) = self.link { return if self.dir == Dir::X { l[0] } else { l[1] }; } if self.size == 20 { L20 } else { L40 } }
+    pub fn wid(&self) -> f32 { self.link.map_or(W, |l| if self.dir == Dir::X { l[1] } else { l[0] }) }
     pub fn is_empty(&self) -> bool { false }
-    pub fn dx(&self) -> f32 { if self.dir == Dir::X { self.len() } else { W } }
-    pub fn dz(&self) -> f32 { if self.dir == Dir::X { W } else { self.len() } }
+    pub fn dx(&self) -> f32 { if self.dir == Dir::X { self.len() } else { self.wid() } }
+    pub fn dz(&self) -> f32 { if self.dir == Dir::X { self.wid() } else { self.len() } }
     pub fn x1(&self) -> f32 { self.x + self.dx() }
     pub fn z1(&self) -> f32 { self.z + self.dz() }
     pub fn floor(&self) -> f32 { self.y + FLOOR }
@@ -53,7 +56,7 @@ impl Container {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Cladding { pub side: Side, pub set: String, #[serde(default)] pub tint: Option<String>, #[serde(default)] pub span: Option<[f32; 2]> }
+pub struct Cladding { pub side: Side, pub set: String, #[serde(default)] pub tint: Option<String>, #[serde(default)] pub span: Option<[f32; 2]>, #[serde(default)] pub boards: Option<String> } // boards: vertical (as a rule), horizontal, or flat for a smooth sheet
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -76,14 +79,14 @@ pub struct Opening {
     pub head: f32,
     #[serde(default)] pub panes: Option<u32>, // vertical divisions
     #[serde(default)] pub bars: Option<u32>, // horizontal divisions
-    #[serde(default)] pub style: Option<String>,
+    #[serde(default)] pub style: Option<String>, // see docs/DESIGNS.md; words in any order, such as "timber casement"
     #[serde(default)] pub open: f32, // 0..1 how far a door or slider stands open
     #[serde(default)] pub entry: bool, // the front door: the tour goes in here
     #[serde(default)] pub canopy: bool,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
-pub enum PartKind { Open, Door, Pocket, Barn, Glass, Window }
+pub enum PartKind { Open, Door, Pocket, Barn, Glass, Window, Slider, Fixed } // window: a hole; glass: one glazed leaf; slider and fixed: outside-grade glazing, for a porch inside a container
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PartOpening {
@@ -93,6 +96,10 @@ pub struct PartOpening {
     #[serde(default = "door_head")] pub head: f32,
     #[serde(default)] pub hinge: Option<String>, // "a" (start of the span) or "b"
     #[serde(default)] pub swing: Option<i32>, // 1 or -1: side it opens to
+    #[serde(default)] pub style: Option<String>, // of a door: panel (as a rule), flush, plank, glazed
+    #[serde(default)] pub panes: Option<u32>, // slider and fixed: vertical divisions
+    #[serde(default)] pub open: f32, // slider: how far it stands open
+    #[serde(default)] pub entry: bool, // the front door is here
 }
 fn door_head() -> f32 { 2.05 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -122,7 +129,13 @@ pub struct Room {
     #[serde(default)] pub ceiling: Option<Finish>,
     #[serde(default)] pub accent: BTreeMap<Side, Finish>, // the wall on that side of the room
     #[serde(default)] pub outdoor: bool,
+    #[serde(default)] pub ceiling_style: Option<String>, // battens, slats, beams; else flat
+    #[serde(default)] pub panels: Vec<Panel>, // tiled upstands, panelling, a stone wall behind the stove
 }
+/// A finish on part of a wall: lies 1 cm proud of it, cut round windows and doors.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Panel { pub side: Side, #[serde(default)] pub span: Option<[f32; 2]>, pub y: [f32; 2], pub set: String, #[serde(default)] pub tint: Option<String> } // side of the room; span in world x or z (else the whole wall); y above the floor
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
@@ -145,7 +158,8 @@ pub struct Deck {
     #[serde(default)] pub rail_gaps: Vec<[f32; 3]>, // x, z, width: gaps for stairs
     #[serde(default)] pub steps: Vec<Side>, // full-width timber steps down to the ground
     #[serde(default)] pub on_roof: bool,
-    #[serde(default)] pub rail_style: Option<String>, // steel, glass, cable
+    #[serde(default)] pub rail_style: Option<String>, // steel, glass, cable, timber
+    #[serde(default)] pub support: Option<String>, // of a deck higher than 1.2 m that is not on a roof: posts (as a rule), brackets, none
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -158,7 +172,18 @@ pub struct Roof {
     #[serde(default)] pub set: Option<String>,
     #[serde(default)] pub posts: Vec<[f32; 3]>, // x, z, base height
     #[serde(default)] pub soffit: Option<String>,
+    #[serde(default)] pub tint: Option<String>,
+    #[serde(default)] pub soffit_tint: Option<String>,
+    #[serde(default)] pub gutter: Option<bool>, // gutters and downpipes at the low eaves of shed, gable and butterfly roofs: yes unless false
 }
+/// A glazed passage between containers that do not touch. It counts as a container for `c` in rooms, openings and partitions, but not in the number of containers.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Link { pub id: String, pub x: f32, pub z: f32, pub y: f32, pub size: [f32; 2] } // least corner, underside (as the containers it joins), outside size along x and z
+/// A visible steel member: column, beam or raking strut.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Steel { pub from: [f32; 3], pub to: [f32; 3], #[serde(default)] pub size: Option<f32>, #[serde(default)] pub shape: Option<String>, #[serde(default)] pub set: Option<String> } // world metres on its centre line; size 0.15; shape box or i; set steel_black (or oak_light and so on for timber posts)
 /// A stop on the tour, inside or out. Everything not given is worked out from the rooms.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -182,6 +207,7 @@ pub struct Palette {
     #[serde(default)] pub wall: Finish,
     #[serde(default)] pub floor: Finish,
     #[serde(default)] pub ceiling: Finish,
+    #[serde(default)] pub skirting: Option<String>, // board (as a rule), shadow, none
     #[serde(default)] pub tints: BTreeMap<String, String>, // default @a @b @c for items that give none, by model-name prefix: "k_": ...
     #[serde(default)] pub item_tints: BTreeMap<String, BTreeMap<String, String>>, // "k_" -> {a, b, c}
 }
@@ -203,12 +229,17 @@ pub struct Design {
     #[serde(default)] pub items: Vec<Item>,
     #[serde(default)] pub decks: Vec<Deck>,
     #[serde(default)] pub roofs: Vec<Roof>,
+    #[serde(default)] pub links: Vec<Link>,
+    #[serde(default)] pub steel: Vec<Steel>,
     #[serde(default)] pub tour: Tour,
     #[serde(default)] pub hero: Option<Stop>, // the camera of the thumbnail; the tour starts from it
     #[serde(default = "one")] pub plinth: f32,
 }
 impl Design {
-    pub fn parse(json: &str) -> Result<Design, String> { serde_json::from_str(json).map_err(|e| e.to_string()) }
+    pub fn parse(json: &str) -> Result<Design, String> {
+        let mut d: Design = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        for l in &d.links { d.containers.push(Container { id: l.id.clone(), size: 0, x: l.x, z: l.z, y: l.y, dir: if l.size[0] >= l.size[1] { Dir::X } else { Dir::Z }, color: None, doors: None, doors_open: false, clad: vec![], open_air: false, skirt: None, link: Some(l.size) }); } Ok(d)
+    }
     pub fn container(&self, id: &str) -> Option<&Container> { self.containers.iter().find(|c| c.id == id) }
     /// Floor height of a room: its container's finished floor, or for outdoor rooms the deck under it, else the ground.
     pub fn room_floor(&self, r: &Room) -> f32 {
