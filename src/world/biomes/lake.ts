@@ -31,7 +31,7 @@ export async function lake(): Promise<BiomeDef> {
     carve(x, z, h) { if (!inside(x, z)) return h; const e = Math.min(x - x0, z - z0, x0 + S - x, z0 + S - z); const s = shore(x, z); return mix(h, ground(x, z), smooth(0, 12, e) * smooth(15, 5, s)); },
     layers: ['ground_forest', 'ground_pebbles', 'ground_grass', 'ground_moss', 'ground_gravel', 'ground_mud', 'ground_dry_grass'],
     look: [{}, { size: 0.7 }, { tint: [0.95, 1, 0.85] }, { tint: [0.85, 0.9, 0.75] }, { tint: [0.85, 0.82, 0.76] }, { tint: [1.5, 1.4, 1.2] }, { tint: [0.9, 0.95, 0.75] }],
-    uniforms: { tShore: { value: tShore }, uShore: { value: rect } }, snowCut: `${SG}\nfloat snowCut(vec2 xz){ return smoothstep(.1, 1.3, shoreAt(vec3(xz.x, 0., xz.y))); }`,
+    uniforms: { tShore: { value: tShore }, uShore: { value: rect } }, snowCut: `${SG}\nfloat snowCut(vec2 xz){ return smoothstep(-.5, .5, shoreAt(vec3(xz.x, 0., xz.y))); }`,
     splat: /* glsl */`
       float sh = shoreAt(s.p), beach = 1. - smoothstep(2.2, 4.6, sh + (s.fine.y - .5) * 3. + (s.mid.x - .5) * 3.); float way = smoothstep(.15, -.2, s.path + (s.fine.y - .5) * .5), sunny = smoothstep(.35, .7, s.wide.w + (s.mid.x - .5) * .5) * (1. - beach);
       w[0] = 1.1 * (1. - beach); w[2] = sunny * 1.5; w[6] = sunny * smoothstep(.45, .7, s.mid.z * .5 + s.big.x * .35 + s.fine.w * .15) * 1.8; w[3] = smoothstep(.5, .74, s.mid.y * .6 + s.fine.x * .45) * (1. - beach) * .9;
@@ -75,11 +75,11 @@ export async function lake(): Promise<BiomeDef> {
     const { ctx, group } = e; reliefs = e.reliefs; const r = ctx.renderer; const grab = new Grab(() => settings(ctx).mirror > 0), around = new Around(256); around.at(new THREE.Vector3(-4, L + 1.6, 44));
     const far = await loadBackdrop('lake', { snowLine: 1000, kinds: ['pine_a', 'fir_a', 'fir_b', 'pine_c'] }), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, P.rocks, { level: { tex: flat(), rect: new THREE.Vector4(-4096, -4096, 1 / 8192, 0) }, moss: 0.3 });
     const cam = new THREE.Vector3(); // the house is dear to draw twice and its image falls on the lawn, except for a viewer out on the lake
-    const mirror = new Mirror(L, () => settings(ctx).mirror, () => { const h: THREE.Object3D[] = [sheet, stones.group, e.scatter.near]; ctx.camera.getWorldPosition(cam); const home = ctx.home()?.group; if (home && waterAt(cam.x, cam.z) === -Infinity) h.push(home); for (const o of ctx.scene.children) if (o.name === 'weather') h.push(o); return h; });
+    const mirror = new Mirror(L, () => settings(ctx).mirror, () => { const h: THREE.Object3D[] = [sheet, stones.group, e.scatter.near.group]; ctx.camera.getWorldPosition(cam); const home = ctx.home()?.group; if (home && waterAt(cam.x, cam.z) === -Infinity) h.push(home); for (const o of ctx.scene.children) if (o.name === 'weather') h.push(o); return h; });
     const mat = openWater({ key: 'lake', grab, around, absorb: new THREE.Vector3(0.40, 0.13, 0.15), scatter: new THREE.Vector3(0.006, 0.020, 0.023), uniforms: { tShore: { value: tShore }, uShore: { value: rect }, ...mirror.uniforms() }, mirror: MIRROR_GLSL, pars: SG,
       vertexPars: 'uniform float uTime, uSnow;', vertex: 'transformed.y += ( .014 * sin( uTime * .8 + position.x * .7 ) + .009 * sin( uTime * 1.37 + position.z * .5 + 2. ) ) * smoothstep( 220., 120., length( position.xz ) ) * ( 1. - uSnow );',
       surf: /* glsl */`
-        float t = uTime, sd = shoreAt( vec3( p.x, uShore.w, p.y ) ), far = length( vViewPosition ); w.depth = max( 0., - sd * .1 ); float calm = smoothstep( 0., -14., sd ); vec2 wd = uWaterWind; float ws = length( wd );
+        float t = uTime, sd = shoreAt( vec3( p.x, uShore.w - 4., p.y ) ), far = length( vViewPosition ); w.depth = max( 0., - sd * .1 ); float calm = smoothstep( 0., -14., sd ); vec2 wd = uWaterWind; float ws = length( wd );
         // cat's paws: patches of ruffled water that wander with the wind
         float patchy = texture2D( uRipple, p * .0061 - wd * t * .004 ).w * .6 + texture2D( uRipple, p * .0143 + vec2( .3, .7 ) - wd * t * .009 ).w * .4; float amp = mix( .012, .062, smoothstep( -.5, 1.3, patchy ) ) * mix( .5, 1.6, clamp( ws, 0., 1. ) ) * mix( .35, 1., calm ) * ( 1. + uRain * .4 );
         vec3 a = rippleAt( p, wd * .9 + .08, t, .16, amp ), b = rippleAt( p + 5., wd * .5 - .05, t, .53, amp * .7 ), c = rippleAt( p, vec2( .16, .1 ), t, .037, amp * .5 ); w.slope = a.xy + b.xy + c.xy; w.var = a.z + b.z + c.z;

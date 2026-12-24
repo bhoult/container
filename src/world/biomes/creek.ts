@@ -37,7 +37,7 @@ export async function creek(): Promise<BiomeDef> {
     hole: (ax, az, bx, bz) => isHole((ax + bx) / 2, (az + bz) / 2),
     layers: ['ground_grass', 'ground_pebbles', 'ground_moss', 'ground_forest', 'ground_rock', 'ground_gravel', 'ground_dry_grass'],
     look: [{ tint: [0.95, 1, 0.85] }, { size: 0.8 }, { tint: [0.8, 0.9, 0.7] }, {}, {}, { tint: [0.8, 0.78, 0.74] }, { tint: [0.9, 0.95, 0.75] }],
-    uniforms: { tLevel: { value: level }, uLevel: { value: rect } }, snowCut: `${LV}\nfloat snowCut(vec2 xz){ vec2 q = (xz - uLevel.xy) * uLevel.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 1.; vec4 e = textureLod(tLevel, q, 0.); return e.y > .02 ? mix(1., smoothstep(-.02, .26, e.z / e.y), smoothstep(.0, .5, e.y)) : 1.; }`,
+    uniforms: { tLevel: { value: level }, uLevel: { value: rect } }, snowCut: `${LV}\nfloat snowCut(vec2 xz){ vec2 q = (xz - uLevel.xy) * uLevel.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 1.; vec4 e = textureLod(tLevel, q, 0.); return e.y > .02 ? mix(1., smoothstep(-.03, .16, e.z / e.y), smoothstep(.0, .5, e.y)) : 1.; }`,
     splat: /* glsl */`
       float ow = overWater(s.p), bank = 1. - smoothstep(.12, .75, ow + (s.fine.y - .5) * .7); float way = smoothstep(.15, -.2, s.path + (s.fine.y - .5) * .5);
       w[0] = 1.1 * smoothstep(.25, .6, s.wide.w + (s.mid.x - .5) * .5) * (1. - bank); w[1] = bank * 2.6; w[2] = smoothstep(.45, .72, s.mid.y * .6 + s.fine.x * .45) * (1. - bank * .8); w[3] = 1.2 * smoothstep(.85, .35, s.wide.w) * (1. - bank); w[4] = smoothstep(.18, .4, s.slope) * 2.4 * (1. - bank); w[6] = w[0] * smoothstep(.42, .68, s.mid.z * .5 + s.big.x * .35 + s.fine.w * .15) * 1.6; w[5] = way * 2.8 + bank * smoothstep(.5, .7, s.fine.z) * 2.2;`,
