@@ -10,7 +10,7 @@ const cover = (w: number, h: number) => Math.max(w, h * ASPECT);
 export function coverFov(c: Cam) { const a = innerWidth / innerHeight; return a <= ASPECT ? c.fov : 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * ASPECT / a) * 180 / Math.PI; }
 
 export class Stage {
-  private img = h('img', { alt: '' }); private clip = h('div', { class: 'clip' }, this.img); private sign = h('div', { class: 'loading', role: 'status' }); private still = h('canvas'); el = h('div', { class: 'stage', hidden: true }, this.clip, this.still, this.sign); private timer = 0;
+  private img = h('img', { alt: '', draggable: 'false' /* a drag on it takes the camera */ }); private clip = h('div', { class: 'clip' }, this.img); private sign = h('div', { class: 'loading', role: 'status' }); private still = h('canvas'); el = h('div', { class: 'stage', hidden: true }, this.clip, this.still, this.sign); private timer = 0;
   constructor() { this.still.hidden = true; document.body.append(this.el); }
   get up() { return !this.el.hidden; }
   private src(small: string | null, large: string | null) { this.img.removeAttribute('src'); this.clip.classList.toggle('blank', !small); if (!small) return; this.img.src = small; if (large) { const i = new Image(); i.src = large; void i.decode().then(() => { if (this.img.src === new URL(small, document.baseURI).href) this.img.src = large; }).catch(() => {}); } }
