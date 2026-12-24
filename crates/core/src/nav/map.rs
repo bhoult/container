@@ -16,7 +16,7 @@ const FAR: f32 = 0.9; // clearance is only measured up to here
 const DIR: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
 /// Places to stand ("nodes"), stored column by column.
-pub struct Map { pub x0: f32, pub z0: f32, pub nx: i32, pub nz: i32, start: Vec<u32>, col: Vec<u32>, pub floor: Vec<f32>, link: Vec<[u32; 4]>, hop: Vec<[u32; 4]>, pub clear: Vec<f32>, src: Vec<[f32; 2]>, pub room: Vec<i16>, pub ok: Vec<bool> }
+pub struct Map { pub x0: f32, pub z0: f32, pub nx: i32, pub nz: i32, start: Vec<u32>, col: Vec<u32>, pub floor: Vec<f32>, link: Vec<[u32; 4]>, hop: Vec<[u32; 4]>, pub clear: Vec<f32>, src: Vec<[f32; 2]>, pub room: Vec<i16>, pub ok: Vec<bool>, pub extra: Vec<f32> } // extra: added to the price of a place
 struct Cut { col: u32, lo: f32, hi: f32, loose: bool }
 /// Walking distances from one place to everywhere, and the way back.
 pub struct Flow { pub dist: Vec<f32>, prev: Vec<u32> }
@@ -48,7 +48,7 @@ impl Map {
                 let Some(q) = q else { break }; top = if up - top > 0.08 { q.hi } else { top.max(q.hi) }; if !q.loose { firm = firm.max(q.hi); } k += 1; } }
         start.push(floor.len() as u32); let n = floor.len();
         // 3. link neighbours that differ by no more than a step
-        let mut m = Map { x0, z0, nx, nz, start, col, floor, link: vec![[NONE; 4]; n], hop: vec![[NONE; 4]; n], clear: vec![FAR; n], src: vec![[1e9; 2]; n], room: vec![-1; n], ok: vec![false; n] };
+        let mut m = Map { x0, z0, nx, nz, start, col, floor, link: vec![[NONE; 4]; n], hop: vec![[NONE; 4]; n], clear: vec![FAR; n], src: vec![[1e9; 2]; n], room: vec![-1; n], ok: vec![false; n], extra: vec![0.0; n] };
         for i in 0..n { let (x, z) = m.xz(i as u32); for (d, (dx, dz)) in DIR.iter().enumerate() { let (a, b) = (x + dx, z + dz); if a < 0 || b < 0 || a >= nx || b >= nz { continue; } let c = (b * nx + a) as usize; for j in m.start[c]..m.start[c + 1] { let (u, v) = (m.floor[i], m.floor[j as usize]); if ceil[i].min(ceil[j as usize]) - u.max(v) < HEAD - 0.05 { continue; } let e = (u - v).abs(); if e <= RISE { m.link[i][d] = j; } else if e <= HOP && m.hop[i][d] == NONE { m.hop[i][d] = j; } } if m.link[i][d] != NONE { m.hop[i][d] = NONE; } } }
         // 4. how far is the nearest wall, piece of furniture or high edge
         let mut heap = BinaryHeap::new(); for i in 0..n { let (x, z) = m.xz(i as u32); let p = m.at(i as u32); for (d, (dx, dz)) in DIR.iter().enumerate() { let (a, b) = (x + dx, z + dz); if m.link[i][d] == NONE && m.hop[i][d] == NONE && a >= 0 && b >= 0 && a < nx && b < nz { m.clear[i] = CELL / 2.0; m.src[i] = [p.x + *dx as f32 * CELL / 2.0, p.z + *dz as f32 * CELL / 2.0]; } } if m.clear[i] < FAR { heap.push((Reverse((m.clear[i] * 1e4) as u32), i as u32)); } }
@@ -72,12 +72,12 @@ impl Map {
     pub fn under(&self, p: Vec3) -> Option<u32> { let (x, z) = (((p.x - self.x0) / CELL).floor() as i32, ((p.z - self.z0) / CELL).floor() as i32); if x < 0 || z < 0 || x >= self.nx || z >= self.nz { return None; } let c = (z * self.nx + x) as usize; (self.start[c]..self.start[c + 1]).min_by(|&a, &b| (self.floor[a as usize] - p.y).abs().total_cmp(&(self.floor[b as usize] - p.y).abs())).filter(|&i| (self.floor[i as usize] - p.y).abs() < 0.4) }
     /// Room to the nearest obstacle, and the direction away from it.
     pub fn room_for(&self, p: Vec3) -> Option<(f32, Vec3)> { let i = self.under(p)? as usize; let d = Vec3::new(p.x - self.src[i][0], 0.0, p.z - self.src[i][1]); if self.clear[i] >= FAR { return Some((FAR, Vec3::ZERO)); } Some((d.length(), d.normalize_or_zero())) }
-    fn price(&self, i: u32) -> f32 { let c = self.clear[i as usize]; let a = ((0.55 - c) / 0.55).max(0.0); let b = ((0.27 - c) / 0.14).max(0.0); 1.0 + 1.6 * a * a + 7.0 * b * b + if self.room[i as usize] < 0 { 0.7 } else { 0.0 } }
+    fn price(&self, i: u32) -> f32 { let c = self.clear[i as usize]; let a = ((0.55 - c) / 0.55).max(0.0); let b = ((0.27 - c) / 0.14).max(0.0); 1.0 + 1.6 * a * a + 7.0 * b * b + if self.room[i as usize] < 0 { 0.7 } else { 0.0 } + self.extra[i as usize] }
     /// Dijkstra over the places to stand, keeping to the middle of rooms and doors. Stops once all `goals` are reached.
     pub fn flow(&self, from: u32, goals: &[u32]) -> Flow {
-        let n = self.len(); let mut f = Flow { dist: vec![f32::MAX; n], prev: vec![NONE; n] }; let mut left = goals.iter().filter(|&&g| g != from).count(); let mut goal = vec![false; if goals.is_empty() { 0 } else { n }]; for &g in goals { goal[g as usize] = true; }
+        let n = self.len(); let mut f = Flow { dist: vec![f32::MAX; n], prev: vec![NONE; n] }; let mut left = 0; let mut goal = vec![false; if goals.is_empty() { 0 } else { n }]; for &g in goals { if g != from && !goal[g as usize] { goal[g as usize] = true; left += 1; } }
         let mut heap = BinaryHeap::new(); f.dist[from as usize] = 0.0; heap.push((Reverse(0u32), from));
-        while let Some((Reverse(c), i)) = heap.pop() { let at = f.dist[i as usize]; if c > (at * 1e3) as u32 { continue; } if !goals.is_empty() && goal[i as usize] && i != from { goal[i as usize] = false; left -= 1; if left == 0 { break; } } let pi = self.price(i);
+        while let Some((Reverse(c), i)) = heap.pop() { let at = f.dist[i as usize]; if c > (at * 1e3) as u32 { continue; } if !goals.is_empty() && goal[i as usize] && i != from { goal[i as usize] = false; left -= 1; if left == 0 { break; } } else if !goals.is_empty() && left == 0 { break; } let pi = self.price(i);
             for d in 0..4 { let j = self.next(i, d); if j == NONE || !self.ok[j as usize] { continue; } let hop = if self.link[i as usize][d] == NONE { HOP_PRICE } else { 0.0 }; let mut go = |j: u32, l: f32| { let e = at + l * (pi + self.price(j)) * 0.5 + hop; if e < f.dist[j as usize] { f.dist[j as usize] = e; f.prev[j as usize] = i; heap.push((Reverse((e * 1e3) as u32), j)); } }; go(j, CELL);
                 if hop == 0.0 { let (a, k) = (self.link[j as usize][(d + 1) % 4], self.link[i as usize][(d + 1) % 4]); if a != NONE && k != NONE && self.ok[a as usize] && self.link[k as usize][d] == a { go(a, CELL * std::f32::consts::SQRT_2); } } } }
         f

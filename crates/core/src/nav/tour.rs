@@ -23,10 +23,13 @@ pub struct StopAt { pub label: String, pub room: Option<String>, pub time: f32 }
 #[derive(Clone, Default)]
 pub struct Tour { pub mv: Move, pub stops: Vec<StopAt>, pub doors: Vec<(usize, f32, f32, f32)>, pub notes: Vec<String>, pub clear: f32 } // doors: which leaf stands open from when to when, and to which side
 
-pub struct Nav { pub h: House, pub s: Solid, pub m: Map, pub g: Ground, pub gates: Vec<Gate>, pub spots: Vec<Vec<Spot>>, worth: Vec<f32> }
+pub struct Nav { pub h: House, pub s: Solid, pub m: Map, pub g: Ground, pub gates: Vec<Gate>, pub spots: Vec<Vec<Spot>>, pub leaves: Vec<Leaf>, worth: Vec<f32> }
 type Pano = Vec<[Seen; EL.len()]>;
 
 /// How much a thing deserves to be seen.
+/// A leaf folded back against the wall beside its doorway, as a multiple of its normal opening.
+const BACK: f32 = 1.9;
+const SWING: f32 = 3.2; // how fast home.ts moves a leaf, per second
 fn worth(m: &str) -> f32 {
     let t: [(&[&str], f32); 9] = [(&["bed_", "bunk", "murphy", "daybed"], 3.0), (&["stove_", "fireplace"], 3.0), (&["sofa_", "bath_170", "bath_free", "shower_8", "shower_1", "shower_9", "k_island", "sauna_b", "desk_setup"], 2.2), (&["dining_table", "vanity", "desk_", "bookshelf", "window_seat", "stair_", "washer"], 1.6), (&["k_", "armchair", "lounge", "wardrobe", "toilet", "console", "tv_", "crib", "art_", "mirror"], 1.0), (&["plant", "dining_chair", "coffee", "rug", "pendant", "guitar", "record", "firepit", "hot_tub"], 0.7), (&["downlight", "iso_", "pier", "vent", "flue", "led_"], 0.0), (&["c_", "books", "vase", "throw", "cushion"], 0.4), (&[""], 0.5)];
     t.iter().find(|(p, _)| p.iter().any(|p| m.starts_with(p))).map_or(0.5, |t| t.1)
@@ -35,16 +38,20 @@ fn near01(d: f32, a: f32, b: f32) -> f32 { ((d - a) / (b - a)).clamp(0.0, 1.0) }
 
 impl Nav {
     pub fn new(h: House, s: Solid) -> Nav {
-        let m = Map::new(&h, &s); let worth = h.items.iter().map(|i| worth(&i.m)).collect(); let mut n = Nav { h, s, m, g: Ground::default(), gates: vec![], spots: vec![], worth };
+        let m = Map::new(&h, &s); let worth = h.items.iter().map(|i| worth(&i.m)).collect(); let mut n = Nav { h, s, m, g: Ground::default(), gates: vec![], spots: vec![], leaves: vec![], worth };
+        n.leaves = Leaf::all(&n.h); for i in 0..n.m.len() as u32 { let p = n.m.at(i) + Vec3::Y; let g = n.leaves.iter().map(|l| l.gap(p, 1.0)).fold(9.0, f32::min); if g < 0.27 { n.m.extra[i as usize] = if g < 0.06 { 60.0 } else { 2.5 }; } } // rather walk round an open door than through its leaf
         n.gates = n.find_gates(); n.spots = (0..n.h.rooms.len()).map(|r| if n.h.rooms[r].outdoor { vec![] } else { n.best_spots(r) }).collect(); n
     }
+    /// Doors to the outside: in the walls of containers, and in the glazing between a room and a porch.
     fn find_gates(&self) -> Vec<Gate> {
-        let d = &self.h.design; let mut v = vec![];
-        for o in &d.openings { if o.sill > 0.05 || !matches!(o.kind, OpeningKind::Door | OpeningKind::Slider | OpeningKind::Garage) { continue; } let Some(c) = d.container(&o.c) else { continue }; let f = Frame::of(c, o.side); let (a0, a1) = (o.span[0].min(o.span[1]), o.span[0].max(o.span[1]));
+        let d = &self.h.design; let mut v = vec![]; let mut add = |at: &dyn Fn(f32) -> Vec3, n: Vec3, span: [f32; 2], entry: bool, slider: bool| {
             // the free part of the opening: the widest place to walk through it
-            let mut best: Option<(f32, f32)> = None; let mut a = a0 + 0.1; while a < a1 - 0.05 { if let Some(i) = self.m.under(f.at(a, c.floor(), 0.05)) && self.m.ok[i as usize] { let w = self.m.clear[i as usize]; if best.is_none_or(|b| w > b.0 + 0.001) { best = Some((w, a)); } } a += 0.05; }
-            let Some((_, a)) = best else { continue }; let mid = f.at(a, c.floor(), 0.05); let at = |d: f32| [d, d * 0.7, d * 1.4, d * 0.45].iter().find_map(|&d| self.m.find(mid + f.n * d, 0.5, 0.3)); let (Some(out), Some(inn)) = (at(1.35), at(-0.95)) else { continue };
-            if self.m.room[inn as usize] < 0 { continue; } let q = self.m.at(out); v.push(Gate { mid, n: f.n, out, inn, entry: o.entry, slider: o.kind != OpeningKind::Door, deck: q.y > 0.15 }); }
+            let mut best: Option<(f32, f32)> = None; let mut a = span[0].min(span[1]) + 0.1; while a < span[0].max(span[1]) - 0.05 { if let Some(i) = self.m.under(at(a)) && self.m.ok[i as usize] { let w = self.m.clear[i as usize]; if best.is_none_or(|b| w > b.0 + 0.001) { best = Some((w, a)); } } a += 0.05; }
+            let Some((_, a)) = best else { return }; let mid = at(a); let step = |d: f32| [d, d * 0.7, d * 1.4, d * 0.45].iter().find_map(|&d| self.m.find(mid + n * d, 0.5, 0.3)); let (Some(out), Some(inn)) = (step(1.35), step(-0.95)) else { return };
+            if self.m.room[inn as usize] < 0 { return; } v.push(Gate { mid, n, out, inn, entry, slider, deck: self.m.at(out).y > 0.15 }); };
+        for o in &d.openings { if o.sill > 0.05 || !matches!(o.kind, OpeningKind::Door | OpeningKind::Slider | OpeningKind::Garage) { continue; } let Some(c) = d.container(&o.c) else { continue }; let f = Frame::of(c, o.side); add(&|a| f.at(a, c.floor(), 0.05), f.n, o.span, o.entry, o.kind != OpeningKind::Door); }
+        for p in &d.partitions { let Some(c) = d.container(&p.c) else { continue }; let along_x = (p.from[1] - p.to[1]).abs() < 0.01; let q = p.from[along_x as usize]; let at = |a: f32| if along_x { Vec3::new(a, c.floor(), q) } else { Vec3::new(q, c.floor(), a) }; let n = if along_x { Vec3::Z } else { Vec3::X };
+            for o in &p.openings { if o.sill > 0.05 || matches!(o.kind, PartKind::Window | PartKind::Fixed) { continue; } let m = at((o.span[0] + o.span[1]) * 0.5); let inside = |s: f32| { let p = m + n * s + Vec3::Y; d.room_at(p.x, p.y, p.z).is_some_and(|r| !d.rooms[r].outdoor && d.rooms[r].kind != "porch") }; let (a, b) = (inside(0.4), inside(-0.4)); if a == b { continue; } add(&at, if a { -n } else { n }, o.span, o.entry, o.kind == PartKind::Slider); } }
         if !v.iter().any(|g| g.entry) && let Some(g) = v.iter_mut().max_by_key(|g| (!g.slider, g.n.z > 0.5)) { g.entry = true; } v
     }
     fn pano(&self, eye: Vec3) -> Pano { (0..AZ).map(|a| std::array::from_fn(|e| self.s.look(eye, forward(a as f32 / AZ as f32 * TAU, EL[e] * D), 30.0))).collect() }
@@ -66,7 +73,7 @@ impl Nav {
         let mut seen: Vec<(u32, Pano)> = vec![]; let step = c.len().div_ceil(70).max(1); for &i in c.iter().step_by(step) { seen.push((i, self.pano(self.m.at(i) + Vec3::Y * EYE))); }
         let mut got = vec![0f32; self.h.items.len()]; let mut out: Vec<Spot> = vec![]; let inside = |p: Vec3| p.x > r.lo[0] - 0.12 && p.x < r.hi[0] + 0.12 && p.z > r.lo[2] - 0.12 && p.z < r.hi[2] + 0.12;
         for round in 0..2 { let mut best: Option<Spot> = None; let mut kept = vec![];
-            for (node, pano) in &seen { let p = self.m.at(*node); let eye = p + Vec3::Y * EYE; if round == 1 && out[0].node != *node && p.distance(self.m.at(out[0].node)) < 1.3 { continue; } let edge = 0.5 * (0.35 - self.m.clear[*node as usize]).max(0.0) * 4.0 + if small { 0.0 } else { let d = (p.x - r.lo[0]).min(r.hi[0] - p.x).min(p.z - r.lo[2]).min(r.hi[2] - p.z); (0.3 - d).max(0.0) * 6.0 };
+            for (node, pano) in &seen { let p = self.m.at(*node); let eye = p + Vec3::Y * EYE; if round == 1 && out[0].node != *node && p.distance(self.m.at(out[0].node)) < 1.3 { continue; } let edge = 0.5 * (0.35 - self.m.clear[*node as usize]).max(0.0) * 4.0 + if small { 0.0 } else { let d = (p.x - r.lo[0]).min(r.hi[0] - p.x).min(p.z - r.lo[2]).min(r.hi[2] - p.z); (0.3 - d).max(0.0) * 6.0 } + if self.leaves.iter().any(|l| l.gap(eye, 1.0) < 0.4) { 2.0 } else { 0.0 };
                 for y in 0..AZ / 2 { let a = y as i32 * 2; let mut hits: Vec<(i32, f32)> = vec![]; let (mut depth, mut win, mut close, mut sum) = (0.0, 0.0, 0.0, 0.0);
                     for j in -7i32..=7 { let az = (a + j).rem_euclid(AZ as i32) as usize; let k = 1.0 - 0.5 * (j as f32 / 7.0).abs(); for (e, q) in pano[az].iter().enumerate() { let k = k * [0.8, 1.0, 1.0, 1.0, 1.0, 0.7][e]; sum += k; if q.t < 0.75 { close += k * (1.0 - q.t / 0.75).sqrt(); continue; } let end = eye + forward(az as f32 / AZ as f32 * TAU, EL[e] * D) * q.t.min(30.0); if q.glass { win += k; } if !q.glass && inside(end) { depth += k * q.t.min(5.0); }
                         if q.owner >= 0 { let it = &self.h.items[q.owner as usize]; let k = if it.room == room as i32 { k } else { 0.2 * k }; match hits.iter_mut().find(|h| h.0 == q.owner) { Some(h) => h.1 += k, None => hits.push((q.owner, k)) } } } }
@@ -94,7 +101,7 @@ impl Nav {
         let ends: Vec<(usize, u32, f32)> = self.gates.iter().enumerate().map(|(i, g)| (i, g.inn, if g.entry { 2.5 } else { 0.0 } + if g.slider { 0.0 } else { 1.5 } + if g.deck { 0.0 } else { 1.5 } + if self.m.at(g.inn).y > 2.0 { 60.0 } else { 0.0 })).collect();
         let mut goals: Vec<u32> = all.iter().map(|s| s.node).collect(); goals.extend(ends.iter().map(|e| e.1)); let mut flows = vec![self.m.flow(start, &goals)]; for s in &all { flows.push(self.m.flow(s.node, &goals)); }
         // the front door still stands open behind a visitor: ways that lead through its leaf come later
-        let leaf = Leaf::all(&self.h).into_iter().filter(|l| { let c = (l.hinge + l.edge) * 0.5; let g = self.m.at(start); (c.x - g.x).hypot(c.z - g.z) < 1.4 && (c.y - g.y).abs() < 1.4 }).collect::<Vec<_>>();
+        let leaf = self.leaves.iter().copied().filter(|l| { let c = (l.hinge + l.edge) * 0.5; let g = self.m.at(start); (c.x - g.x).hypot(c.z - g.z) < 1.4 && (c.y - g.y).abs() < 1.4 }).collect::<Vec<_>>();
         let jam: Vec<f32> = all.iter().map(|s| { let w = self.m.way(&flows[0], s.node); if w.iter().take(50).any(|p| leaf.iter().any(|l| l.gap(*p + Vec3::Y * 1.0, 1.0) < 0.2)) { 7.0 } else { 0.0 } }).collect();
         let far = |f: usize, n: u32| { let d = flows[f].dist[n as usize]; if d == f32::MAX { 500.0 } else { d } }; let k = rooms.len();
         // a room is entered at one of its viewpoints and left at the other: state = (set of rooms seen, spot left from)
@@ -148,12 +155,12 @@ impl Nav {
     pub fn tour(&self) -> Tour {
         let mut notes = self.check(); let hero = self.hero(); let look = self.hero_look(); let plain = |notes: Vec<String>| { let e = [hero.p.x, hero.p.y, hero.p.z, hero.yaw, hero.pitch, hero.fov, 0.0]; Tour { mv: Move { k: vec![e; 4] }, stops: vec![StopAt { label: "Outside".into(), room: None, time: 0.0 }], doors: vec![], notes, clear: 0.0 } };
         let Some(gate) = self.gates.iter().find(|g| g.entry).cloned() else { notes.push("no way in: the tour stays outside".into()); return plain(notes); };
-        let rooms: Vec<usize> = (0..self.h.rooms.len()).filter(|&r| !self.spots[r].is_empty()).collect(); if rooms.is_empty() { return plain(notes); }
-        let mut quick = 1.0; let mut thin = false; let mut best: Option<Tour> = None;
-        for _ in 0..4 { let t = self.compose(&hero, look, &gate, &rooms, quick, thin, &notes); let d = t.mv.duration(); let done = d <= 150.0 && d >= 60.0; let slow = d < 60.0; best = Some(t); if done { break; } if slow { if quick < 0.65 { break; } quick *= (d / 62.0).max(0.7); } else if quick < 1.2 { quick *= (d / 145.0).min(1.3); } else { thin = true; } } best.unwrap()
+        let rooms: Vec<usize> = (0..self.h.rooms.len()).filter(|&r| !self.spots[r].is_empty() && self.m.room[gate.out as usize] != r as i16).collect(); if rooms.is_empty() { return plain(notes); }
+        let plan = self.order(gate.inn, &rooms); let mut quick = 1.0; let mut thin = false; let mut best: Option<Tour> = None;
+        for _ in 0..4 { let t = self.compose(&hero, look, &gate, &plan, quick, thin, &notes); let d = t.mv.duration(); let done = d <= 150.0 && d >= 60.0; let slow = d < 60.0; best = Some(t); if done { break; } if slow { if quick < 0.65 { break; } quick *= (d / 62.0).max(0.7); } else if quick < 1.2 { quick *= (d / 145.0).min(1.3); } else { thin = true; } } best.unwrap()
     }
-    fn compose(&self, hero: &Pose, look: Vec3, gate: &Gate, rooms: &[usize], quick: f32, thin: bool, notes: &[String]) -> Tour {
-        let (mut spots, exit, flows) = self.order(gate.inn, rooms); let mut gone = vec![]; if thin { let mut had = std::collections::HashSet::new(); for (i, s) in spots.iter().enumerate() { if !had.insert(s.room) { gone.push(i); } } }
+    fn compose(&self, hero: &Pose, look: Vec3, gate: &Gate, plan: &(Vec<Spot>, Option<usize>, Vec<Flow>), quick: f32, thin: bool, notes: &[String]) -> Tour {
+        let (mut spots, exit, flows) = (plan.0.clone(), plan.1, &plan.2); let mut gone = vec![]; if thin { let mut had = std::collections::HashSet::new(); for (i, s) in spots.iter().enumerate() { if !had.insert(s.room) { gone.push(i); } } }
         // ---- the way: air, floor, air
         let mut v: Vec<Pt> = vec![]; let steps = self.walk_out(gate, hero.p); let far = steps.iter().position(|p| p.distance(gate.mid) > 5.5).unwrap_or(steps.len() - 1);
         let mut arc = if self.h.design.tour.approach.is_empty() { self.arc(hero.p, gate, steps[far]) } else { std::iter::once(hero.p).chain(self.h.design.tour.approach.iter().map(|s| Vec3::from(s.eye))).collect() }; let eye = |p: Vec3| p + Vec3::Y * EYE;
@@ -166,7 +173,10 @@ impl Nav {
         // a room that one leaves the way one came: go right up to the viewpoint and back
         for i in 0..walk.len() { if walk[i].tag >= 0 && walk[i].tag < n_in { let (a, b) = (walk[i.saturating_sub(16)].p, walk[(i + 17).min(walk.len() - 1)].p); if a.distance(b) < 0.7 { walk[i].pin = 2.0; } } } v.extend(walk); v[start].tag = n_in;
         if let Some(g) = &gate_out { let steps = self.walk_out(g, hero.p); let k = land(hero.p, &steps); for p in &steps[..=k] { v.push(Pt::floor(*p)); } let a = eye(steps[k]); let up = a.lerp(hero.p, 0.5) + Vec3::Y * 0.9; let mut via = vec![]; if self.h.design.tour.finale.is_empty() { if a.distance(hero.p) > 5.0 && self.s.free(up, 0.8) && !indoors(&self.h, up, 0.6) { via.push(up); } } else { via.extend(self.h.design.tour.finale.iter().map(|s| Vec3::from(s.eye))); } via.push(hero.p); let mut a = a; for q in via { fly(&mut v, a, q, 0.02); a = q; } }
-        let mut v = spaced(&v, 0.12); band(&mut v, &self.s, &self.m, &self.g, &[], 140); let ajar = self.ajar(&v); band(&mut v, &self.s, &self.m, &self.g, &ajar, 160); let v = spaced(&v, 0.05); let v0 = v.iter().position(|p| p.tag == n_in).unwrap_or(0); let v1 = v.iter().position(|p| p.tag == n_in + 1).unwrap_or(v.len() - 1).max(v0 + 1);
+        let raw = spaced(&v, 0.12); let mut v = raw.clone(); band(&mut v, &self.s, &self.m, &self.g, &[], 140);
+        // a viewpoint that smoothing would pull out of its room, or far off, stays where it was chosen
+        let mut firm = raw; let mut again = false; for (q, w) in firm.iter_mut().zip(&v) { if q.tag >= 0 && q.tag < n_in && q.pin < 1.0 { let r = &self.h.rooms[spots[q.tag as usize].room]; if w.p.distance(w.home) > 0.55 || w.p.x < r.lo[0] + 0.12 || w.p.x > r.hi[0] - 0.12 || w.p.z < r.lo[2] + 0.12 || w.p.z > r.hi[2] - 0.12 { q.pin = 2.0; again = true; } } } if again { v = firm; band(&mut v, &self.s, &self.m, &self.g, &[], 140); }
+        let ajar = self.ajar(&v); band(&mut v, &self.s, &self.m, &self.g, &ajar, 160); let v = spaced(&v, 0.05); let v0 = v.iter().position(|p| p.tag == n_in).unwrap_or(0); let v1 = v.iter().position(|p| p.tag == n_in + 1).unwrap_or(v.len() - 1).max(v0 + 1);
         // ---- where to look
         let at: Vec<usize> = (0..spots.len()).map(|i| v.iter().position(|p| p.tag == i as i16).unwrap_or(v0)).collect(); let inn = angles(-gate.n).0; let out_yaw = gate_out.as_ref().map(|g| angles(g.n).0); let keep: Vec<(usize, f32, f32)> = spots.iter().zip(&at).enumerate().filter(|(i, _)| !gone.contains(i)).map(|(_, (s, &i))| (i - v0, s.yaw, s.pitch)).collect();
         let door = gate.mid + Vec3::Y * (EYE - 0.05); let mid = { let c = (self.h.lo + self.h.hi) * 0.5; Vec3::new(c.x * 0.8 + look.x * 0.2, look.y, c.z * 0.5 + look.z * 0.5) }; let mut b: Vec<Beat> = vec![]; let mut yaw = hero.yaw; let own = &self.h.design.tour.approach;
@@ -185,13 +195,20 @@ impl Nav {
     }
     /// Which door leaves stand open along a way, and to which side: normally as built, the other way if the leaf would stand in front of the lens.
     fn ajar(&self, v: &[Pt]) -> Vec<Ajar> {
-        let mut out: Vec<Ajar> = vec![]; for l in Leaf::all(&self.h) { let mut at: Vec<(usize, usize)> = vec![]; for i in 1..v.len() { if l.crossed(v[i - 1].p, v[i].p) { let near = |k: usize| Vec3::new(v[k].p.x - l.hinge.x, 0.0, v[k].p.z - l.hinge.z).length() < l.wide() + 0.3; let (mut a, mut b) = (i, i); while a > 0 && near(a - 1) { a -= 1; } while b + 1 < v.len() && near(b + 1) { b += 1; } at.push((a, b)); } }
-            if at.is_empty() { continue; } let room = |side: f32| at.iter().flat_map(|&(a, b)| a..=b).map(|k| l.gap(v[k].p, side)).fold(9.0, f32::min) - if l.blocked(&self.s, side) { 0.2 } else { 0.0 }; let (r, q) = (room(1.0), room(-1.0)); let side = if r < 0.24 && q > r + 0.05 { -1.0 } else { 1.0 }; out.extend(at.iter().map(|&(a, b)| Ajar { leaf: l, side, first: a, last: b })); } out
+        let mut out: Vec<Ajar> = vec![]; for l in self.leaves.iter().copied() { let mut at: Vec<(usize, usize)> = vec![]; for i in 1..v.len() { if l.crossed(v[i - 1].p, v[i].p) { let near = |k: usize| Vec3::new(v[k].p.x - l.hinge.x, 0.0, v[k].p.z - l.hinge.z).length() < l.wide() + 0.3; let (mut a, mut b) = (i, i); while a > 0 && near(a - 1) { a -= 1; } while b + 1 < v.len() && near(b + 1) { b += 1; } at.push((a, b)); } }
+            if at.is_empty() { continue; } let room = |side: f32| at.iter().flat_map(|&(a, b)| a..=b).map(|k| l.gap(v[k].p, side)).fold(9.0, f32::min) - if l.blocked(&self.s, side) { 0.2 } else { 0.0 }; let (mut side, mut best) = (1.0, room(1.0).min(0.26)); for q in [-1.0, BACK, -BACK] { let r = room(q).min(0.3) - 0.03; if r > best { best = r; side = q; } } out.extend(at.iter().map(|&(a, b)| Ajar { leaf: l, side, first: a, last: b })); } out
     }
     /// When each hinged door opens for a move and closes behind it: early enough to be out of the way, shut again as soon as nobody is in its sweep.
     pub fn doors(&self, m: &Move, ajar: &[Ajar]) -> Vec<(usize, f32, f32, f32)> {
-        let mut out: Vec<(usize, f32, f32, f32)> = vec![]; let end = m.duration(); for l in Leaf::all(&self.h) { let side = ajar.iter().find(|a| a.leaf.mover == l.mover).map_or(1.0, |a| a.side); let mut t = 0.0; let mut a = m.eye(0.0); while t < end { let b = m.eye(t + 0.05); if l.crossed(a, b) {
-            let clear = |t: f32| { let p = m.eye(t); Vec3::new(p.x - l.hinge.x, 0.0, p.z - l.hinge.z).length() > l.wide() + 0.3 }; let mut t0 = t - 1.9; while t0 > 0.0 && t0 > t - 9.0 && !clear(t0) { t0 -= 0.1; } let mut t1 = t + 0.3; while t1 < end && t1 < t + 12.0 && !clear(t1) { t1 += 0.1; } match out.last_mut() { Some(o) if o.0 == l.mover && t0 < o.2 + 2.5 => o.2 = t1, _ => out.push((l.mover, t0.max(0.0), t1, side)) } } a = b; t += 0.05; } } out
+        let mut out: Vec<(usize, f32, f32, f32)> = vec![]; let end = m.duration(); for l in self.leaves.iter().copied() {
+            let clear = |t: f32| { let p = m.eye(t); Vec3::new(p.x - l.hinge.x, 0.0, p.z - l.hinge.z).length() > l.wide() + 0.3 }; let mut own: Vec<(f32, f32)> = vec![]; let mut t = 0.0; let mut a = m.eye(0.0);
+            while t < end { let b = m.eye(t + 0.05); if l.crossed(a, b) || (l.gap(b, 0.0) < 0.2 && own.last().is_none_or(|o| t > o.1)) { let mut t0 = t - 1.9; while t0 > 0.0 && t0 > t - 9.0 && !clear(t0) { t0 -= 0.1; } let mut t1 = t + 0.3; while t1 < end && t1 < t + 12.0 && !clear(t1) { t1 += 0.1; } match own.last_mut() { Some(o) if t0 < o.1 + 2.5 => o.1 = t1, _ => own.push((t0.max(0.0), t1)) } } a = b; t += 0.05; }
+            // to the side planned, unless the way as it turned out has more room with the leaf on the other side or folded right back against the wall
+            // and early enough for the moving leaf not to brush past the lens
+            let want = ajar.iter().find(|a| a.leaf.mover == l.mover).map_or(1.0, |a| a.side); let mut free = 0.0; for (t0, t1) in own {
+                let room = |side: f32, a: f32, b: f32| { let (mut r, mut w, mut t) = (0.32f32, 0f32, a); while t < b + 2.5 { w += (if t < b { side } else { 0.0 } - w) * (1.0 - (-0.04f32 * SWING).exp()); r = r.min(l.gap(m.eye(t), w)); t += 0.04; } r };
+                let mut pick = (t0, t1, want); let mut best = -9.0; for (side, less) in [(want, 0.0), (-want, 0.02), (BACK * want, 0.05), (-BACK * want, 0.06)] { let less = less + if l.blocked(&self.s, side) { 0.12 } else { 0.0 }; for (i, a) in [t0, t0 - 1.5, t0 - 3.0, t0 - 5.0].iter().enumerate() { for (j, b) in [t1, t1 + 1.5, t1 + 3.0].iter().enumerate() { let a = a.max(free); let r = room(side, a, *b) - less - 0.01 * (i + j) as f32; if r > best { best = r; pick = (a, *b, side); } } } }
+                free = pick.1 + 1.0; out.push((l.mover, pick.0, pick.1, pick.2)); } } out
     }
     /// What a visitor could not do in this home. Empty when all is well.
     pub fn check(&self) -> Vec<String> {
