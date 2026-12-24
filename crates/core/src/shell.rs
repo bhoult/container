@@ -42,6 +42,7 @@ impl Gen<'_> {
             // the chart: one flat rectangle for the whole side, which everything on it borrows its light from
             let mut ch = f.chart(r0, r1, y0, y1, 0.0, true, -1, 0.12); for r in cut([r0, y0, r1, y1], &hr) { let q = cell(&ch, &f, r[0], r[2], r[1], r[3]); ch.cells.push(q); } if ch.cells.is_empty() { continue; } ch.albedo = al; let id = self.b.charts.len(); self.b.charts.push(ch.clone()); self.outer.insert((ci, s), id);
             for q in ch.cells.clone() { self.b.occ_quad([ch.at(q[0], q[1]), ch.at(q[2], q[1]), ch.at(q[2], q[3]), ch.at(q[0], q[3])], al, id as i32); }
+            for h in &hs { if !hid.iter().any(|q| h.a[0] < q[1] - 0.02 && h.a[1] > q[0] + 0.02) { let q = cell(&ch, &f, h.a[0], h.a[1], h.y[0], h.y[1]); self.b.charts[id].cells.push(q); } } // doors and frames in the holes get light of their own
             self.flash(&c, &f, &nb, &k, id);
             // the end of the box next to a door frame starts behind it
             let ends = if long { let (a, b) = if c.dir == Dir::X { (Side::West, Side::East) } else { (Side::North, Side::South) }; [if c.doors == Some(a) { DOOR_END } else { POST_L }, if c.doors == Some(b) { DOOR_END } else { POST_L }] } else { [POST_W; 2] }; let (a0, a1) = (r0 + ends[0], r1 - ends[1]);
@@ -84,7 +85,8 @@ impl Gen<'_> {
         // a strip behind each end of the sheet, where it is welded to the post
         for a in [pts[0].0, pts[pts.len() - 1].0] { for g in cut([a - 0.03, y[0], a + 0.03, y[1]], holes) { let (lo, hi) = f.cuboid(g[0], g[2], g[1], g[3], 0.014, 0.022); self.b.block(k, lo, hi, 0.0, Some(id)); } }
         // the backs of the rails and posts
-        let (a, b) = (r[0] + 0.05, r[1] - 0.05); for h in [[y[0], y[0] + 0.004], [y[1] - 0.05, y[1]]] { for g in cut([a, h[0], b, h[1]], holes) { let (lo, hi) = f.cuboid(g[0], g[2], g[1], g[3], 0.056, 0.064); self.b.block(k, lo, hi, 0.0, Some(id)); } }
+        let (a, b) = (r[0] + 0.05, r[1] - 0.05); for h in [[y[0], y[0] + 0.004], [y[1] - 0.112, y[1]]] { for g in cut([a, h[0], b, h[1]], holes) { let (lo, hi) = f.cuboid(g[0], g[2], g[1], g[3], 0.056, 0.066); self.b.block(k, lo, hi, 0.0, Some(id)); } }
+        let long = r[1] - r[0] > 3.0; let (l, d) = if long { (POST_L + 0.004, POST_W + 0.004) } else { (POST_W + 0.002, POST_L + 0.002) }; for g in [[r[0] + 0.02, r[0] + l], [r[1] - l, r[1] - 0.02]] { for g in cut([g[0], y[0], g[1], y[1]], holes) { let (lo, hi) = f.cuboid(g[0], g[2], g[1], g[3], 0.02, d); self.b.block(k, lo, hi, 0.0, Some(id)); } }
     }
     /// Floor and ceiling of an open-air box: decking (or what its outdoor room asks for) and the painted roof from below.
     fn bare_box(&mut self, ci: usize, k: &Key, al: Vec3) {
@@ -112,10 +114,19 @@ impl Gen<'_> {
         if let Some(cl) = c.clad.iter().find(|k| k.side == s) { let cl = cl.clone(); self.boards(f, &cl, a, y, 0.052, &hr, id); } else { for r in cut([a[0], y[0], a[1], y[1]], &hr) { let (lo, hi) = f.cuboid(r[0], r[2], r[1], r[3], 0.060, 0.066); self.b.block(k, lo, hi, 0.0, Some(id)); } }
         for h in &hr { self.tube(f, *h, 0.035, k, id, h[1] < c.floor() + 0.02); }
     }
+    /// Where another box or a passage touches: the top rail goes on, and a strip welded over the joint keeps the rain out.
+    fn roof_joints(&mut self, ci: usize, k: &Key, id: usize) {
+        let c = self.d.containers[ci].clone(); let y1 = c.y + H;
+        for s in SIDES { if c.doors == Some(s) { continue; } let f = Frame::of(&c, s); let (r0, r1) = c.range(s); let long = long_side(&c, s); let (e, top) = if long { (POST_L, 0.066) } else { (POST_W, 0.110) };
+            for (j, a, b, gap) in neighbours(self.d, ci, s) { let o = &self.d.containers[j]; if o.open_air && !c.open_air { continue; } let link = o.link.is_some(); let (a, b) = (a.max(r0 + e), b.min(r1 - e)); if b - a < 0.01 { continue; }
+                let (lo, hi) = f.cuboid(a, b, if link { y1 - 0.13 } else { y1 - top }, y1 - 0.006, 0.004, 0.064); self.b.block(k, lo, hi, 0.004, Some(id));
+                if !link && f.n.x + f.n.z > 0.5 { let (lo, hi) = f.cuboid(a, b, y1 - 0.007, y1 - 0.002, -gap - 0.055, 0.055); self.b.block(k, lo, hi, 0.002, Some(id)); } } }
+    }
     fn roof_sheet(&mut self, ci: usize, k: &Key, al: Vec3) {
         let c = self.d.containers[ci].clone(); let y1 = c.y + H; let full = [0.0, 0.0, c.dx(), c.dz()]; let holes: Vec<[f32; 4]> = self.wells.iter().filter(|w| (w.low - c.y).abs() < 0.1).map(|w| [w.r[0] - c.x, c.z1() - w.r[3], w.r[2] - c.x, c.z1() - w.r[1]]).collect(); let cells = cut(full, &holes); if cells.is_empty() { return; }
         let ch = Chart { o: Vec3::new(c.x, y1 - 0.01, c.z1()), u: Vec3::X, v: -Vec3::Z, w: c.dx(), h: c.dz(), room: -1, outside: true, cells: cells.clone(), texel: 0.2, tw: 0, th: 0, ax: 0, ay: 0, albedo: al }; let id = self.b.charts.len(); self.b.charts.push(ch.clone()); self.tops.insert(ci, id); for q in &cells { self.b.occ_quad([ch.at(q[0], q[1]), ch.at(q[2], q[1]), ch.at(q[2], q[3]), ch.at(q[0], q[3])], al, id as i32); }
         if self.d.containers.iter().any(|o| (o.y - y1).abs() < 0.1 && o.x <= c.x + 0.05 && o.x1() >= c.x1() - 0.05 && o.z <= c.z + 0.05 && o.z1() >= c.z1() - 0.05) { return; }
+        self.roof_joints(ci, k, id);
         // shallow ribs across the width
         let l = c.len(); let ends = if c.dir == Dir::X { [Side::West, Side::East] } else { [Side::North, Side::South] }; let e = |s: Side| if c.doors == Some(s) { DOOR_END - 0.01 } else { 0.05 }; let pts = wave(e(ends[0]), l - e(ends[1]), 0.209, [0.105, 0.022, 0.060, 0.022], -0.020, 0.006); let y = y1 - 0.042;
         for w in pts.windows(2) { let ((s0, h0, n0), (s1, h1, n1)) = (w[0], w[1]); if s1 - s0 < 1e-5 { continue; } let q = if c.dir == Dir::X { [c.x + s0, c.z + 0.05, c.x + s1, c.z1() - 0.05] } else { [c.x + 0.05, c.z + s0, c.x1() - 0.05, c.z + s1] }; let wh: Vec<[f32; 4]> = self.wells.iter().filter(|w| (w.low - c.y).abs() < 0.1).map(|w| w.r).collect();

@@ -55,6 +55,18 @@ fn look(n: &str, h: &House, tris: &[[Vec3; 3]], what: &dyn Fn(u32) -> (String, b
         look(&n, &h, &tris, &|t| { let o = &h.b.occ[t as usize]; let c = (o.chart >= 0).then(|| &h.b.charts[o.chart as usize]); (c.map_or("a plain surface".into(), |c| format!("a chart of room {}", c.room)), c.is_some_and(|c| c.outside), c.is_none()) }, &mut bad); }
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+/// Rain that falls on a container lands on its roof, also where two of them meet.
+#[test] fn roofs_have_no_holes() {
+    let lib = library(); let mut bad = vec![]; let mut rng = Rng::new(3);
+    for (n, d) in designs() { let h = build(&d, &lib); let mut tris = vec![]; for (_, b) in &h.b.parts { for t in b.idx.chunks(3) { tris.push([0, 1, 2].map(|j| Vec3::from_slice(&b.pos[t[j] as usize * 3..]))); } } let bvh = Bvh::build(&tris);
+        for (ci, c) in d.containers.iter().enumerate().filter(|(_, c)| c.link.is_none()) { let y1 = c.y + H; let e = |s: Side| if neighbours(&d, ci, s).iter().any(|n| d.containers[n.0].link.is_none()) { 0.02 } else { -0.02 }; let (x0, x1, z0, z1) = (c.x - e(Side::West), c.x1() + e(Side::East), c.z - e(Side::North), c.z1() + e(Side::South)); let mut holes = 0; let mut at = Vec3::ZERO; let mut all = 0;
+            for i in 0..6000 { let (mut x, mut z) = (x0 + (x1 - x0) * rng.f(), z0 + (z1 - z0) * rng.f()); match i % 6 { 0 => x = x0 + 0.09 * rng.f(), 1 => x = x1 - 0.09 * rng.f(), 2 => z = z0 + 0.09 * rng.f(), 3 => z = z1 - 0.09 * rng.f(), _ => {} } // more of them along the edges
+                let near = |k: &Container, m: f32| x > k.x - m && x < k.x1() + m && z > k.z - m && z < k.z1() + m; if d.containers.iter().any(|k| (k.y - y1).abs() < 0.1 && near(k, 0.05)) { continue; } if d.containers.iter().any(|k| (k.y - c.y).abs() < 0.1 && [k.x, k.x1()].iter().any(|q| (q - x).abs() < 0.24) && [k.z, k.z1()].iter().any(|q| (q - z).abs() < 0.24)) { continue; } if [(Side::West, x - c.x), (Side::East, c.x1() - x), (Side::North, z - c.z), (Side::South, c.z1() - z)].iter().any(|(s, q)| *q < 0.32 && (c.doors == Some(*s) || d.containers.iter().any(|k| (k.y - c.y).abs() < 0.1 && near(k, 0.0) && k.doors.is_some_and(|s| (match s { Side::West => x - k.x, Side::East => k.x1() - x, Side::North => z - k.z, Side::South => k.z1() - z }) < 0.32)))) { continue; } // corner fittings and door frames are models
+                if !near(c, -0.008) && !(near(c, 0.02) && SIDES.iter().any(|s| neighbours(&d, ci, *s).iter().any(|n| d.containers[n.0].link.is_none() && near(&d.containers[n.0], 0.02)))) { continue; } // on this roof, or in the joint with the next
+                all += 1; let o = Vec3::new(x, y1 + 0.003, z); if bvh.closest(o, -Vec3::Y, 50.0).is_none_or(|h| h.t > 0.10) { holes += 1; at = o; } }
+            if holes > all / 1000 { bad.push(format!("{n}: {holes} of {all} drops fall through the roof of {}, one at {at:.3}", c.id)); } } }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
 #[test] fn openings_have_glass_and_frames() {
     let lib = library(); let mut bad = vec![];
     for (n, d) in designs() { let h = build(&d, &lib); let near = |lo: Vec3, hi: Vec3, f: &dyn Fn(&Key) -> bool| h.b.parts.iter().filter(|(k, _)| f(k)).map(|(_, b)| b.idx.chunks(3).filter(|t| { let c = t.iter().map(|&i| Vec3::from_slice(&b.pos[i as usize * 3..])).sum::<Vec3>() / 3.0; c.cmpge(lo).all() && c.cmple(hi).all() }).count()).sum::<usize>();

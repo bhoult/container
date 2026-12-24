@@ -178,6 +178,7 @@ pub struct Roof {
     #[serde(default)] pub soffit: Option<String>,
     #[serde(default)] pub tint: Option<String>,
     #[serde(default)] pub soffit_tint: Option<String>,
+    #[serde(default)] pub walls: Option<bool>, // gable: walls between the boxes' tops and the roof; yes unless false, where the boxes under it stand side by side without a passage
     #[serde(default)] pub gutter: Option<bool>, // gutters and downpipes at the low eaves of shed, gable and butterfly roofs: yes unless false
 }
 /// A glazed passage between containers that do not touch. It counts as a container for `c` in rooms, openings and partitions, but not in the number of containers.
