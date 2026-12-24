@@ -44,6 +44,6 @@ export const forest: BiomeDef = {
     { plants: ['flowers_daisy', 'flowers_yellow'], spacing: 1.1, to: 32, house: 0.6, path: 0.2, scale: [0.6, 1], cover: true, shadow: false, density: (x, z) => 0.3 * green(x, z) * smooth(0.05, 0.3, noise(x / 5, z / 5 + 7)) },
   ],
   ground: s => s === 'winter' ? SNOWY.clone() : groundColor(['ground_forest', 3], ['ground_moss', 1], ['ground_grass', 1.5]),
-  horizon: s => s === 'winter' ? new THREE.Color(0.55, 0.58, 0.62) : new THREE.Color(0.35, 0.42, 0.32),
+  horizon: s => s === 'winter' ? new THREE.Color(0.4, 0.43, 0.47) : new THREE.Color(0.19, 0.25, 0.16),
   sunAzimuth: h => ({ morning: 133, noon: 165, golden: 228, dusk: 244, night: 150 })[h],
 };
