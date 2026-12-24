@@ -4,7 +4,7 @@
  "sleeps": 2, "order": 11, "cost": [85, 140],
  "palette": { "shell": "#ddd6c7", "trim": "#262523", "wall": {"set":"plaster","tint":"#f2ede3"}, "floor": {"set":"floor_concrete"}, "ceiling": {"set":"plaster","tint":"#f6f3ec"},
    "item_tints": { "k_": {"a":"#b4593c","b":"#f0ece3","c":"#262523"}, "sofa_": {"a":"#d9cfbc","b":"#b4593c","c":"#efe7d8"}, "bed_": {"a":"#efe9dd","b":"#f7f3ea","c":"#b4593c"}, "towel": {"c":"#c98a6b"}, "vanity_": {"a":"#b4593c"}, "sofa_out": {"b":"#e7dfcf","c":"#b4593c"}, "sun_lounger": {"b":"#e7dfcf"}, "curtain": {"a":"#efe7d8"} } },
- "containers": [ {"id":"A","size":20,"x":-3.029,"z":-1.219,"y":0.45,"dir":"x","doors":"west"} ],
+ "containers": [ {"id":"A","size":20,"x":-3.029,"z":-1.219,"y":0.45,"dir":"x"} ],
  "openings": [
   {"c":"A","side":"south","type":"glass","span":[-2.72,-1.42],"head":2.3,"panes":1},
   {"c":"A","side":"south","type":"slider","span":[-1.2,1.32],"head":2.3,"panes":3,"entry":true},

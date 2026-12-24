@@ -40,7 +40,7 @@ One JSON file per home in `designs/`. The exact schema, with a comment on every 
 - **palette.skirting**: `board`, `shadow` or `none`.
 
 ## Cost
-`cost` is a rough range for a finished home in thousands of US dollars (2026), built by a contractor on a prepared, level site. It is an order of magnitude for comparing homes, not a quote. The small homes were estimated from quantities in the file, low to high, in thousands:
+`cost` is a rough range for a finished home in thousands of US dollars (2026), built by a contractor on a prepared, level site. It is an order of magnitude for comparing homes, not a quote. **The unit prices below are assumptions from general knowledge (written 2026-12), not taken from quotes, price lists or a cited source, and they vary a lot by region: good for comparing these homes with each other, not for a budget.** Get local quotes before relying on any figure. The small homes were estimated from quantities in the file, low to high, in thousands:
 - container delivered: 4.5 to 6 (20 ft), 7 to 9 (40 ft), one-trip high cube; foundations, crane and connections 8 to 14, plus 3 to 5 for each further container
 - cutting and steel frames: 0.45 to 0.8 per metre of opening; insulation, linings, floors, inside walls: 1.05 to 1.55 per m2 of floor (13.1 m2 in a 20 ft, 26.8 m2 in a 40 ft)
 - windows and glass doors: 0.8 to 1.25 per m2; deck: 0.22 to 0.38 per m2
