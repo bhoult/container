@@ -121,7 +121,7 @@ export class Wire implements WireLike {
     if (home) {
       home.group.updateMatrixWorld(true); const inv = new THREE.Matrix4(); const walk = (o: THREE.Object3D, mover: THREE.Object3D | null, item: any) => {
         if (o.userData.wire === false || !o.visible) return; if (/^mover_/.test(o.name)) { mover = o; inv.copy(o.matrixWorld).invert(); } if (o.userData.item) item = o.userData.item;
-        if (o instanceof THREE.Mesh && !(o as any).isInstancedMesh && o.geometry.attributes.position) {
+        if (o instanceof THREE.Mesh && !(o as any).isInstancedMesh && o.geometry.attributes.position && !/^(flames|sparks|smoke)$/.test(names(o).name)) {
           const mt = names(o), cat = String(o.userData.cat ?? ''); const kind = /^emit/.test(mt.name) ? KIND.lamp : item ? (/^(plant|cactus)|green_wall/.test(item.m) ? KIND.plant : BUILT.has(this.models[item.m]?.category ?? '') ? KIND.structure : KIND.furniture) : /window|door|glass|opening|frame/.test(cat) || clear(mt) ? KIND.opening : KIND.structure; const room = o.userData.room ?? item?.room ?? -1;
           const key = mover ? `m:${mover.uuid}` : `r:${room}`; put(key, { anchor: mover ?? undefined }, o, mover ? inv.clone().multiply(o.matrixWorld) : o.matrixWorld, kind, !clear(mt));
         } for (const c of o.children) walk(c, mover, item);

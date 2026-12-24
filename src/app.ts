@@ -21,7 +21,7 @@ export class App {
   post: Post; probes: RoomProbes; home: Home | null = null; world: WorldLike | null = null; air: Atmosphere; falling: PrecipitationLike; director: Director; wire: Wire; quality: QualityControl; ctx: Ctx; pinned = false; paused = false; frames = 0; lightAge = 1e9;
   private subs = new Map<string, Set<(v?: any) => void>>(); private last = 0; private relit = false; private probeWait = 0; private busy: Promise<unknown> = Promise.resolve();
   constructor(public canvas: HTMLCanvasElement) {
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; initLoaders(r);
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.debug.checkShaderErrors = import.meta.env.DEV; /* asking the driver for errors makes the page wait for it */ initLoaders(r);
     this.ctx = { renderer: r, scene: this.scene, camera: this.camera, canvas, state: this.state, home: () => this.home, world: () => this.world, quality: () => this.quality.level, on: (w, f) => { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }, emit: (w, v) => this.subs.get(w)?.forEach(f => f(v)) };
     this.quality = new QualityControl(this.ctx); this.post = new Post(this.ctx); this.probes = new RoomProbes(r, this.ctx); this.air = new Atmosphere(this.ctx); this.falling = new Precipitation(this.ctx); this.director = new Director(this.ctx); this.director.onCut = () => this.post.snap(); this.wire = new Wire(this.ctx, this.post); this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -50,10 +50,12 @@ export class App {
     // all shaders first and in the background, where the driver compiles them side by side; whatever draws before that compiles its own one after the other
     streamAhead(this.scene, this.camera, this.quality.height); await compileScene(this.renderer, this.scene, this.camera, this.post.composer.inputBuffer, f => this.ctx.emit('loading', 0.8 + 0.15 * f));
     this.air.update(0); this.world?.update(0.016, this.air.conditions); this.home?.update(0.016, this.camera, this.air.conditions);
-    const reflect = () => { if (!this.home) return; this.probes.request(this.home.rooms, this.camera.position); while (this.probes.pending) this.probes.step(this.scene); };
-    reflect(); if (snap) { await new Promise(f => setTimeout(f, 120)); reflect(); } else { this.relit = true; this.probeWait = 0; } this.post.snap(); for (let i = 0; i < 4; i++) this.frame(0.016);
-    const t = performance.now(); await streamSharp(snap ? 2500 : 1500, this.scene, this.camera, this.quality.height, () => this.frame(0.016)); // textures as sharp as this view needs them; the rest comes while the program runs
-    if (performance.now() - t > 50) { this.post.snap(); for (let i = 0; i < 8; i++) this.frame(0.016); } // the antialiasing starts again after a pause
+    const rest = () => new Promise<void>(f => setTimeout(f)); // lets the page answer between two heavy steps; the canvas keeps the old picture meanwhile
+    const reflect = async () => { if (!this.home) return; this.probes.request(this.home.rooms, this.camera.position); while (this.probes.pending) { this.probes.step(this.scene); await rest(); } };
+    await reflect(); if (snap) { await new Promise(f => setTimeout(f, 120)); await reflect(); } else { this.relit = true; this.probeWait = 0; }
+    // textures as sharp as this view needs them, drawn beside the canvas; the rest comes while the program runs
+    if (!this.state.wire) await streamSharp(snap ? 2500 : 1500, this.scene, this.camera, this.quality.height, () => { const r = this.renderer; this.camera.updateMatrixWorld(); r.setRenderTarget(this.post.composer.inputBuffer); r.render(this.scene, this.camera); r.setRenderTarget(null); });
+    await rest(); this.post.snap(); for (let i = 0; i < (snap ? 12 : 5); i++) this.frame(0.016); // in one go: nobody sees exposure and antialiasing settle
   }
   frame(dt: number) {
     this.frames++; this.renderer.info.reset(); shared.time.value += dt; this.quality.tick(dt, this.post); if (!this.pinned) this.director.update(dt); this.camera.updateMatrixWorld(); const moving = this.air.update(dt), c = this.air.conditions;
