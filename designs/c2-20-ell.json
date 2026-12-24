@@ -26,7 +26,7 @@
  ],
  "rooms": [
   {"id":"kitchen","name":"Kitchen","type":"kitchen","c":"A","rect":[-3.6,-5.0,-0.25,-2.562],"panels":[{"side":"north","span":[-2.89,-0.27],"y":[0.91,1.40],"set":"tile_subway","tint":"#f3f1ea"}]},
-  {"id":"living","name":"Living room","type":"living","c":"A","rect":[-0.25,-5.0,2.458,-2.562]},
+  {"id":"living","name":"Living room","type":"living","c":"A","rect":[-0.25,-5.0,2.458,-2.562],"panels":[{"side":"north","span":[-0.05,0.95],"y":[0,2.506],"set":"tile_zellige","tint":"#c39245"}]},
   {"id":"entry","name":"Glass hall","type":"entry","c":"L","rect":[-2.95,-2.562,-1.162,-1.1]},
   {"id":"link","name":"Passage","type":"hall","c":"B","rect":[-2.155,-1.1,-1.162,1.557]},
   {"id":"bath","name":"Bathroom","type":"bath","c":"B","rect":[-3.6,-1.1,-2.155,1.557],"wall":{"set":"tile_subway","tint":"#f3f1ea"}},
