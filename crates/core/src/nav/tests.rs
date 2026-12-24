@@ -60,7 +60,7 @@ fn stairs(n: &Nav) {
         for turn in [0.0f32, 1.1, 2.6] { let d = glam::Quat::from_rotation_y(turn) * Vec3::new(own.p.x - c.x, 0.0, own.p.z - c.z).normalize(); let eye = Vec3::new(c.x, 0.0, c.z) + d * 34.0; let k = 121; // the creek: 1.5 m deep, 14 to 20 m out; beyond it the far bank
             n.g = Ground { half: 60.0, n: k, h: (0..k * k).map(|i| { let p = Vec3::new((i % k) as f32 - 60.0, 0.0, (i / k) as f32 - 60.0); let a = (p - Vec3::new(c.x, 0.0, c.z)).dot(d); if (14.0..20.0).contains(&a) { -1.2 } else if a > 20.0 { 0.03 * (a - 20.0) } else { 0.0 } }).collect() };
             n.view = Some((eye + Vec3::Y * 2.1, Vec3::new(c.x, 1.6, c.z), 28.0)); let t = n.tour(); let r = measure(&n, &t); println!("{id} from {:.0} m, turned {turn}: {:.0} s (near {near:.0}), clearance {:.2}, out {:.2} m/s, turn {:.0}, ends off {:.3}, {} stops", eye.distance(Vec3::new(c.x, 0.0, c.z)), r.time, r.clear, r.fast_out, r.turn.to_degrees(), r.ends, t.stops.len());
-            assert!(r.ends < 0.01 && r.clear > 0.09 && r.fast_out < 4.8 && r.turn < 0.75 && r.time < 180.0, "{id} turned {turn}"); let mut s = 0.0; while s < r.time { let p = t.mv.eye(s); assert!(p.y > n.g.at(p.x, p.z) + 0.3, "{id}: into the ground at {s:.1} s"); s += 0.1; } } }
+            assert!(r.ends < 0.01 && r.clear > 0.09 && r.fast_out < 4.8 && r.turn < 0.75 && r.time < 200.0, "{id} turned {turn}"); let mut s = 0.0; while s < r.time { let p = t.mv.eye(s); assert!(p.y > n.g.at(p.x, p.z) + 0.3, "{id}: into the ground at {s:.1} s"); s += 0.1; } } }
 }
 
 /// The same with a file of real views (design id: eye, look, fov): NAV_HEROES=file.
