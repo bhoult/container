@@ -55,14 +55,14 @@ const slot = () => ({ env: null as THREE.Texture | null, bg: null as THREE.Textu
 export class Dome extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   a = slot(); b = slot(); u: U;
   constructor() {
-    const a = slot(), b = slot(); const u: U = { envA: { value: null }, bgA: { value: null }, envB: { value: null }, bgB: { value: null }, pA: { value: a.p }, pB: { value: b.p }, sA: { value: a.sun }, sB: { value: b.sun }, k: { value: 1 }, time: { value: 0 }, disc: { value: new THREE.Color(0, 0, 0) }, discDir: { value: new THREE.Vector3(0, 1, 0) }, ...hazeUniforms };
+    const a = slot(), b = slot(); const u: U = { envA: { value: null }, bgA: { value: null }, envB: { value: null }, bgB: { value: null }, pA: { value: a.p }, pB: { value: b.p }, sA: { value: a.sun }, sB: { value: b.sun }, k: { value: 1 }, time: { value: 0 }, disc: { value: new THREE.Color(0, 0, 0) }, discDir: { value: new THREE.Vector3(0, 1, 0) }, lift: { value: new THREE.Vector2(1, 1) }, ...hazeUniforms };
     super(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({ name: 'sky', uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 ); gl_Position = vec4( p.xy, p.w * 0.9999999, p.w ); }',
-      fragmentShader: /* glsl */`varying vec3 vDir; uniform sampler2D envA, bgA, envB, bgB; uniform vec4 pA, pB; uniform vec3 sA, sB, disc, discDir; uniform float k, time; ${HAZE_PARS} ${SKY}
-        void main() { vec3 d = normalize( vDir ), c = vec3( 0.0 ); if ( k < 1.0 ) c += ( 1.0 - k ) * skyAt( envA, bgA, pA, d, sA, time ); if ( k > 0.0 ) c += k * skyAt( envB, bgB, pB, d, sB, time );
-          float s = dot( d, discDir ), w = max( fwidth( s ), 1e-7 ); c += disc * smoothstep( 0.999989 - w, 0.999989 + w, s ) * step( 0.0, d.y ); float m = mistThrough( d, 3e4, cameraPosition ); gl_FragColor = vec4( c * m + mistColour( d, hazeSky( d ) ) * ( 1.0 - m ), 1.0 ); }` }));
+      fragmentShader: /* glsl */`varying vec3 vDir; uniform sampler2D envA, bgA, envB, bgB; uniform vec4 pA, pB; uniform vec3 sA, sB, disc, discDir; uniform vec2 lift; uniform float k, time; ${HAZE_PARS} ${SKY}
+        void main() { vec3 d = normalize( vDir ), c = vec3( 0.0 ); if ( k < 1.0 ) c += ( 1.0 - k ) * lift.x * skyAt( envA, bgA, pA, d, sA, time ); if ( k > 0.0 ) c += k * lift.y * skyAt( envB, bgB, pB, d, sB, time );
+          float s = dot( d, discDir ), w = max( fwidth( s ), 1e-7 ); c += disc * smoothstep( 0.999989 - w, 0.999989 + w, s ) * step( 0.0, d.y ) + disc * 0.03 * exp( - sqrt( max( 2.0 - 2.0 * s, 0.0 ) ) / 0.007 ); float m = mistThrough( d, 3e4, cameraPosition ); gl_FragColor = vec4( c * m + mistColour( d, hazeSky( d ) ) * ( 1.0 - m ), 1.0 ); }` }));
     this.a = a; this.b = b; this.u = u; this.frustumCulled = false; this.renderOrder = 50; this.name = 'sky'; this.castShadow = this.receiveShadow = false; this.raycast = () => {};
   }
-  put(which: 'a' | 'b', s: Sky) { const t = this[which], K = which.toUpperCase(); t.env = s.env; t.bg = s.bg; t.p.y = s.meta.bg_range; t.p.z = s.meta.bg_scale; t.p.w = /night/.test(s.meta.name) ? 0 : 1; this.u['env' + K].value = s.env; this.u['bg' + K].value = s.bg; }
+  put(which: 'a' | 'b', s: Sky) { const t = this[which], K = which.toUpperCase(); t.env = s.env; t.bg = s.bg; t.p.y = s.meta.bg_range; t.p.z = s.meta.bg_scale; t.p.w = /night/.test(s.meta.name) ? 0 : 1; this.u.lift.value[which === 'a' ? 'x' : 'y'] = /noon/.test(s.meta.name) ? 1.35 : 1; /* a sky at noon is remembered brighter than it measures next to sunlit ground */ this.u['env' + K].value = s.env; this.u['bg' + K].value = s.bg; }
 }
 
 // ---------------------------------------------------------------- the environment map

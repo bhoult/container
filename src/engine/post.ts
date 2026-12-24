@@ -1,48 +1,129 @@
-// The picture after the scene: ambient occlusion, bloom, eye adaptation (exposure), film-like tone curve, grade, antialiasing.
+// The picture after the scene, like a camera: contact shadows and light shafts, lens blur, antialiasing, exposure (eye.ts), dodge and burn, glow, tone curve.
+// Steps, in order: scene, ao, air, dof, taa, meter, bloom, develop, upscale. What each quality level uses: look-settings.ts.
 import * as THREE from 'three';
-import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, Effect, BlendFunction, Pass, EffectAttribute } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import type { Ctx } from '../state';
+import { LOOK, type LookSettings } from './look-settings';
+import { Eye } from './eye';
+import { UpscalePass } from './upscale';
+import { HAZE_PARS, air, hazeUniforms } from '../world/haze';
+import { SUN_GLSL, setSunNoise, sunUniforms } from '../world/sun';
 
-/** Measures the picture's brightness into a 1 x 1 target that follows it smoothly, like an eye. Reads nothing back to the CPU. */
-class MeterPass extends Pass {
-  small = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }); a = one(); b = one(); snap = 2; speed = 1.6;
-  private lum = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, vertexShader: vs, fragmentShader: /* glsl */`uniform sampler2D t; varying vec2 vUv; void main(){ vec3 s=vec3(0.); float n=0.; for(int y=0;y<4;y++)for(int x=0;x<4;x++){ vec3 c=min(textureLod(t,vUv+(vec2(x,y)-1.5)/256.,0.).rgb,vec3(60.)); s+=log2(max(dot(c,vec3(.2126,.7152,.0722)),1e-5)); n+=1.; } vec2 q=vUv-vec2(.5,.45); float w=exp(-dot(q,q)*5.); gl_FragColor=vec4(s.r/n*w,w,0.,1.); }` });
-  private adapt = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, prev: { value: null }, k: { value: 1 } }, vertexShader: vs, fragmentShader: /* glsl */`uniform sampler2D t,prev; uniform float k; void main(){ vec2 m=textureLod(t,vec2(.5),6.).rg; float l=m.x/max(m.y,1e-4); float p=texture2D(prev,vec2(.5)).r; gl_FragColor=vec4(mix(p,l,k),0.,0.,1.); }` });
-  constructor() { super('Meter'); this.needsSwap = false; }
-  override render(r: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget | null, _o: unknown, dt = 0.016) { this.lum.uniforms.t.value = input!.texture; this.draw(r, this.lum, this.small); this.adapt.uniforms.t.value = this.small.texture; this.adapt.uniforms.prev.value = this.a.texture; this.adapt.uniforms.k.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * this.speed); if (this.snap > 0) this.snap--; this.draw(r, this.adapt, this.b);[this.a, this.b] = [this.b, this.a]; }
-  private q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private sc = new THREE.Scene().add(this.q); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private draw(r: THREE.WebGLRenderer, m: THREE.Material, to: THREE.WebGLRenderTarget) { this.q.material = m; this.q.frustumCulled = false; r.setRenderTarget(to); r.render(this.sc, this.cam); }
-}
-const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
-function one() { return new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); }
+type RT = THREE.WebGLRenderTarget; type U = Record<string, THREE.IUniform>;
+const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
+const target = (o: THREE.RenderTargetOptions = {}): RT => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
+/** Small floats without alpha, for glow only: in dark rooms their steps would show on the walls. */
+const SMALL: THREE.RenderTargetOptions = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat };
+const shader = (name: string, uniforms: U, fragmentShader: string) => new THREE.ShaderMaterial({ name, uniforms, vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fragmentShader}`, depthTest: false, depthWrite: false, toneMapped: false });
+const v2 = () => ({ value: new THREE.Vector2() }), tex = () => ({ value: null as THREE.Texture | null }), num = (x = 0) => ({ value: x });
+/** Exposure as every step sees it: the incident reading from eye.ts, nudged a little by what the picture itself holds. */
+const EV = /* glsl */`uniform sampler2D tMeter; uniform float ev; float evNow() { return ev + clamp( - 0.22 * texelFetch( tMeter, ivec2( 0 ), 0 ).r, - 0.35, 0.5 ); } float lum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }`;
+const DEPTH = /* glsl */`uniform sampler2D tDepth; uniform mat4 unproject; uniform vec3 eyePos; vec3 worldAt( vec2 uv, float z ) { vec4 p = unproject * vec4( vec3( uv, z ) * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }`;
+const IGN = 'float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }';
+/** Brightness in stops from mid grey, as the dodge and burn step stores it (without the picture's own nudge). */
+const STOPS = 'float stops( vec3 c, float e ) { return clamp( log2( max( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-7 ) ) + e + 2.474, - 9.0, 9.0 ); }';
 
-/** Exposure from the meter, AgX tone curve with a photographic contrast, then a light grade, vignette and grain. */
-class DevelopEffect extends Effect {
-  constructor(public meter: MeterPass) {
-    super('Develop', /* glsl */`
-      uniform sampler2D meter; uniform float key, evMin, evMax, contrast, saturation, vignette, grain, time, follow; uniform vec3 warm;
-      vec3 agxCurve(vec3 x){ vec3 x2=x*x, x4=x2*x2; return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232; }
-      vec3 agx(vec3 c){ const mat3 I=mat3(0.856627153315983,0.137318972929847,0.11189821299995,0.0951212405381588,0.761241990602591,0.0767994186031903,0.0482516061458583,0.101439036467562,0.811302368396859); const mat3 O=mat3(1.1271005818144368,-0.1413297634984383,-0.14132976349843826,-0.11060664309660323,1.157823702216272,-0.11060664309660294,-0.016493938717834573,-0.016493938717834257,1.2519364065950405);
-        const mat3 toR=mat3(0.6274,0.0691,0.0164,0.3293,0.9195,0.0880,0.0433,0.0113,0.8956); const mat3 toS=mat3(1.6605,-0.1246,-0.0182,-0.5876,1.1329,-0.1006,-0.0728,-0.0083,1.1187);
-        c=toR*c; c=I*c; c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.); c=agxCurve(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=pow(max(c,0.),vec3(contrast)); c=l+(c-pow(l,contrast))*saturation+(pow(l,contrast)-l); c=O*c; c=pow(max(c,0.),vec3(2.2)); return clamp(toS*c,0.,1.); }
-      float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-      void mainImage(const in vec4 i, const in vec2 uv, out vec4 o){ float l=texture2D(meter,vec2(.5)).r; float ev=clamp(-l*follow+key,evMin,evMax); vec3 c=i.rgb*exp2(ev)*warm; vec2 q=(uv-.5)*vec2(1.,.8); c*=1.-vignette*smoothstep(.15,.75,dot(q,q)*2.); c=agx(c); c+=(hash(uv*vec2(1920.,1080.)+fract(time)*61.)-.5)*grain*(1.-.6*c); o=vec4(max(c,0.),1.); }`,
-      { blendFunction: BlendFunction.NORMAL, attributes: EffectAttribute.NONE, uniforms: new Map<string, THREE.Uniform<any>>([['meter', new THREE.Uniform(null)], ['key', new THREE.Uniform(-2.35)], ['follow', new THREE.Uniform(0.85)], ['evMin', new THREE.Uniform(-6)], ['evMax', new THREE.Uniform(9)], ['contrast', new THREE.Uniform(1.32)], ['saturation', new THREE.Uniform(1.22)], ['vignette', new THREE.Uniform(0.28)], ['grain', new THREE.Uniform(0.006)], ['time', new THREE.Uniform(0)], ['warm', new THREE.Uniform(new THREE.Vector3(1, 1, 1))]]) });
-  }
-  override update(_r: unknown, _i: unknown, dt = 0) { this.uniforms.get('meter')!.value = this.meter.a.texture; this.uniforms.get('time')!.value += dt; }
-}
 export class Post {
-  composer: EffectComposer; ao: any; meter = new MeterPass(); develop: DevelopEffect; bloom: BloomEffect; scenePass: RenderPass;
-  constructor(ctx: Ctx) {
-    const { renderer, scene, camera } = ctx;
-    this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 4 }); this.scenePass = new RenderPass(scene, camera); this.composer.addPass(this.scenePass); const s = renderer.getSize(new THREE.Vector2());
-    this.ao = new N8AOPostPass(scene, camera, s.x, s.y); Object.assign(this.ao.configuration, { aoRadius: 0.6, distanceFalloff: 0.6, intensity: 2.2, halfRes: true, gammaCorrection: false, depthAwareUpsampling: true, color: new THREE.Color(0, 0, 0) }); this.ao.setQualityMode('Medium'); this.composer.addPass(this.ao); this.composer.addPass(this.meter);
-    this.develop = new DevelopEffect(this.meter); this.bloom = new BloomEffect({ intensity: 0.55, luminanceThreshold: 0, luminanceSmoothing: 0, mipmapBlur: true, radius: 0.72, blendFunction: BlendFunction.NORMAL }); this.bloom.blendMode.opacity.value = 0.05;
-    this.composer.addPass(new EffectPass(camera, this.bloom, this.develop)); this.composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
+  /** What older code asks of a composer: no passes to time (see mark), and the target the scene is drawn into. */ get composer() { return { passes: [] as unknown[], inputBuffer: this.scene }; }
+  /** Called before each step with its name, for timing. */ mark: (step: string) => void = () => {};
+  /** Lens focus for close-ups: distance in metres (null: everything sharp) and f-number of a 35 mm lens. */ focus: { distance: number | null; stop: number } = { distance: null, stop: 2.8 };
+  /** Exposure correction in stops, by hand. */ bias = 0;
+  upscale = new UpscalePass(); eye: Eye; look!: LookSettings; private over: Partial<LookSettings> = {};
+  scene!: RT; private aoT = target({ type: THREE.UnsignedByteType }); private shaftT = target(); private a = target(); private b = target(); private hist = [target(), target()]; private ldr = target();
+  private lumT = target({ format: THREE.RGFormat }); private g1 = target({ format: THREE.RGFormat }); private g2 = target({ format: THREE.RGFormat }); private small = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); private meters = [0, 1].map(() => target({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private down: RT[] = []; private up: RT[] = [];
+  private w = 0; private h = 0; private level = ''; private frame = 0; private last = 0; private jump = 4; private fresh = true; private vp = new THREE.Matrix4(); private vpOld = new THREE.Matrix4(); private inv = new THREE.Matrix4(); private eyePos = new THREE.Vector3(); private px = new THREE.Vector2();
+  private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private sc = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private ao: any;
+
+  constructor(private ctx: Ctx) {
+    const { renderer: r, scene, camera } = ctx; this.eye = new Eye(ctx); this.quad.frustumCulled = false; this.sc.add(this.quad); this.small.setSize(64, 64); this.meters.forEach(m => m.setSize(1, 1));
+    this.ao = new N8AOPostPass(scene, camera, 4, 4); this.ao.autoDetectTransparency = false; // left on, it draws all glass twice more
+    Object.assign(this.ao.configuration, { aoRadius: 0.55, distanceFalloff: 0.5, intensity: 1.7, denoiseRadius: 10, gammaCorrection: false, colorMultiply: false, renderMode: 1, color: new THREE.Color(0, 0, 0) });
+    this.upscale.grain = 0.006; this.upscale.sharp = 0.5; this.apply();
   }
-  size(w: number, h: number) { this.composer.setSize(w, h, false); }
+  private apply() {
+    const l = this.ctx.quality(); if (l === this.level) return; this.level = l; const q = this.look = { ...LOOK[l], ...this.over }, c = this.ao.configuration, w = Math.max(2, this.w), h = Math.max(2, this.h); if (q.ao !== 'off') { c.halfRes = q.ao === 'half'; c.aoSamples = q.aoSamples; c.denoiseSamples = l === 'ultra' ? 12 : 6; }
+    this.scene?.depthTexture?.dispose(); this.scene?.dispose(); this.scene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: q.msaa }); const d = this.scene.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter;
+    for (const t of [...this.down, ...this.up]) t.dispose(); this.down = Array.from({ length: q.bloom }, () => target(SMALL)); this.up = Array.from({ length: Math.max(0, q.bloom - 1) }, () => target(SMALL)); if (this.w) this.size(this.w, this.h);
+  }
+  /** Change single settings, for comparisons. */
+  tune(o: Partial<LookSettings>) { this.over = o; this.level = ''; }
+  /** Size the picture is worked out at; the last step enlarges it to the canvas. */
+  size(w: number, h: number) {
+    this.w = w; this.h = h; const q = this.look; this.scene.samples = w * h > 5.5e6 ? Math.min(2, q.msaa) : q.msaa; for (const t of [this.scene, this.a, this.b, ...this.hist, this.ldr]) t.setSize(w, h); this.aoT.setSize(q.ao === 'off' ? 2 : w, q.ao === 'off' ? 2 : h); this.shaftT.setSize(w >> 1, h >> 1); const lw = Math.max(8, Math.round(w / 8)), lh = Math.max(8, Math.round(h / 8)); for (const t of [this.lumT, this.g1, this.g2]) t.setSize(lw, lh);
+    for (const l of [this.down, this.up]) l.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); this.ao.setSize(w, h); this.fresh = true;
+  }
   /** Let the exposure jump to the right value at once. */
-  snap() { this.meter.snap = 4; }
-  render(dt: number) { this.composer.render(dt); }
+  snap() { this.jump = 4; this.fresh = true; this.eye.snap(); }
+  private draw(m: THREE.ShaderMaterial, to: RT | null) { this.quad.material = m; const r = this.ctx.renderer; r.setRenderTarget(to); r.render(this.sc, this.cam); }
+
+  // ------------------------------------------------------------ the steps' shaders
+  /** Puts in contact shadows and the shade in glowing mist. */
+  private mAir = shader('air', { tIn: tex(), tAo: tex(), tShaft: tex(), useAo: num(), useShaft: num(), px: { value: this.px }, tMeter: tex(), ev: num(), tDepth: tex(), unproject: { value: this.inv }, eyePos: { value: this.eyePos } }, /* glsl */`uniform sampler2D tIn, tAo, tShaft; uniform float useAo, useShaft; uniform vec2 px; ${EV} ${DEPTH}
+    void main() { ivec2 p = ivec2( gl_FragCoord.xy ); vec4 raw = texelFetch( tIn, p, 0 ); vec3 c = raw.rgb;
+      if ( useAo > 0.5 ) { float ao = texelFetch( tAo, p, 0 ).r, X = exp2( evNow() ); vec3 e = clamp( c * X, 0.0, 0.8 ); ao = mix( ao, 1.0, 0.65 * smoothstep( 0.5, 2.5, lum( c ) * X ) ); // what is in the sun or glows by itself needs no contact shadow
+        vec3 a = 2.0404 * e - 0.3324, b = - 4.7951 * e + 0.6417, d = 2.7552 * e + 0.6903; c *= max( vec3( ao ), ( ( ao * a + b ) * ao + d ) * ao ); } // light bounces between pale things: their corners stay lighter
+      if ( useShaft > 0.5 ) { float k = length( worldAt( vUv, texelFetch( tDepth, p, 0 ).r ) - eyePos ); vec4 s = vec4( 0.0 ); for ( int y = - 1; y <= 1; y ++ ) for ( int x = - 1; x <= 1; x ++ ) { vec4 t = textureLod( tShaft, vUv + vec2( x, y ) * px * 2.0, 0.0 ); float w = 1.0 / ( 0.02 + abs( min( t.a, 80.0 ) - min( k, 80.0 ) ) / max( min( k, 80.0 ), 1.0 ) ); s += vec4( t.rgb, 1.0 ) * w; } c = max( c + s.rgb / s.a, vec3( 0.0 ) ); }
+      gl_FragColor = vec4( c, raw.a ); }`);
+  /** The haze chunk adds sunlight scattered by mist as if nothing stood in its way; this works out what the shadow maps take away again. */
+  private mShaft = shader('shafts', { ...hazeUniforms, ...sunUniforms, tDepth: tex(), unproject: { value: this.inv }, eyePos: { value: this.eyePos }, steps: num(12), seed: num() }, /* glsl */`${HAZE_PARS} ${SUN_GLSL} uniform sampler2D uSunRaw; uniform float steps, seed; ${DEPTH} ${IGN}
+    float open( vec3 p ) { vec4 q = vec4( p, 1.0 ); for ( int c = 0; c < 2; c ++ ) { vec4 B = uSun[ 10 + c ]; vec2 u = vec2( dot( uSun[ c * 3 ], q ), dot( uSun[ c * 3 + 1 ], q ) ); if ( all( greaterThan( u, B.xy ) ) && all( lessThan( u, B.zw ) ) ) return step( dot( uSun[ c * 3 + 2 ], q ), 1.0004 - textureLod( uSunRaw, u, 0.0 ).r ); } return 1.0; }
+    void main() { vec3 r = worldAt( vUv, textureLod( tDepth, vUv, 0.0 ).r ) - eyePos; float d = length( r ); vec3 v = r / d; float far = min( d, 64.0 ), n = floor( steps ), j = ign( gl_FragCoord.xy + 5.588238 * seed ), a = 0.0, before = 1.0, g = uAir[ 2 ].w, q = 1.0 + g * g - 2.0 * g * dot( v, uAir[ 2 ].xyz );
+      for ( float i = 1.0; i <= n; i ++ ) { float t1 = far * pow( i / n, 1.6 ), t0 = far * pow( ( i - 1.0 ) / n, 1.6 ), after = mistThrough( v, t1, eyePos ); a += ( open( eyePos + v * mix( t0, t1, j ) ) - 1.0 ) * ( before - after ); before = after; }
+      gl_FragColor = vec4( a * uAir[ 3 ].rgb * ( 1.0 - g * g ) / ( 12.5664 * q * sqrt( q ) ), d ); }`);
+  private mDof = shader('dof', { tIn: tex(), tDepth: tex(), px: { value: this.px }, nf: v2(), focus: num(1), scale: num(), seed: num() }, /* glsl */`uniform sampler2D tIn, tDepth; uniform vec2 px, nf; uniform float focus, scale, seed; ${IGN}
+    float dist( vec2 uv ) { float z = textureLod( tDepth, uv, 0.0 ).r * 2.0 - 1.0; return 2.0 * nf.x * nf.y / ( nf.y + nf.x - z * ( nf.y - nf.x ) ); } float coc( float d ) { return min( abs( scale * ( 1.0 / focus - 1.0 / d ) ), 18.0 ); }
+    void main() { float d0 = dist( vUv ), c0 = coc( d0 ), ph = ign( gl_FragCoord.xy + 5.588238 * seed ) * 6.2831853; vec4 s = vec4( texture2D( tIn, vUv ).rgb, 1.0 );
+      for ( int i = 0; i < 40; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 40.0 ) * 18.0, a = float( i ) * 2.399963 + ph; vec2 uv = vUv + vec2( cos( a ), sin( a ) ) * r * px; float d = dist( uv ), c = coc( d ); if ( d > d0 ) c = min( c, c0 ); s += vec4( textureLod( tIn, uv, 0.0 ).rgb, 1.0 ) * smoothstep( r - 1.0, r + 1.0, c ) * min( max( c0 * c0, 1.0 ) / max( c * c, 1.0 ), 4.0 ); }
+      gl_FragColor = vec4( s.rgb / s.a, texture2D( tIn, vUv ).a ); }`);
+  /** Temporal antialiasing: this frame, a little shifted, joins the ones before it where they still show the same thing. */
+  private mTaa = shader('taa', { tIn: tex(), tOld: tex(), tDepth: tex(), px: { value: this.px }, toOld: { value: new THREE.Matrix4() }, reset: num(1), tMeter: tex(), ev: num() }, /* glsl */`uniform sampler2D tIn, tOld, tDepth; uniform vec2 px; uniform mat4 toOld; uniform float reset; ${EV}
+    float X; vec3 enc( vec3 c ) { c = max( c, 0.0 ) * X; c /= 1.0 + lum( c ); return vec3( dot( c, vec3( 0.25, 0.5, 0.25 ) ), 0.5 * ( c.r - c.b ), dot( c, vec3( - 0.25, 0.5, - 0.25 ) ) ); } vec3 dec( vec3 y ) { float t = y.x - y.z; vec3 c = max( vec3( t + y.y, y.x + y.z, t - y.y ), 0.0 ); return c / max( 1.0 - lum( c ), 1e-3 ) / X; }
+    vec4 before( vec2 uv ) { vec2 n = 1.0 / px, p = uv * n, c = floor( p - 0.5 ) + 0.5, f = p - c, w0 = f * ( - 0.5 + f * ( 1.0 - 0.5 * f ) ), w1 = 1.0 + f * f * ( - 2.5 + 1.5 * f ), w2 = f * ( 0.5 + f * ( 2.0 - 1.5 * f ) ), w3 = f * f * ( - 0.5 + 0.5 * f ), w = w1 + w2, a = ( c - 1.0 ) * px, m = ( c + w2 / w ) * px, b = ( c + 2.0 ) * px;
+      vec4 s = textureLod( tOld, vec2( m.x, a.y ), 0.0 ) * w.x * w0.y + textureLod( tOld, vec2( a.x, m.y ), 0.0 ) * w0.x * w.y + textureLod( tOld, m, 0.0 ) * w.x * w.y + textureLod( tOld, vec2( b.x, m.y ), 0.0 ) * w3.x * w.y + textureLod( tOld, vec2( m.x, b.y ), 0.0 ) * w.x * w3.y; return s / ( w.x * w0.y + w0.x * w.y + w.x * w.y + w3.x * w.y + w.x * w3.y ); }
+    void main() { X = exp2( evNow() ); ivec2 p = ivec2( gl_FragCoord.xy ), hi = textureSize( tIn, 0 ) - 1, at = p; vec3 m = vec3( 0.0 ), q = vec3( 0.0 ), c0; float z = 1.0, still = 1.0; for ( int y = - 1; y <= 1; y ++ ) for ( int x = - 1; x <= 1; x ++ ) { ivec2 o = clamp( p + ivec2( x, y ), ivec2( 0 ), hi ); vec4 t = texelFetch( tIn, o, 0 ); still = min( still, t.a ); vec3 c = enc( t.rgb ); m += c; q += c * c; if ( x == 0 && y == 0 ) c0 = c; float d = texelFetch( tDepth, o, 0 ).r; if ( d < z ) { z = d; at = o; } }
+      vec2 uz = ( vec2( at ) + 0.5 ) * px; vec4 w = toOld * vec4( vec3( uz, z ) * 2.0 - 1.0, 1.0 ); vec2 old = vUv + ( w.xy / w.w * 0.5 + 0.5 - uz ); float speed = length( ( old - vUv ) / px );
+      if ( reset > 0.5 || any( lessThan( old, vec2( 0.0 ) ) ) || any( greaterThan( old, vec2( 1.0 ) ) ) ) { gl_FragColor = vec4( dec( c0 ), 1.0 ); return; }
+      m /= 9.0; vec3 sd = sqrt( max( q / 9.0 - m * m, 0.0 ) ) * mix( 1.4, 0.9, min( speed * 0.25, 1.0 ) ); vec4 h = before( old ); vec3 e = enc( h.rgb ), dv = e - m, k = abs( dv / max( sd, vec3( 1e-4 ) ) ); float o = max( k.x, max( k.y, k.z ) ); if ( o > 1.0 ) e = m + dv / o;
+      float n = min( max( h.a, 1.0 ) + 1.0, mix( 12.0, 7.0, min( speed, 1.0 ) ) ); if ( o > 1.0 ) n = max( n / o, 3.0 ); n = mix( 1.0, n, clamp( still, 0.0, 1.0 ) ); gl_FragColor = vec4( dec( mix( e, c0, 1.0 / n ) ), n ); }`);
+  private mLum = shader('lum', { tIn: tex(), px: { value: this.px }, ev: num() }, /* glsl */`uniform sampler2D tIn; uniform vec2 px; uniform float ev; ${STOPS} void main() { vec2 s = vec2( 0.0 ); for ( int y = 0; y < 4; y ++ ) for ( int x = 0; x < 4; x ++ ) { float l = stops( textureLod( tIn, vUv + ( vec2( x, y ) - 1.5 ) * 2.0 * px, 0.0 ).rgb, ev ); s += vec2( l, l * l ); } gl_FragColor = vec4( s / 16.0, 0.0, 1.0 ); }`);
+  /** Wide blur; with fit = 1 the second one also turns mean and mean square into the line of a guided filter. */
+  private mBlur = shader('blur', { tIn: tex(), dir: v2(), fit: num() }, /* glsl */`uniform sampler2D tIn; uniform vec2 dir; uniform float fit; void main() { vec3 s = vec3( texture2D( tIn, vUv ).rg, 1.0 ); for ( float i = 1.0; i <= 11.0; i += 2.0 ) { float w = 2.0 * exp( - ( i + 0.5 ) * ( i + 0.5 ) / 60.0 ); s += w * ( vec3( texture2D( tIn, vUv + dir * ( i + 0.5 ) ).rg, 1.0 ) + vec3( texture2D( tIn, vUv - dir * ( i + 0.5 ) ).rg, 1.0 ) ); } vec2 r = s.xy / s.z; if ( fit > 0.5 ) { float v = max( r.y - r.x * r.x, 0.0 ), a = v / ( v + 0.6 ); r = vec2( a, r.x * ( 1.0 - a ) ); } gl_FragColor = vec4( r, 0.0, 1.0 ); }`);
+  private mWeigh = shader('weigh', { tIn: tex() }, /* glsl */`uniform sampler2D tIn; void main() { vec2 q = vUv - vec2( 0.5, 0.45 ); float w = exp( - dot( q, q ) * 5.0 ); gl_FragColor = vec4( texture2D( tIn, vUv ).r * w, w, 0.0, 1.0 ); }`);
+  private mMeter = shader('meter', { tIn: tex(), old: tex(), k: num(1) }, /* glsl */`uniform sampler2D tIn, old; uniform float k; void main() { vec2 m = textureLod( tIn, vec2( 0.5 ), 6.0 ).rg; gl_FragColor = vec4( mix( texelFetch( old, ivec2( 0 ), 0 ).r, m.x / max( m.y, 1e-4 ), k ), 0.0, 0.0, 1.0 ); }`);
+  /** Only what is far brighter than white paper glows: the sun, its glints, lamps, fire. */
+  private mBright = shader('bright', { tIn: tex(), px: { value: this.px }, tMeter: tex(), ev: num() }, /* glsl */`uniform sampler2D tIn; uniform vec2 px; ${EV} void main() { float X = exp2( evNow() ); vec4 s = vec4( 0.0 ); for ( int y = 0; y < 2; y ++ ) for ( int x = 0; x < 2; x ++ ) { vec3 c = min( texture2D( tIn, vUv + ( vec2( x, y ) - 0.5 ) * 2.0 * px ).rgb * X, vec3( 400.0 ) ); float l = lum( c ), b = max( l - 7.0, 0.0 ); s += vec4( c * b / max( l, 1e-4 ), 1.0 ) / ( 1.0 + 0.05 * b ); } gl_FragColor = vec4( s.rgb / s.a, 1.0 ); }`);
+  private mDown = shader('down', { tIn: tex(), px: v2() }, /* glsl */`uniform sampler2D tIn; uniform vec2 px; vec3 t( float x, float y ) { return texture2D( tIn, vUv + vec2( x, y ) * px ).rgb; } void main() { gl_FragColor = vec4( ( t( 0.0, 0.0 ) + t( - 1.0, - 1.0 ) + t( 1.0, - 1.0 ) + t( - 1.0, 1.0 ) + t( 1.0, 1.0 ) ) * 0.125 + ( t( - 2.0, 0.0 ) + t( 2.0, 0.0 ) + t( 0.0, - 2.0 ) + t( 0.0, 2.0 ) ) * 0.0625 + ( t( - 2.0, - 2.0 ) + t( 2.0, - 2.0 ) + t( - 2.0, 2.0 ) + t( 2.0, 2.0 ) ) * 0.03125, 1.0 ); }`);
+  private mUp = shader('up', { tIn: tex(), tAdd: tex(), px: v2(), k: num(0.72) }, /* glsl */`uniform sampler2D tIn, tAdd; uniform vec2 px; uniform float k; vec3 t( float x, float y ) { return texture2D( tAdd, vUv + vec2( x, y ) * px ).rgb; } void main() { vec3 b = ( t( 0.0, 0.0 ) * 4.0 + ( t( 1.0, 0.0 ) + t( - 1.0, 0.0 ) + t( 0.0, 1.0 ) + t( 0.0, - 1.0 ) ) * 2.0 + t( 1.0, 1.0 ) + t( - 1.0, 1.0 ) + t( 1.0, - 1.0 ) + t( - 1.0, - 1.0 ) ) / 16.0; gl_FragColor = vec4( mix( texture2D( tIn, vUv ).rgb, b, k ), 1.0 ); }`);
+  private mDevelop = shader('develop', { tIn: tex(), tBloom: tex(), tBase: tex(), glow: num(0.09), local: num(1), white: { value: new THREE.Matrix3() }, vignette: num(0.15), tMeter: tex(), ev: num() }, /* glsl */`uniform sampler2D tIn, tBloom, tBase; uniform mat3 white; uniform float glow, local, vignette; ${EV} ${STOPS}
+    /** A camera's curve: each channel through one S, colours narrowed a little first, so that bright colours run out to white as on a sensor; a third keeps the hue. */
+    vec3 photo( vec3 c ) { const float P = 1.42, T = 0.0876 * 4.45; float l = lum( c ); c = max( mix( c, vec3( l ), 0.05 ), 0.0 ); vec3 p = pow( c, vec3( P ) ), y = p / ( p + T ); float q = pow( l, P ); q = q / ( q + T ); vec3 h = c * ( q / max( l, 1e-5 ) ); h = mix( h, vec3( q ), smoothstep( 0.55, 1.3, max( h.r, max( h.g, h.b ) ) ) ); y = mix( y, h, 0.35 ); return clamp( mix( vec3( lum( y ) ), y, 1.06 ), 0.0, 1.0 ); }
+    void main() { vec3 c = max( texelFetch( tIn, ivec2( gl_FragCoord.xy ), 0 ).rgb, 0.0 ); float e = evNow();
+      if ( local > 0.0 ) { vec2 ab = texture2D( tBase, vUv ).rg; float d = ab.x * stops( c, ev ) + ab.y + e - ev, t = d > 1.1 ? 1.1 + ( d - 1.1 ) * 0.62 : d < - 1.6 ? - 1.6 + ( d + 1.6 ) * 0.8 : d; e += ( t - d ) * local; } // holds bright windows and opens deep shade, as a printer does by hand; edges stay clean
+      c = white * ( c * exp2( e ) + texture2D( tBloom, vUv ).rgb * glow ); vec2 q = ( vUv - 0.5 ) * vec2( 1.0, 0.8 ); c = max( c * ( 1.0 - vignette * smoothstep( 0.15, 0.75, dot( q, q ) * 2.0 ) ), 0.0 );
+      c = photo( c ); gl_FragColor = vec4( c, 1.0 ); }`);
+
+  // ------------------------------------------------------------ the frame
+  render(dt: number) {
+    const { renderer: r, scene, camera: cam } = this.ctx, now = performance.now(); this.apply(); if (now - this.last > 300) this.fresh = true; this.last = now; const q = this.look, seed = this.frame = (this.frame + 1) % 16; this.px.set(1 / this.w, 1 / this.h);
+    this.eye.update(dt); const ev = this.eye.ev + this.bias; this.vpOld.copy(this.vp); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); cam.setViewOffset(this.w, this.h, halton(seed + 1, 2) - 0.5, halton(seed + 1, 3) - 0.5, this.w, this.h); setSunNoise(seed);
+    this.mark('scene'); r.setRenderTarget(this.scene); r.render(scene, cam); let img = this.scene; const other = () => img === this.a ? this.b : this.a; this.inv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); this.eyePos.setFromMatrixPosition(cam.matrixWorld); const meter = this.meters[0].texture, depth = this.scene.depthTexture;
+    const ao = q.ao !== 'off', shafts = q.shafts > 0 && air[4] > 2e-4 && air[12] + air[13] > 0.02; if (ao) { this.mark('ao'); this.ao.setDepthTexture(depth); this.ao.render(r, this.scene, this.aoT); } if (ao || shafts) this.mark('air');
+    if (shafts) { const u = this.mShaft.uniforms; u.tDepth.value = depth; u.steps.value = q.shafts; u.seed.value = seed; this.draw(this.mShaft, this.shaftT); }
+    if (ao || shafts) { const u = this.mAir.uniforms, t = other(); u.tIn.value = img.texture; u.tAo.value = this.aoT.texture; u.tShaft.value = this.shaftT.texture; u.useAo.value = +ao; u.useShaft.value = +shafts; u.tMeter.value = meter; u.ev.value = ev; u.tDepth.value = depth; this.draw(this.mAir, t); img = t; }
+    if (q.dof && this.focus.distance) { this.mark('dof'); const u = this.mDof.uniforms, t = other(); u.tIn.value = img.texture; u.tDepth.value = depth; u.nf.value.set(cam.near, cam.far); u.focus.value = this.focus.distance; u.scale.value = 0.5 * 0.035 / this.focus.stop * 0.035 / 0.024 * this.h; u.seed.value = seed; this.draw(this.mDof, t); img = t; }
+    { cam.clearViewOffset(); this.mark('taa'); const u = this.mTaa.uniforms; u.tIn.value = img.texture; u.tOld.value = this.hist[0].texture; u.tDepth.value = depth; u.toOld.value.copy(this.vp).invert().premultiply(this.vpOld); u.reset.value = +this.fresh; u.tMeter.value = meter; u.ev.value = ev; this.draw(this.mTaa, this.hist[1]); this.hist.reverse(); img = this.hist[0]; this.fresh = false; }
+    this.mark('meter'); this.measure(img, ev, dt); const m2 = this.meters[0].texture; if (q.bloom) { this.mark('bloom'); this.shine(img, ev, m2); }
+    this.mark('develop'); const u = this.mDevelop.uniforms; u.tIn.value = img.texture; u.tBloom.value = q.bloom ? this.up[0].texture : null; u.glow.value = q.bloom ? 0.09 : 0; u.tBase.value = this.g2.texture; u.local.value = q.local ? 0.45 + 0.55 * this.eye.inside : 0; u.white.value.copy(this.eye.white); u.tMeter.value = m2; u.ev.value = ev; this.draw(this.mDevelop, this.ldr);
+    this.mark('upscale'); this.upscale.renderToScreen = true; this.upscale.render(r, this.ldr, null, dt); r.setRenderTarget(null);
+  }
+  /** Mean brightness of the picture (slowly following), and a soft map of light and dark areas for dodge and burn. */
+  private measure(img: RT, ev: number, dt: number) {
+    let u = this.mLum.uniforms; u.tIn.value = img.texture; u.ev.value = ev; this.draw(this.mLum, this.lumT); this.mWeigh.uniforms.tIn.value = this.lumT.texture; this.draw(this.mWeigh, this.small); u = this.mMeter.uniforms; u.tIn.value = this.small.texture; u.old.value = this.meters[0].texture; u.k.value = this.jump > 0 ? 1 : 1 - Math.exp(-dt * 1.4); if (this.jump > 0) this.jump--; this.draw(this.mMeter, this.meters[1]); this.meters.reverse();
+    if (!this.look.local) return; u = this.mBlur.uniforms; const x = 1 / this.lumT.width, y = 1 / this.lumT.height, go = (from: RT, to: RT, dx: number, dy: number, fit: number) => { u.tIn.value = from.texture; u.dir.value.set(dx, dy); u.fit.value = fit; this.draw(this.mBlur, to); }; go(this.lumT, this.g1, x, 0, 0); go(this.g1, this.g2, 0, y, 1); go(this.g2, this.g1, x, 0, 0); go(this.g1, this.g2, 0, y, 0);
+  }
+  private shine(img: RT, ev: number, meter: THREE.Texture) {
+    let u = this.mBright.uniforms; u.tIn.value = img.texture; u.tMeter.value = meter; u.ev.value = ev; this.draw(this.mBright, this.down[0]); u = this.mDown.uniforms; for (let i = 1; i < this.down.length; i++) { const f = this.down[i - 1]; u.tIn.value = f.texture; u.px.value.set(1 / f.width, 1 / f.height); this.draw(this.mDown, this.down[i]); }
+    u = this.mUp.uniforms; let below = this.down[this.down.length - 1]; for (let i = this.down.length - 2; i >= 0; i--) { u.tIn.value = this.down[i].texture; u.tAdd.value = below.texture; u.px.value.set(1 / below.width, 1 / below.height); this.draw(this.mUp, this.up[i]); below = this.up[i]; }
+  }
 }
+function halton(i: number, b: number) { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }
