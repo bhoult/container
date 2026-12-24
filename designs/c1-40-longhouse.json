@@ -1,6 +1,6 @@
 {
  "id": "c1-40-longhouse", "name": "The Longhouse", "tagline": "One 40 ft container, one bedroom, nothing missing",
- "description": "The plan everybody understands: living room and kitchen at the bright end, then the laundry and the bathroom, then the bedroom at the quiet end. The sofa looks out over the deck through a wall of glass, the open cargo doors frame the end window, and there is a proper wardrobe, a dishwasher and a full-size shower. It is the easiest of these homes to build and the easiest to live in all year.",
+ "description": "The plan everybody understands: living room and kitchen at the bright end, then the laundry and the bathroom, then the bedroom at the quiet end. The sofa looks out over the deck through a wall of glass, the open cargo doors frame the end window, and there is a proper wardrobe, a dishwasher and a full-size shower. It is the simplest plan of the small homes, with nothing you have to get used to.",
  "sleeps": 2, "order": 20, "cost": [115, 190],
  "palette": { "shell": "#33403d", "trim": "#16181a", "wall": {"set":"plaster","tint":"#efeae1"}, "floor": {"set":"floor_oak"}, "ceiling": {"set":"plywood_birch"},
    "item_tints": { "k_": {"a":"#3f4f4a","b":"#e9e6df","c":"#b08d57"}, "laundry_": {"a":"#3f4f4a","c":"#b08d57"}, "sofa_": {"a":"#b9ab95","b":"#8a5a3c"}, "bed_": {"a":"#e8e3d8","b":"#f3efe6","c":"#6d7f78"}, "wardrobe_": {"a":"#efeae1","c":"#b08d57"}, "vanity_": {"a":"#3f4f4a"}, "towel": {"c":"#8a9a8c"} } },

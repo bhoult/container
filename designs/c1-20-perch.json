@@ -1,6 +1,6 @@
 {
  "id": "c1-20-perch", "name": "The Perch", "tagline": "20 ft of glass on a deck twice its size",
- "description": "Everything solid stands against the north wall: a two-seat sofa, a small kitchen and a real bathroom. Everything else is glass, so the deck under the pergola is the living room for half the year. You sleep behind oak slats with your feet to the view, and the stove in the corner can be seen from the bed, the sofa and the deck.",
+ "description": "A two-seat sofa and a small kitchen stand against the north wall, a real bathroom closes the east end, and almost all of the south side is glass, so the deck under the pergola is the living room for half the year. You sleep behind oak slats with your feet to the view, and the stove in the corner can be seen from the bed, the sofa and the deck.",
  "sleeps": 2, "order": 11, "cost": [85, 140],
  "palette": { "shell": "#ddd6c7", "trim": "#262523", "wall": {"set":"plaster","tint":"#f2ede3"}, "floor": {"set":"floor_concrete"}, "ceiling": {"set":"plaster","tint":"#f6f3ec"},
    "item_tints": { "k_": {"a":"#b4593c","b":"#f0ece3","c":"#262523"}, "sofa_": {"a":"#d9cfbc","b":"#b4593c","c":"#efe7d8"}, "bed_": {"a":"#efe9dd","b":"#f7f3ea","c":"#b4593c"}, "towel": {"c":"#c98a6b"}, "vanity_": {"a":"#b4593c"}, "sofa_out": {"b":"#e7dfcf","c":"#b4593c"}, "sun_lounger": {"b":"#e7dfcf"}, "curtain": {"a":"#efe7d8"} } },
