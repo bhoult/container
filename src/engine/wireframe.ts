@@ -162,8 +162,7 @@ export class Wire implements WireLike {
   /** Send a chunk to the graphics card and make sure its shaders are ready, with a drawing nobody sees, so that the switch itself never waits. */
   private async warm(d: Drawn) {
     const { renderer: r, camera } = this.ctx; const list = [d.lines, d.fill].filter(Boolean) as THREE.Mesh[]; if (!this.compiled) { this.compiled = true; await r.compileAsync(this.warmScene, camera).catch(() => {}); }
-    if (!this.on) await idle(); for (const m of list) { const im = m as THREE.InstancedMesh; m.frustumCulled = false; if (im.isInstancedMesh) im.count = 1; this.warmScene.clear(); this.warmScene.add(m); const was = r.getRenderTarget(); r.setRenderTarget(this.tiny); r.render(this.warmScene, camera); r.render(this.warmScene, camera); r.setRenderTarget(was); // twice: the driver sometimes drops the first draw of a new material
-      this.warmScene.clear(); m.frustumCulled = !im.isInstancedMesh; }
+    if (!this.on) await idle(); for (const m of list) { const im = m as THREE.InstancedMesh; m.frustumCulled = false; if (im.isInstancedMesh) im.count = 1; this.warmScene.clear(); this.warmScene.add(m); const was = r.getRenderTarget(); r.setRenderTarget(this.tiny); r.render(this.warmScene, camera); r.setRenderTarget(was); this.warmScene.clear(); m.frustumCulled = !im.isInstancedMesh; }
     this.lineScene.add(d.lines); if (d.fill) this.fillScene.add(d.fill); this.sheetCold = 2;
   }
   private warmScene = new THREE.Scene(); private tiny = new THREE.WebGLRenderTarget(4, 4); private compiled = false; private sheetCold = 0;

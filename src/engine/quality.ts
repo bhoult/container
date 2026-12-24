@@ -2,20 +2,20 @@
 // With `auto` the level is guessed from the graphics chip, remembered per device, and corrected by measuring; the resolution follows the measured GPU time.
 import type { Ctx, Quality } from '../state';
 import type { Post } from './post';
+import { LOOK, type LookSettings } from './look-settings';
 import { GpuTimer, profile } from './perf';
 
-/** What each level means. Modules read `settings(ctx)` when they build things and again when the state event fires with another level. */
-export interface QualitySettings {
-  /** most pixels the canvas gets, in millions */ maxPixels: number; /** antialiasing samples of the scene */ msaa: 0 | 2 | 4; ao: 'off' | 'half' | 'full'; aoSamples: number; bloom: boolean;
-  /** sun shadow map edge */ shadowMap: number; /** plants throw shadows up to this distance, m */ vegShadow: number; /** distances at which plants get simpler, times this */ vegLod: number; /** share of grass and ground cover planted */ groundCover: number;
+/** What each level means: the look's own table (sky, shadows, picture) plus the rest. Modules read `settings(ctx)` when they build things and again when the state event fires with another level. */
+export interface QualitySettings extends LookSettings {
+  /** most pixels the canvas gets, in millions */ maxPixels: number; /** plants throw shadows up to this distance, m */ vegShadow: number; /** distances at which plants get simpler, times this */ vegLod: number; /** share of grass and ground cover planted */ groundCover: number;
   /** room reflection cube edge */ probe: number; /** water mirror size relative to the picture; 0 = sky only */ mirror: number; /** share of rain drops and snow flakes */ drops: number; anisotropy: number;
-  /** real-time reflections and light shafts, where a module has them */ extras: boolean;
+  /** other expensive refinements, where a module has them */ extras: boolean;
 }
 export const QUALITY: Record<Quality, QualitySettings> = {
-  low: { maxPixels: 2.1, msaa: 0, ao: 'off', aoSamples: 0, bloom: true, shadowMap: 1024, vegShadow: 0, vegLod: 0.4, groundCover: 0.25, probe: 128, mirror: 0, drops: 0.35, anisotropy: 2, extras: false },
-  medium: { maxPixels: 3.7, msaa: 2, ao: 'half', aoSamples: 8, bloom: true, shadowMap: 2048, vegShadow: 35, vegLod: 0.65, groundCover: 0.55, probe: 128, mirror: 0.35, drops: 0.65, anisotropy: 4, extras: false },
-  high: { maxPixels: 9, msaa: 4, ao: 'half', aoSamples: 16, bloom: true, shadowMap: 4096, vegShadow: 60, vegLod: 1, groundCover: 1, probe: 256, mirror: 0.5, drops: 1, anisotropy: 8, extras: true },
-  ultra: { maxPixels: 34, msaa: 4, ao: 'full', aoSamples: 32, bloom: true, shadowMap: 4096, vegShadow: 100, vegLod: 1.6, groundCover: 1.4, probe: 256, mirror: 0.75, drops: 1.3, anisotropy: 16, extras: true },
+  low: { ...LOOK.low, maxPixels: 2.1, vegShadow: 0, vegLod: 0.4, groundCover: 0.25, probe: 128, mirror: 0, drops: 0.35, anisotropy: 2, extras: false },
+  medium: { ...LOOK.medium, maxPixels: 3.7, vegShadow: 35, vegLod: 0.65, groundCover: 0.55, probe: 128, mirror: 0.35, drops: 0.65, anisotropy: 4, extras: false },
+  high: { ...LOOK.high, maxPixels: 9, vegShadow: 60, vegLod: 1, groundCover: 1, probe: 256, mirror: 0.5, drops: 1, anisotropy: 8, extras: true },
+  ultra: { ...LOOK.ultra, maxPixels: 34, vegShadow: 100, vegLod: 1.6, groundCover: 1.4, probe: 256, mirror: 0.75, drops: 1.3, anisotropy: 16, extras: true },
 };
 export const settings = (ctx: Ctx) => QUALITY[ctx.quality()];
 let holdFor = 0;
