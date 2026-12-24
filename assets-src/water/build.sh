@@ -3,3 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."; c=assets-src/cache/world; mkdir -p $c; b=$1; [ $c/$b -nt assets-src/water/$b.rs ] && [ $c/$b -nt assets-src/water/places.rs ] && [ $c/$b -nt assets-src/water/common.rs ] || rustc --edition 2021 -A warnings -O -C target-cpu=native -o $c/$b assets-src/water/$b.rs
 tools/run.sh cpu 6G $c/$b "$2" $c "${@:3}"
+case $b in near) gzip -9nf public/assets/world/$2/near.bin; gzip -9nf public/assets/world/$2/land.rlf;; esac

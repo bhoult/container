@@ -57,7 +57,7 @@ export interface OpenWater {
 }
 export function openWater(o: OpenWater): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ name: `water_${o.key}`, color: 0xffffff, roughness: 0.06, metalness: 0, ior: 1.33, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-  const u = { ...waterUniforms(), ...o.grab.uniforms(), tAround: o.around.tex, uFoam: { value: foamTexture() }, uAbs: { value: o.absorb }, uScat: { value: o.scatter }, ...o.uniforms };
+  m.userData.noWeather = true; const u = { ...waterUniforms(), ...o.grab.uniforms(), tAround: o.around.tex, uFoam: { value: foamTexture() }, uAbs: { value: o.absorb }, uScat: { value: o.scatter }, ...o.uniforms };
   patch(m, 3, undefined, s => {
     Object.assign(s.uniforms, u); if (o.vertex) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.vertexPars ?? ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vertex}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>

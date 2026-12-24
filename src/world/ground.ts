@@ -34,18 +34,19 @@ export function noiseTile() {
   noiseTex = new THREE.DataTexture(d, N, N); noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping; noiseTex.magFilter = THREE.LinearFilter; noiseTex.minFilter = THREE.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true; noiseTex.needsUpdate = true; return noiseTex;
 }
 
-export const COMMON = /* glsl */`
+const COMMON = (d: BiomeDef) => /* glsl */`
+${d.snowCut ?? 'float snowCut(vec2 xz){ return 1.; }'}
 uniform highp sampler2DArray uGMap; uniform vec4 uGSnow; // depth m, patchiness, -, -
 /** Painted maps: 0 near, 1 wide, 2 snow. */
 vec4 gMap(vec2 xz, float size, float layer){ return textureLod(uGMap, vec3(xz / size + .5, layer), 0.); }
 float gIn(vec2 xz, float half_){ vec2 a = abs(xz); return max(a.x, a.y) < half_ ? 1. : 0.; }
 /** Snow lying at a point, metres, and in y how trodden it is. */
-vec2 gSnowDepth(vec2 xz){ if (uSnow <= 0.) return vec2(0.); vec2 a = abs(xz); float e = smoothstep(${(SNOW / 2 - 1).toFixed(1)}, ${(SNOW / 2 - 4).toFixed(1)}, max(a.x, a.y)); vec2 m = e > 0. ? gMap(xz, ${SNOW}., 2.).xy : vec2(1., 0.); return vec2(mix(1., m.x, e) * uGSnow.x * uSnow, m.y * e); }`;
+vec2 gSnowDepth(vec2 xz){ if (uSnow <= 0.) return vec2(0.); vec2 a = abs(xz); float e = smoothstep(${(SNOW / 2 - 1).toFixed(1)}, ${(SNOW / 2 - 4).toFixed(1)}, max(a.x, a.y)); vec2 m = e > 0. ? gMap(xz, ${SNOW}., 2.).xy : vec2(1., 0.); return vec2(mix(1., m.x, e) * uGSnow.x * uSnow * snowCut(xz), m.y * e); }`;
 const PARS = (nl: number, d: BiomeDef) => /* glsl */`
 #define NL ${nl}
 precision mediump sampler2DArray;
 uniform sampler2DArray uGCol, uGNrm, uGOrm; uniform sampler2D uGNoise; uniform vec4 uGLay[${nl + 1}]; uniform vec3 uGAvg[${nl + 1}], uGTint[${nl + 1}]; uniform float uTime, uWet, uSnow; uniform vec2 uGCanopy;
-${COMMON}
+${COMMON(d)}
 /** p world position, n its smooth normal, slope 0 flat .. 1 upright, near/wide the painted maps, dist to the viewer, big/mid/fine noises with bumps of about 100, 25 and 5 m (0..1, mean .5), path metres from the way's edge */
 struct Site { vec3 p; vec3 n; float slope; vec4 near; vec4 wide; float dist; vec4 big; vec4 mid; vec4 fine; float path; };
 struct Ground { vec3 albedo; vec3 n; float rough; float ao; float snow; float wet; float puddle; float open; };
@@ -111,7 +112,7 @@ export function makeGround(d: BiomeDef, sh: GroundShared, o: { displace?: boolea
   const base = new THREE.MeshPhysicalMaterial({ name: `land_${d.id}`, roughness: 1, metalness: 0 }); const nl = d.layers.length;
   const m = groundMaterial(base, s => {
     Object.assign(s.uniforms, sh.uniforms);
-    if (o.displace !== false) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform float uSnow;\n${COMMON}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += gSnowDepth((modelMatrix * vec4(transformed, 1.)).xz).x;');
+    if (o.displace !== false) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform float uSnow;\n${COMMON(d)}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += gSnowDepth((modelMatrix * vec4(transformed, 1.)).xz).x;');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${PARS(nl, d)}`)
       .replace('#include <map_fragment>', 'Ground g = groundAt(vWp, normalize(vWn)); diffuseColor.rgb = g.albedo;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = g.rough;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(g.n, 0.)).xyz); vec3 nonPerturbedNormal = normalize(vNormal);').replace('#include <normal_fragment_maps>', '')

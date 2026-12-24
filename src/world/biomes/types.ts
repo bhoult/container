@@ -36,6 +36,8 @@ export interface BiomeDef {
   paintNear?(x: number, z: number, out: Float32Array, at: Spot): void; paintWide?(x: number, z: number, out: Float32Array, t: Terrain): void;
   /** Depth of a full winter's snow (m) on open flat ground, and share of ground left bare (0 = closed cover, 1 = a dusting in the hollows). */
   snowDepth: number; snowPatchy?: number;
+  /** GLSL: `float snowCut(vec2 xz)`, factor on the snow's depth (no snow on open water), with the uniforms it needs. Used in the vertex shader too. */
+  snowCut?: string;
 
   /** The way from afar to the house: x, z, half width, ending some metres before the front door; the footpath to the door is added for each home. */
   way(plot: Plot): [number, number, number][];

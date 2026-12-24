@@ -1,7 +1,8 @@
 // Water. The small surfaces (bath, hot tub, puddles) are at the top: poolMaterial(). Creek and lake surfaces are in water-surface.ts.
 //   water.uRain and water.uWind are shared by every water surface: the weather module sets them once per frame (setWaterWeather).
 import * as THREE from 'three';
-import { patch, shared, type RoomLight } from '../engine/lighting';
+import { patch, type RoomLight } from '../engine/lighting';
+import { shelter, SHELTER_GLSL } from '../engine/surface-weather';
 
 export const water = { uRain: { value: 0 }, uWind: { value: new THREE.Vector2(0.3, 0.12) } };
 /** Rain on open water (0..1) and the wind over it (direction times strength, 0.3 = breeze). Call once per frame from whoever knows the weather. */
@@ -26,7 +27,7 @@ export const WATER_FN = /* glsl */`
 uniform sampler2D uRipple; uniform float uRain; uniform vec2 uWaterWind;
 vec3 wHash3( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yxz + 33.33 ); return fract( ( q.xxy + q.yzz ) * q.zyx ); }
 /** slope xy of expanding rings, one drop per cell and period; layers at two scales so that no grid shows */
-vec2 rainRings( vec2 p, float t, float amount ) {
+vec2 waterRings( vec2 p, float t, float amount ) {
   vec2 s = vec2( 0. ); if ( amount < .01 ) return s;
   for ( int l = 0; l < 3; l ++ ) { float cs = l == 0 ? .16 : l == 1 ? .23 : .31; vec2 q = p / cs + float( l ) * 7.31; vec2 c = floor( q );
     for ( int j = -1; j <= 1; j ++ ) for ( int i = -1; i <= 1; i ++ ) { vec2 cc = c + vec2( i, j ); vec3 h0 = wHash3( cc + float( l ) * 41. ); float T = t * ( .9 + h0.z * .5 ) + h0.x * 9.; float n = floor( T ); vec3 h = wHash3( cc * 1.7 + n * 3.1 + float( l ) * 11. ); if ( h.z > amount * .8 ) continue;
@@ -47,12 +48,12 @@ export interface PoolOpts { /** bath: still, clear. tub: jets, turquoise. puddle
 export function poolMaterial(o: PoolOpts = {}): THREE.MeshPhysicalMaterial {
   const kind = o.kind ?? 'bath', out = !!o.outdoor; const tint = kind === 'tub' ? 0x2f6f74 : kind === 'bath' ? 0x5f7f80 : 0x0a0b0a;
   const m = new THREE.MeshPhysicalMaterial({ name: `water_${kind}`, color: tint, roughness: 0.03, metalness: 0, ior: 1.33, opacity: kind === 'puddle' ? 0.35 : kind === 'tub' ? 0.42 : 0.2, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-  const u = { ...waterUniforms(), uStir: { value: kind === 'tub' ? 1 : 0 } };
+  m.userData.noWeather = true; const u = { ...waterUniforms(), ...(out ? shelter : {}), uStir: { value: kind === 'tub' ? 1 : 0 } };
   patch(m, o.mode ?? (out ? 3 : 2), o.room, s => {
     Object.assign(s.uniforms, u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${WATER_FN}\nuniform float uStir; float poolFroth = 0.;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${WATER_FN}\n${out ? SHELTER_GLSL : ''}\nuniform float uStir; float poolFroth = 0.;`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-        vec2 pp = vWp.xz; float pt = uTime; vec3 pr = rippleAt( pp, vec2( .03, .02 ), pt, 1.4, .012 ); ${out ? 'pr += rippleAt( pp, uWaterWind * .25, pt, 1.1, .05 * length( uWaterWind ) ); pr.xy += rainRings( pp, pt, uRain ) * .5;' : ''}
+        vec2 pp = vWp.xz; float pt = uTime; vec3 pr = rippleAt( pp, vec2( .03, .02 ), pt, 1.4, .012 ); ${out ? 'pr += rippleAt( pp, uWaterWind * .25, pt, 1.1, .05 * length( uWaterWind ) ); pr.xy += waterRings( pp, pt, uRain * rainReach( vWp + vec3( 0., .05, 0. ) ) ) * .5;' : ''}
         #if ${kind === 'tub' ? 1 : 0}
           { vec3 j = rippleAt( pp, vec2( .4, -.3 ), pt, .55, .07 ) + rippleAt( pp + 3.3, vec2( -.45, .35 ), pt, 1.1, .05 ); pr += j * uStir; vec2 w = texture2D( uRipple, pp * .6 + vec2( sin( pt * .3 ), cos( pt * .23 ) ) * .05 ).xy * .05; float f = texture2D( uRipple, pp * 2.3 + w + vec2( pt * .11, - pt * .07 ) ).w * .6 + texture2D( uRipple, pp * 6.1 - w * 3. - vec2( pt * .16, pt * .12 ) ).w * .5; poolFroth = smoothstep( .7, 2.4, f ) * .4 * uStir; }
         #endif
@@ -63,4 +64,3 @@ export function poolMaterial(o: PoolOpts = {}): THREE.MeshPhysicalMaterial {
   }, `pool${kind}${out ? 'o' : 'i'}`);
   return m;
 }
-void shared;
