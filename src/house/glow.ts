@@ -5,11 +5,11 @@ import { lit, type RoomLight } from '../engine/lighting';
 import type { LampInfo } from './types';
 
 export const LUX = 1 / 15000; // 1 unit of irradiance = 15 000 lux, as in crates/core/src/gi.rs
-/** Colour of a lamp, luminance 1. Must match kelvin() in gi.rs: half of the colour is taken out, as a camera's white balance would. */
-export function kelvin(k: number, out = new THREE.Color()) {
-  const t = Math.min(100, Math.max(10, k / 100)), c = (v: number) => Math.pow(Math.min(1, Math.max(0, v / 255)), 2.2);
-  const r = t <= 66 ? 1 : c(329.7 * Math.pow(t - 60, -0.1332)), g = c(t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755)), b = t >= 66 ? 1 : t <= 19 ? 0 : c(138.52 * Math.log(t - 10) - 305.04);
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b; return out.setRGB((r + l) / 2 / l, (g + l) / 2 / l, (b + l) / 2 / l);
+/** Colour of a lamp, luminance 1, as a camera balanced for 3100 K sees it. The same as kelvin() in crates/core/src/gi.rs. */
+export function kelvin(t: number, out = new THREE.Color()) {
+  t = Math.min(9000, Math.max(1700, t)); const i = 1000 / t, x = t <= 4000 ? -0.2661239 * i ** 3 - 0.2343589 * i ** 2 + 0.8776956 * i + 0.17991 : -3.0258469 * i ** 3 + 2.1070379 * i ** 2 + 0.2226347 * i + 0.24039;
+  const y = t <= 2222 ? ((-1.1063814 * x - 1.3481102) * x + 2.18555832) * x - 0.20219683 : t <= 4000 ? ((-0.9549476 * x - 1.37418593) * x + 2.09137015) * x - 0.16748867 : ((3.081758 * x - 5.8733867) * x + 3.75112997) * x - 0.37001483;
+  const X = x / y, Z = (1 - x - y) / y, f = (a: number, b: number, c: number) => Math.max(0.02, a * X + b + c * Z), r = f(2.9352, -1.9311, -0.4982), g = f(-1.0496, 2.1215, 0.0034), b = f(0.1365, -0.3354, 2.8341), l = 0.2126 * r + 0.7152 * g + 0.0722 * b; return out.setRGB(r / l, g / l, b / l);
 }
 /** What a kind of glowing part lets out, as a share of its lamp's light, and the brightest it may look (radiance): no camera shows a bare bulb a hundred times brighter than its shade. */
 const KINDS: Record<string, { share: number; cap: number; through?: number }> = { shade: { share: 0.55, cap: 0.05, through: 0.7 }, paper: { share: 0.6, cap: 0.05, through: 0.7 }, bulb: { share: 0.4, cap: 0.22 }, led: { share: 0.8, cap: 0.1 }, warm: { share: 0.7, cap: 0.12 } };

@@ -26,23 +26,22 @@ export function flames(lo: THREE.Vector3, hi: THREE.Vector3, u: FireLevel, seed:
       void main() { vP = position * uSize; vE = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz * uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
     fragmentShader: /* glsl */`
       precision highp float; precision highp sampler3D; uniform sampler3D uNoise; uniform vec3 uSize; uniform float uT, uOn, uGlow, uFlick, uSeed, uWide; in vec3 vP; in vec3 vE; layout( location = 0 ) out vec4 o;
-      /** Heat at a point: tongues that rise, thin out and tear off. p.y counts from the bottom. */
-      float heat( vec3 p ) {
-        float H = uSize.y, h = p.y / H, f = 0.62 / H; vec3 q = vec3( p.x, p.y * 0.5, p.z ) * f + uSeed;
-        vec2 w = texture( uNoise, q * 0.55 - vec3( 0.0, uT * 0.30, uT * 0.05 ) ).rg - 0.5; vec2 e = p.xz + w * H * ( 0.12 + 1.05 * h );
-        vec2 n = texture( uNoise, vec3( e.x, p.y * 0.42, e.y ) * f * 1.5 + uSeed - vec3( 0.0, uT * 0.62, 0.0 ) ).rg; float fine = texture( uNoise, vec3( e.x, p.y * 0.4, e.y ) * f * 4.2 - vec3( 0.0, uT * 1.25, uT * 0.1 ) ).r;
-        vec2 r = pow( abs( e ) / ( uSize.xz * 0.5 ), vec2( 1.0 + min( uWide, 3.0 ) * 0.5 ) ); float side = 1.0 - smoothstep( 0.25, 1.0 - 0.42 * h * ( uWide > 2.0 ? 0.5 : 1.0 ), length( r ) );
-        float tall = mix( 0.45, 1.15, texture( uNoise, vec3( e.x * f * 1.15, uT * 0.17, e.y * f ) + uSeed ).g ) * ( 0.86 + 0.14 * uFlick ) * uOn; float reach = 1.0 - smoothstep( tall * 0.25, tall, h + ( n.r - 0.5 ) * 0.55 );
-        return side * reach * smoothstep( 0.0, 0.05, h ) * smoothstep( 0.30, 0.62, n.g * 0.65 + fine * 0.35 + 0.16 * ( 1.0 - h ) );
+      /** Density of flame at a point: tongues that rise, thin out and tear off. p.y counts from the bottom; h comes back as the height within the local tongue. */
+      float heat( vec3 p, out float h ) {
+        float H = uSize.y, y = p.y / H, f = 0.62 / H; vec2 w = texture( uNoise, vec3( p.x, p.y * 0.5, p.z ) * f * 0.55 + uSeed - vec3( 0.0, uT * 0.30, uT * 0.05 ) ).rg - 0.5; vec2 e = p.xz + w * H * ( 0.10 + 0.95 * y );
+        float tall = mix( 0.42, 1.25, texture( uNoise, vec3( e.x * f * 1.2, uT * 0.15, e.y * f * 1.2 ) + uSeed ).g ) * ( 0.84 + 0.16 * uFlick ) * uOn; h = y / max( tall, 0.01 ); if ( h > 1.0 ) return 0.0;
+        float n = texture( uNoise, vec3( e.x, p.y * 0.38, e.y ) * f * 1.7 + uSeed - vec3( 0.0, uT * 0.60, 0.0 ) ).g * 0.58 + texture( uNoise, vec3( e.x, p.y * 0.36, e.y ) * f * 4.6 - vec3( 0.0, uT * 1.30, uT * 0.1 ) ).r * 0.42;
+        vec2 r = abs( e ) / ( uSize.xz * 0.5 ); float out0 = length( pow( r, vec2( 1.0 + min( uWide, 3.0 ) * 0.5 ) ) ); float th = mix( 0.27, 0.66, pow( h, 0.75 ) ) + 0.40 * smoothstep( 0.35, 1.0, out0 );
+        return smoothstep( th, th + 0.15, n ) * smoothstep( 0.0, 0.04, y );
       }
       void main() {
         vec3 d = normalize( vP - vE ), i = 1.0 / d, a = ( - uSize * 0.5 - vE ) * i, b = ( uSize * 0.5 - vE ) * i, n = min( a, b ), x = max( a, b ); float t0 = max( max( max( n.x, n.y ), n.z ), 0.0 ), t1 = min( min( x.x, x.y ), x.z ); if ( t1 <= t0 || uOn < 0.004 ) discard;
-        const int N = 30; float dt = ( t1 - t0 ) / float( N ), j = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) + uT ) * 43758.5453 ), thick = 0.0; vec3 c = vec3( 0.0 );
+        const int N = 32; float dt = ( t1 - t0 ) / float( N ), j = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) + uT ) * 43758.5453 ), thick = 0.0; vec3 c = vec3( 0.0 );
         for ( int k = 0; k < N; k ++ ) {
-          vec3 p = vE + d * ( t0 + ( float( k ) + j ) * dt ); p.y += uSize.y * 0.5; float v = heat( p ); if ( v < 0.004 ) continue; float h = p.y / uSize.y, T = clamp( v * 1.15 - h * 0.45 + 0.12, 0.0, 1.0 );
-          vec3 e = mix( vec3( 1.0, 0.16, 0.018 ), vec3( 1.0, 0.50, 0.13 ), smoothstep( 0.05, 0.55, T ) ); e = mix( e, vec3( 1.0, 0.78, 0.42 ), smoothstep( 0.55, 1.0, T ) ); c += e * v * ( 0.25 + 1.6 * T * T ) * dt; thick += v * dt;
+          vec3 p = vE + d * ( t0 + ( float( k ) + j ) * dt ); p.y += uSize.y * 0.5; float h, v = heat( p, h ); if ( v < 0.004 ) continue; float T = clamp( v * 1.1 - h * 0.75 + 0.15, 0.0, 1.0 );
+          c += mix( vec3( 0.85, 0.13, 0.014 ), vec3( 1.0, 0.46, 0.13 ), T ) * v * ( 0.35 + T ) * dt; thick += v * dt;
         }
-        float s = 1.0 / ( uSize.y * 0.16 ); o = vec4( c * s * uGlow, min( 0.35, thick * s * 0.12 ) );
+        float s = 1.0 / ( uSize.y * 0.14 ); c = 1.0 - exp( - c * s * 1.7 ); o = vec4( c * uGlow, min( 0.9, thick * s * 0.7 ) ); // thick flame grows yellow and hides what is behind it
       }`,
   });
   const mesh = new THREE.Mesh(box, m); mesh.name = 'flames'; mesh.scale.copy(grow); mesh.position.copy(lo).add(hi).multiplyScalar(0.5); mesh.position.y = lo.y + grow.y / 2; mesh.renderOrder = 7; mesh.castShadow = mesh.receiveShadow = false; mesh.userData.cat = 'fire'; return mesh;

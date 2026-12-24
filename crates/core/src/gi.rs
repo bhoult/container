@@ -8,7 +8,7 @@ use glam::Vec3;
 use std::f32::consts::PI;
 
 /// Raise when the baker's results change, so that old light files are made again.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 7;
 pub const TEXEL: usize = 15; // sky[6], sky colour[3], lamps[3], fire[3]
 pub const PROBE: usize = 51; // sky[6] x sh[4], sky colour[3], lamps rgb x sh[4], fire rgb x sh[4]
 const LUX: f32 = 1.0 / 15000.0;
@@ -20,7 +20,12 @@ fn cosine(n: Vec3, u: f32, v: f32) -> Vec3 { let r = u.sqrt(); let (s, c) = (2.0
 fn sphere(u: f32, v: f32) -> Vec3 { let z = 1.0 - 2.0 * u; let r = (1.0 - z * z).max(0.0).sqrt(); let (s, c) = (2.0 * PI * v).sin_cos(); Vec3::new(r * c, z, r * s) }
 /// Weights of a sky direction over [zenith, north, east, south, west]; they add up to 1. Index 5 is the ground.
 pub fn sky_weights(d: Vec3) -> [f32; 6] { if d.y < 0.0 { return [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]; } let t = ((d.y - 0.15) / 0.7).clamp(0.0, 1.0); let t = t * t * (3.0 - 2.0 * t); let h = (d.x * d.x + d.z * d.z).max(1e-9); let (x2, z2) = (d.x * d.x / h * (1.0 - t), d.z * d.z / h * (1.0 - t)); [t, if d.z < 0.0 { z2 } else { 0.0 }, if d.x > 0.0 { x2 } else { 0.0 }, if d.z >= 0.0 { z2 } else { 0.0 }, if d.x <= 0.0 { x2 } else { 0.0 }, 0.0] }
-fn kelvin(k: f32) -> Vec3 { let t = (k / 100.0).clamp(10.0, 100.0); let r = if t <= 66.0 { 1.0 } else { (329.7 * (t - 60.0).powf(-0.1332) / 255.0).min(1.0) }; let g = if t <= 66.0 { (99.47 * t.ln() - 161.12) / 255.0 } else { 288.12 * (t - 60.0).powf(-0.0755) / 255.0 }; let b = if t >= 66.0 { 1.0 } else if t <= 19.0 { 0.0 } else { (138.52 * (t - 10.0).ln() - 305.04) / 255.0 }; let c = Vec3::new(r, g.clamp(0.0, 1.0), b.clamp(0.0, 1.0)); let c = Vec3::new(c.x.powf(2.2), c.y.powf(2.2), c.z.powf(2.2)); let c = c.lerp(Vec3::splat(c.dot(LUMA)), 0.5); c / c.dot(LUMA) } // a camera balanced between daylight and lamps: half of the lamps' colour is taken out
+/// Colour of a lamp, luminance 1, as a camera balanced for 3100 K sees it (Planckian locus, Bradford adaptation). The same as kelvin() in src/house/glow.ts.
+fn kelvin(t: f32) -> Vec3 {
+    let t = t.clamp(1700.0, 9000.0) as f64; let i = 1000.0 / t; let x = if t <= 4000.0 { -0.2661239 * i * i * i - 0.2343589 * i * i + 0.8776956 * i + 0.179910 } else { -3.0258469 * i * i * i + 2.1070379 * i * i + 0.2226347 * i + 0.24039 };
+    let y = if t <= 2222.0 { ((-1.1063814 * x - 1.3481102) * x + 2.18555832) * x - 0.20219683 } else if t <= 4000.0 { ((-0.9549476 * x - 1.37418593) * x + 2.09137015) * x - 0.16748867 } else { ((3.081758 * x - 5.8733867) * x + 3.75112997) * x - 0.37001483 };
+    let c = [x / y, 1.0, (1.0 - x - y) / y]; const K: [[f64; 3]; 3] = [[2.9352, -1.9311, -0.4982], [-1.0496, 2.1215, 0.0034], [0.1365, -0.3354, 2.8341]]; let c = Vec3::from_array(std::array::from_fn(|r| (K[r][0] * c[0] + K[r][1] * c[1] + K[r][2] * c[2]).max(0.02) as f32)); c / c.dot(LUMA)
+}
 pub const LUMA: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
 
 /// A window or outside doorway. Skylight gets in only here, so rays are aimed at them on purpose; `n` points out.
@@ -37,6 +42,8 @@ impl Acc {
     fn lums(&self) -> [f32; 3] { [self.sky.iter().sum(), self.lamp.dot(LUMA), self.fire.dot(LUMA)] }
 }
 struct Light { p: Vec3, dir: Vec3, i: Vec3, cone: f32, fire: bool, r: f32, stop: f32 }
+/// Mark of a door leaf: a single sheet that has two good sides.
+const LEAF: i32 = -2;
 pub struct TriData { pub n: Vec3, pub albedo: Vec3, pub chart: i32 }
 pub struct Scene { pub bvh: Bvh, pub tris: Vec<TriData>, pub geo: Vec<[Vec3; 3]>, lights: Vec<Light>, portals: Vec<Portal>, pub arch: usize }
 
@@ -58,7 +65,7 @@ impl Proxy {
 impl Scene {
     pub fn new(h: &House, proxies: &std::collections::HashMap<String, Proxy>) -> Scene {
         let mut geo = vec![]; let mut tris = vec![]; let mut add = |p: [Vec3; 3], albedo: Vec3, chart: i32| { let n = (p[1] - p[0]).cross(p[2] - p[0]); if n.length_squared() > 1e-14 { geo.push(p); tris.push(TriData { n: n.normalize(), albedo, chart }); } };
-        for o in &h.b.occ { if o.chart >= -1 { add(o.p, o.albedo, o.chart); } else if h.b.movers[(-2 - o.chart) as usize].rest < 0.5 { add(o.p, o.albedo, -1); } } let arch = h.b.occ.len();
+        for o in &h.b.occ { if o.chart >= -1 { add(o.p, o.albedo, o.chart); } else if h.b.movers[(-2 - o.chart) as usize].rest < 0.5 { add(o.p, o.albedo, LEAF); } } let arch = h.b.occ.len();
         for it in &h.items {
             let Some(px) = proxies.get(&it.m) else { continue }; let m = glam::Mat4::from_cols_array(&it.mat); let flip = m.determinant() < 0.0; let v: Vec<Vec3> = px.v.iter().map(|&p| m.transform_point3(p)).collect(); let cols = px.colours(&h.lib, &it.tint);
             for (i, (t, c)) in px.t.iter().zip(&px.c).enumerate() { if c[3] == 2 { continue; } let g = |i: usize| (c[i] as f32 / 255.0).powf(2.2); let al = px.mat.get(i).and_then(|k| cols.get(*k as usize).copied().flatten()).unwrap_or(Vec3::new(g(0), g(1), g(2))); let p = [v[t[0] as usize], v[t[1] as usize], v[t[2] as usize]]; add(if flip { [p[0], p[2], p[1]] } else { p }, al.min(Vec3::splat(0.85)), -1); }
@@ -108,7 +115,7 @@ impl Scene {
         let mut thr = Vec3::ONE; let mut a = Acc::default();
         for depth in 0..9 {
             let tg = Self::to_ground(o, d); let Some(h) = self.bvh.closest(o, d, tg.min(1e4)) else { let k = aim.as_ref().map_or(1.0, |m| pb / (pb + self.aim_pdf(m, d))); self.leave(o, d, thr * k, rng, &mut a); break };
-            let t = &self.tris[h.tri as usize]; let facing = t.n.dot(d) < 0.0; if !facing && depth == 0 { *back += 1; } if !facing && t.chart >= 0 { break; }
+            let t = &self.tris[h.tri as usize]; let facing = t.n.dot(d) < 0.0; if !facing && depth == 0 && t.chart != LEAF { *back += 1; } if !facing && t.chart >= 0 { break; }
             let n = if facing { t.n } else { -t.n }; let p = o + d * h.t + n * 0.002; thr *= t.albedo; let l = self.one_light(p, n, rng); a.lamp += thr * l[0] / PI; a.fire += thr * l[1] / PI;
             aim = self.aim(p, Some(n)); if let Some(m) = &aim { let r = [rng.f(), rng.f(), rng.f()]; self.window(m, thr, r, |d| d.dot(n) / PI, rng, &mut a); }
             if depth > 1 { let q = thr.max_element().min(0.95); if rng.f() > q { break; } thr /= q; } o = p; d = cosine(n, rng.f(), rng.f()); pb = (d.dot(n) / PI).max(1e-6);
@@ -160,7 +167,7 @@ pub fn clean(h: &House, data: &mut [f32], var: &[[f32; 3]], t: &Texels) {
             for k in 0..3 { for i in PARTS[k].clone() { data[a * TEXEL + i] = acc[i] / ws[k].max(1e-9); } vr[a][k] = v2[k] / (ws[k] * ws[k]).max(1e-18); }
         }
     }
-    for c in &h.b.charts { for _ in 0..3 { let mut fill = vec![]; for y in 0..c.th as i32 { for x in 0..c.tw as i32 { let a = (c.ay as usize + y as usize) * w + c.ax as usize + x as usize; if own[a] >= 0 { continue; } let mut s = [0f32; TEXEL]; let mut n = 0.0; for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)] { let (qx, qy) = (x + dx, y + dy); if qx < 0 || qy < 0 || qx >= c.tw as i32 || qy >= c.th as i32 { continue; } let b = (c.ay as usize + qy as usize) * w + c.ax as usize + qx as usize; if own[b] >= 0 { for i in 0..TEXEL { s[i] += data[b * TEXEL + i]; } n += 1.0; } } if n > 0.0 { fill.push((a, s.map(|v| v / n))); } } } if fill.is_empty() { break; } for (a, s) in fill { data[a * TEXEL..(a + 1) * TEXEL].copy_from_slice(&s); own[a] = 1; } } }
+    for c in &h.b.charts { for _ in 0..60 { let mut fill = vec![]; for y in 0..c.th as i32 { for x in 0..c.tw as i32 { let a = (c.ay as usize + y as usize) * w + c.ax as usize + x as usize; if own[a] >= 0 { continue; } let mut s = [0f32; TEXEL]; let mut n = 0.0; for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)] { let (qx, qy) = (x + dx, y + dy); if qx < 0 || qy < 0 || qx >= c.tw as i32 || qy >= c.th as i32 { continue; } let b = (c.ay as usize + qy as usize) * w + c.ax as usize + qx as usize; if own[b] >= 0 { for i in 0..TEXEL { s[i] += data[b * TEXEL + i]; } n += 1.0; } } if n > 0.0 { fill.push((a, s.map(|v| v / n))); } } } if fill.is_empty() { break; } for (a, s) in fill { data[a * TEXEL..(a + 1) * TEXEL].copy_from_slice(&s); own[a] = 1; } } }
     for v in data.iter_mut() { if !v.is_finite() { *v = 0.0; } }
 }
 /// Give probes that sit inside furniture or walls the average of their good neighbours.
@@ -201,7 +208,7 @@ pub fn load(h: &House, b: &[u8]) -> Result<Baked, String> {
 pub struct Sky { pub c: [Vec3; 6], pub sun_dir: Vec3, pub sun: Vec3, pub lamps: f32, pub fire: f32, pub auto: bool }
 struct Patch { chart: u32, base: u32, nx: u32, ny: u32 }
 pub struct Relight { scene: Scene, baked: Baked, patches: Vec<Patch>, pos: Vec<Vec3>, nrm: Vec<Vec3>, alb: Vec<Vec3>, ok: Vec<bool>, recv: Vec<u32>, links: Vec<u32>, probe_links: Vec<u32>, probe_dirs: Vec<[f32; 4]>, open: [[f32; 6]; 6], pub map: Vec<u16>, pub fire_map: Vec<u16>, pub vol: Vec<u16>, /* per room */ pub room_lamps: Vec<f32>, pub room_day: Vec<f32>, tris0: u32 }
-const LINKS: usize = 56; const PLINKS: usize = 64; const NONE: u32 = u32::MAX;
+const LINKS: usize = 160; const PLINKS: usize = 128; const NONE: u32 = u32::MAX;
 fn axis_of(n: Vec3) -> usize { let a = n.abs(); if a.y > 0.7 { if n.y > 0.0 { 0 } else { 5 } } else if a.z > a.x { if n.z < 0.0 { 1 } else { 3 } } else if n.x > 0.0 { 2 } else { 4 } }
 impl Relight {
     pub fn new(h: &House, scene: Scene, baked: Baked) -> Relight {
@@ -217,10 +224,12 @@ impl Relight {
     fn link(&self, h: &House, p: Vec3, d: Vec3) -> u32 { let Some(hit) = self.scene.bvh.closest(p, d, 60.0) else { return NONE }; if d.y < 0.0 && -p.y / d.y < hit.t && p.y > 0.0 { return NONE; } let t = &self.scene.tris[hit.tri as usize]; if t.chart < 0 { return self.tris0 + hit.tri; } if t.n.dot(d) >= 0.0 { return NONE; } let q = &self.patches[t.chart as usize]; let c = &h.b.charts[q.chart as usize]; let uv = c.uv_of(p + d * hit.t); q.base + ((uv.y / c.h * q.ny as f32) as u32).min(q.ny - 1) * q.nx + ((uv.x / c.w * q.nx as f32) as u32).min(q.nx - 1) }
     /// Work out the lightmaps and volumes for a sky. Results are in `map` (rgb light, a open-sky ratio), `fire_map` and `vol`, as half floats.
     pub fn solve(&mut self, h: &House, s: &Sky) {
+        // indoors the camera is balanced for the room: grass and blue sky tint it less than they would a grey card
+        let mut s = s.clone(); for (k, c) in s.c.iter_mut().enumerate() { *c = c.lerp(Vec3::splat(c.dot(LUMA)), if k == 5 { 0.55 } else { 0.3 }); } let s = &s;
         let n = self.pos.len(); let mut direct = vec![Vec3::ZERO; n]; let sun_on = s.sun.max_element() > 1e-5 && s.sun_dir.y > 0.0; let mut bounce = vec![Vec3::ZERO; n];
         if sun_on { for i in 0..n { if !self.ok[i] { continue; } let mut nn = self.nrm[i]; let mut c = nn.dot(s.sun_dir); if i as u32 >= self.tris0 && c < 0.0 { nn = -nn; c = -c; } if c > 0.0 && !self.scene.bvh.blocked(self.pos[i] + nn * 0.004, s.sun_dir, 200.0) { direct[i] = s.sun * c * 0.85; } }
             for _ in 0..3 { let out: Vec<Vec3> = (0..n).map(|i| self.alb[i] * (direct[i] + bounce[i]) / PI).collect(); for (j, &r) in self.recv.iter().enumerate() { let mut e = Vec3::ZERO; for &l in &self.links[j * LINKS..(j + 1) * LINKS] { if l != NONE { e += out[l as usize]; } } bounce[r as usize] = e * (PI / LINKS as f32); } } }
-        let out: Vec<Vec3> = (0..n).map(|i| self.alb[i] * (direct[i] + bounce[i]) / PI).collect(); let w = h.atlas.0 as usize; let sm = self.smooth(&bounce);
+        let out: Vec<Vec3> = (0..n).map(|i| self.alb[i] * (direct[i] + bounce[i]) / PI).collect(); let w = h.atlas.0 as usize; let sm = self.smooth(&bounce, &out);
         // volumes: daylight first, because it decides about the lamps of each room
         let np = self.vol.len() / 12; let mut day = vec![[0f32; 12]; np];
         for (p, o) in day.iter_mut().enumerate() {
@@ -234,8 +243,17 @@ impl Relight {
             for y in 0..c.th { for x in 0..c.tw { let a = (c.ay + y) as usize * w + (c.ax + x) as usize; let t = &self.baked.tex[a * TEXEL..(a + 1) * TEXEL]; let mut e = Vec3::ZERO; for k in 0..6 { e += s.c[k] * t[k]; } let lamp = Vec3::new(t[9], t[10], t[11]) * lamps; let mut alpha = 1.0; let v = if c.outside { alpha = (e.dot(LUMA) / eo).clamp(0.0, 1.0); lamp + Vec3::new(t[12], t[13], t[14]) * s.fire * 0.8 } else { let mut v = e * Vec3::new(t[6], t[7], t[8]) + lamp; if sun_on { let (fx, fy) = (x as f32 / (c.tw - 1) as f32 * q.nx as f32 - 0.5, y as f32 / (c.th - 1) as f32 * q.ny as f32 - 0.5); let (x0, y0) = (fx.floor(), fy.floor()); let (tx, ty) = (fx - x0, fy - y0); let g = |i: f32, j: f32| sm[(q.base + (j.clamp(0.0, (q.ny - 1) as f32) as u32) * q.nx + i.clamp(0.0, (q.nx - 1) as f32) as u32) as usize]; v += g(x0, y0).lerp(g(x0 + 1.0, y0), tx).lerp(g(x0, y0 + 1.0).lerp(g(x0 + 1.0, y0 + 1.0), tx), ty); } v };
                 let o = &mut self.map[a * 4..a * 4 + 4]; o[0] = half(v.x); o[1] = half(v.y); o[2] = half(v.z); o[3] = half(alpha); if !c.outside { let f = &mut self.fire_map[a * 4..a * 4 + 4]; f[0] = half(t[12] * s.fire); f[1] = half(t[13] * s.fire); f[2] = half(t[14] * s.fire); f[3] = 0x3c00; } } } }
     }
-    /// Blur the coarse bounce inside each chart: it hides the noise of the few links per point.
-    fn smooth(&self, b: &[Vec3]) -> Vec<Vec3> { let mut o = b.to_vec(); for _ in 0..2 { let src = o.clone(); for q in &self.patches { if q.nx * q.ny < 2 { continue; } for y in 0..q.ny as i32 { for x in 0..q.nx as i32 { let mut s = Vec3::ZERO; let mut w = 0.0; for dy in -1..=1 { for dx in -1..=1 { let (a, c) = (x + dx, y + dy); if a < 0 || c < 0 || a >= q.nx as i32 || c >= q.ny as i32 { continue; } let i = (q.base + c as u32 * q.nx + a as u32) as usize; if !self.ok[i] { continue; } let g = if dx == 0 { 2.0 } else { 1.0 } * if dy == 0 { 2.0 } else { 1.0 }; s += src[i] * g; w += g; } } if w > 0.0 { o[(q.base + y as u32 * q.nx + x as u32) as usize] = s / w; } } } } } o }
+    /// Take the noise of the few links per point out of the sun's bounce: a blur inside each chart, as far as each point's own uncertainty allows.
+    fn smooth(&self, b: &[Vec3], out: &[Vec3]) -> Vec<Vec3> {
+        let mut o = b.to_vec(); let mut var = vec![0f32; b.len()]; let mut top = 0f32;
+        for (j, &r) in self.recv.iter().enumerate() { let (mut s, mut q) = (0f32, 0f32); for &l in &self.links[j * LINKS..(j + 1) * LINKS] { if l != NONE { let v = out[l as usize].dot(LUMA); s += v; q += v * v; } } let n = LINKS as f32; let m = s / n; var[r as usize] = (q / n - m * m).max(0.0) / n * PI * PI; top = top.max(m); }
+        if top <= 0.0 { return o; }
+        for step in [1i32, 2, 4] { let src = o.clone(); let vs = var.clone(); for q in &self.patches { if q.nx * q.ny < 2 { continue; } for y in 0..q.ny as i32 { for x in 0..q.nx as i32 {
+            let at = |x: i32, y: i32| (q.base + y as u32 * q.nx + x as u32) as usize; let i = at(x, y); let known = self.ok[i]; let li = src[i].dot(LUMA); let (mut s, mut w, mut v) = (Vec3::ZERO, 0f32, 0f32);
+            for dy in -1..=1 { for dx in -1..=1 { let (a, c) = (x + dx * step, y + dy * step); if a < 0 || c < 0 || a >= q.nx as i32 || c >= q.ny as i32 { continue; } let k = at(a, c); if !self.ok[k] { continue; } let lk = src[k].dot(LUMA); let mut g = if dx == 0 { 2.0 } else { 1.0 } * if dy == 0 { 2.0 } else { 1.0 }; if known { g *= (-(lk - li).powi(2) / (3.0 * (vs[i] + vs[k]) + (0.06 * (li + lk)).powi(2) + 1e-14)).exp(); } s += src[k] * g; w += g; v += g * g * vs[k]; } }
+            if w > 0.0 { o[i] = s / w; var[i] = v / (w * w); }
+        } } } } o
+    }
 }
 #[cfg(test)]
 mod tests { use super::*;
