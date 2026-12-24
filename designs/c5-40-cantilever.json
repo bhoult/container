@@ -97,11 +97,11 @@
   {"m":"c_fruit_bowl","p":[0.3,0.91,-1.55],"on":"kitchen"},{"m":"c_cookbook","p":[-0.7,0.91,-1.65],"r":160,"on":"kitchen"},
   {"m":"dining_table_200","p":[-1.0,0,2.3],"on":"living"},{"m":"dining_chair_b","p":[-1.6,0,1.62],"on":"living"},{"m":"dining_chair_b","p":[-1.0,0,1.62],"on":"living"},{"m":"dining_chair_b","p":[-0.4,0,1.62],"on":"living"},
   {"m":"dining_chair_b","p":[-1.6,0,2.98],"r":180,"on":"living"},{"m":"dining_chair_b","p":[-1.0,0,2.98],"r":180,"on":"living"},{"m":"dining_chair_b","p":[-0.4,0,2.98],"r":180,"on":"living"},{"m":"pendant_linear_120","p":[-1.0,0,2.3],"on":"living"},
-  {"m":"bowl_a","p":[-0.7,0.74,2.3],"on":"living"},{"m":"vase_b","p":[-1.4,0.74,2.3],"on":"living"},{"m":"fireplace_hanging","p":[3.55,2.506,2.35],"on":"living"},{"m":"sofa_l_240","p":[3.6,0,-0.27],"on":"living"},{"m":"rug_200x300","p":[3.6,0,0.75],"r":90,"on":"living"},
-  {"m":"coffee_table_a","p":[3.35,0,0.85],"on":"living"},{"m":"armchair_a","p":[2.05,0,1.95],"r":125,"on":"living"},{"m":"armchair_a","p":[5.15,0,1.7],"r":-125,"on":"living"},{"m":"floor_lamp_a","p":[1.95,0,-0.75],"on":"living"},
-  {"m":"side_table_a","p":[5.2,0,-0.7],"on":"living"},{"m":"plant_tall_a","p":[5.55,0,3.1],"on":"living"},{"m":"art_d","p":[3.6,1.45,-1.119],"on":"living"},{"m":"tray_set","p":[3.2,0.38,0.85],"on":"living"},{"m":"books_stack_b","p":[3.65,0.38,0.9],"r":20,"on":"living"},
-  {"m":"basket_blankets","p":[2.1,0,0.55],"on":"living"},{"m":"plant_small_a","p":[5.2,0.6,-0.7],"on":"living"},{"m":"ceiling_disc","p":[2.0,0,0.2],"on":"living"},{"m":"ceiling_disc","p":[5.0,0,0.4],"on":"living"},{"m":"ceiling_disc","p":[0.9,0,2.5],"on":"living"},
-  {"m":"log_basket","p":[4.55,0,3.05],"r":160,"on":"living"},
+  {"m":"bowl_a","p":[-0.7,0.74,2.3],"on":"living"},{"m":"vase_b","p":[-1.4,0.74,2.3],"on":"living"},{"m":"art_f","p":[-2.705,1.2,0.55],"r":90,"on":"living"},{"m":"fireplace_hanging","p":[3.55,2.506,2.35],"on":"living"},
+  {"m":"sofa_l_240","p":[3.6,0,-0.27],"on":"living"},{"m":"rug_200x300","p":[3.6,0,0.75],"r":90,"on":"living"},{"m":"coffee_table_a","p":[3.35,0,0.85],"on":"living"},{"m":"armchair_a","p":[2.05,0,1.95],"r":125,"on":"living"},
+  {"m":"armchair_a","p":[5.15,0,1.7],"r":-125,"on":"living"},{"m":"floor_lamp_a","p":[1.95,0,-0.75],"on":"living"},{"m":"side_table_a","p":[5.2,0,-0.7],"on":"living"},{"m":"plant_tall_a","p":[5.55,0,3.1],"on":"living"},
+  {"m":"art_d","p":[3.6,1.45,-1.119],"on":"living"},{"m":"tray_set","p":[3.2,0.38,0.85],"on":"living"},{"m":"books_stack_b","p":[3.65,0.38,0.9],"r":20,"on":"living"},{"m":"basket_blankets","p":[2.1,0,0.55],"on":"living"},
+  {"m":"plant_small_a","p":[5.2,0.6,-0.7],"on":"living"},{"m":"ceiling_disc","p":[2.0,0,0.2],"on":"living"},{"m":"ceiling_disc","p":[5.0,0,0.4],"on":"living"},{"m":"ceiling_disc","p":[0.9,0,2.5],"on":"living"},{"m":"log_basket","p":[4.55,0,3.05],"r":160,"on":"living"},
   {"m":"shower_120x80","p":[2.8,0,-3.557],"on":"spa"},{"m":"bath_stool","p":[3.75,0,-3.3],"on":"spa"},{"m":"towel_hooks","p":[4.055,0,-2.7],"r":-90,"on":"spa"},{"m":"ceiling_disc","p":[3.1,0,-2.3],"on":"spa"},
   {"m":"sauna_bench_180","p":[5.06,0,-3.557],"on":"sauna"},{"m":"sauna_heater","p":[5.65,0,-1.62],"r":180,"on":"sauna"},{"m":"ceiling_disc","p":[5.0,0,-2.0],"on":"sauna"},
   {"m":"bed_double","p":[-3.96,0,-2.8],"on":"bed2"},{"m":"nightstand_a","p":[-2.92,0,-3.65],"on":"bed2"},{"m":"table_lamp_a","p":[-2.92,0.52,-3.65],"on":"bed2"},{"m":"wardrobe_100","p":[-4.24,0,-0.515],"r":180,"on":"bed2"},
@@ -130,7 +130,8 @@
   {"rect":[-5.9,3.657,6.096,8.157],"y":0.6,"steps":["south","west"],"boards":"x"}
  ],
  "roofs": [
-  {"type":"flat","rect":[-5.02,-4.35,0.096,9.092],"y":6.262,"set":"steel_black","soffit":"cedar_clad"}
+  {"type":"flat","rect":[-5.02,-4.35,0.096,9.092],"y":6.262,"set":"steel_black","soffit":"cedar_clad"},
+  {"type":"canopy","rect":[-4.78,3.687,-0.144,8.072],"y":3.2,"rise":0,"set":"cedar_clad","soffit":"cedar_clad"}
  ],
  "steel": [
   {"from":[-4.82,3.27,3.357],"to":[-4.82,3.27,8.192],"size":0.15},
