@@ -1,0 +1,1 @@
+Mona Sans (variable, latin): Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans). SIL Open Font License 1.1, text in src/ui/fonts/MonaSans-OFL.txt. File from npm @fontsource-variable/mona-sans 5.3.1.

@@ -1,0 +1,30 @@
+// Small helpers: making elements, line icons drawn for this app, and things kept in the browser.
+export type Kid = Node | string | number | null | undefined | false | Kid[];
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props?: Record<string, any> | null, ...kids: Kid[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag); for (const [k, v] of Object.entries(props ?? {})) { if (v === undefined || v === null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v === true ? '' : String(v)); }
+  add(e, kids); return e;
+}
+export function add(e: Element, kids: Kid[]) { for (const k of kids) if (Array.isArray(k)) add(e, k); else if (k !== null && k !== undefined && k !== false) e.append(typeof k === 'number' ? String(k) : k); }
+export const $ = <T extends Element = HTMLElement>(q: string, at: ParentNode = document) => at.querySelector<T>(q);
+export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+export const frames = (n = 1) => new Promise<void>(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); requestAnimationFrame(f); });
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const I: Record<string, string> = {
+  back: 'M14.5 5.5 8 12l6.5 6.5', next: 'M9.5 5.5 16 12l-6.5 6.5', play: 'M8 5.2v13.6L19 12z', pause: 'M8 5.5v13M16 5.5v13', close: 'M6 6l12 12M18 6 6 18', plan: 'M4 5h16v14H4zM11 5v5M11 14v5M11 19M4 12h3M14.5 12H20', info: 'M12 11v6M12 7.2v.1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', help: 'M9.2 9.3a2.9 2.9 0 1 1 4.3 2.5c-1 .6-1.5 1.1-1.5 2.2M12 17v.1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  save: 'M4 7.5h3.6L9 5.5h6l1.4 2H20v11H4zM12 16.2a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z', full: 'M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15', unfull: 'M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5', link: 'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1',
+  tour: 'M5 18.500c5 0 3-6 7-6s2-7 7-7M5 18.500m-1.600 0a1.600 1.600 0 1 0 3.200 0a1.600 1.600 0 1 0-3.200 0M19 5.500m-1.600 0a1.600 1.600 0 1 0 3.200 0a1.600 1.600 0 1 0-3.200 0', walk: 'M13 5.200m-1.700 0a1.700 1.700 0 1 0 3.400 0a1.700 1.700 0 1 0-3.400 0M9 21l2.200-5.500-1.700-2.500 1-5 3 1 1.300 2.500 2.700 1M9.500 13 7 12.500l.8-3 2.700-1.500M12.300 14.500 14.500 17l.8 4', orbit: 'M12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM19.500 9.500C22 12.500 18 16 12 16S2 12.500 4.500 9.500C6 7.700 9 7 12 7M12 7l-2.300-2M12 7 9.700 9.200', fly: 'M3.500 12.500 20.500 4l-5 16-4-6.500zM11.500 13.500l9-9.500',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400', cloud: 'M7 18.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600-.7 4.400 4.400 0 0 1-.4 8.700z', rain: 'M7 14.500a3.700 3.700 0 0 1-.3-7.400 5.300 5.300 0 0 1 10.200-.6 4 4 0 0 1-.2 8zM8.500 17.500l-1 3M12.500 17.500l-1 3M16.500 17.500l-1 3', snow: 'M7 14a3.700 3.700 0 0 1-.3-7.400 5.300 5.300 0 0 1 10.200-.6 4 4 0 0 1-.2 8zM8 18v.1M12 17.500v.1M16 18v.1M10 21v.1M14 21v.1',
+  summer: 'M5 19C5 9 11 5 19.500 4.500 20 13 15.500 18.500 7.500 17M5 19c2-4 5-7 9-9', winter: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 6.500 9.800 4.500M12 6.500l2.200-2M12 17.500l-2.200 2M12 17.500l2.200 2', lamp: 'M8 4h8l3 8H5zM12 12v7M8.500 20h7', fire: 'M12 21c-4 0-6.500-2.600-6.500-6 0-4 4-5.500 4.500-11 4 2 8.500 6.500 8.500 11 0 3.400-2.500 6-6.500 6zM12 21c-1.800 0-2.800-1.200-2.800-2.800 0-1.900 1.800-2.700 2.300-4.700 1.800 1.200 3.300 2.800 3.300 4.700 0 1.600-1 2.800-2.800 2.800z',
+  photo: 'M4 5.500h16v13H4zM4 15.500l4.500-4 4 3.500 2.500-2 5 4M15.500 9.500v.1', wire: 'M4 8.500 12 5l8 3.500v7L12 19l-8-3.500zM4 8.500l8 3.500 8-3.500M12 12v7M4 15.500 12 12l8 3.500', pin: 'M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11zM12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z', compare: 'M4 5h7v14H4zM13 5h7v14h-7z', keys: 'M3.500 7h17v10h-17zM7 10.500v.1M10.300 10.500v.1M13.700 10.500v.1M17 10.500v.1M8 14h8',
+};
+export function icon(n: string): SVGSVGElement { const t = document.createElement('template'); t.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"${n === 'play' ? ' class="solid"' : ''}/></svg>`; return t.content.firstChild as SVGSVGElement; }
+export function svg(s: string): SVGSVGElement { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstChild as SVGSVGElement; }
+
+/** One value in local storage. Fails quietly where storage is off (private windows). */
+export function kept<T>(key: string, first: T) { const k = `container.${key}`; let v = first; try { const s = localStorage.getItem(k); if (s) v = JSON.parse(s); } catch { /* start fresh */ } return { get: () => v, set(n: T) { v = n; try { localStorage.setItem(k, JSON.stringify(n)); } catch { /* not kept */ } } }; }
+/** A set of choices where one is on, built on real radio buttons so that arrow keys and screen readers work. */
+export function radios<T extends string>(name: string, legend: string, opts: { v: T; label: string; look?: Kid; cls?: string; style?: string }[], value: T, pick: (v: T) => void, cls = ''): HTMLFieldSetElement & { value: T } {
+  const uid = `${name}-${Math.random().toString(36).slice(2, 7)}`; const f = h('fieldset', { class: `radios ${cls}` }, h('legend', null, legend), h('div', { class: 'opts' }, opts.map(o => h('label', { class: o.cls, title: o.look ? o.label : undefined, style: o.style }, h('input', { type: 'radio', name: uid, value: o.v, checked: o.v === value, onchange: () => pick(o.v) }), o.look ?? null, h('span', null, o.label))))) as any;
+  Object.defineProperty(f, 'value', { get: () => (f.querySelector('input:checked') as HTMLInputElement)?.value, set: (v: T) => f.querySelectorAll('input').forEach((i: HTMLInputElement) => { i.checked = i.value === v; }) }); return f;
+}

@@ -1,3 +1,82 @@
-// Stub: the gallery, the controls over the picture, floor plans.
+// The interface: gallery, the move into a home, controls over the view, addresses that can be shared. Plain DOM; nothing here draws in 3D.
+import '../style.css';
 import type { App } from '../app';
-export function startUi(_app: App) {}
+import { asset, BASE, loadGLB } from '../engine-assets';
+import { DEFAULTS, type Mode, type State } from '../state';
+import { calm, frames, kept } from './dom';
+import { Compare } from './compare';
+import { coverFov, Stage } from './stage';
+import { Gallery } from './gallery';
+import { thumb } from './facts';
+import { isDark } from './setting';
+import type { Models } from './plan';
+import type { Cam, Design, Setting, Summary } from './summary';
+import { Viewer } from './viewer';
+
+type What = 'likes' | 'compare' | 'pick' | 'open'; const KEYS: (keyof Setting)[] = ['biome', 'season', 'weather', 'hour'];
+export interface OpenOpts { from?: Element | null; push?: boolean; setting?: Partial<Setting>; mode?: Mode; wire?: boolean; at?: Cam | null }
+
+export class Ui {
+  list: Summary[] = []; stage = new Stage(); gallery!: Gallery; compare!: Compare; viewer!: Viewer; pick: Setting | null = null; current: Summary | null = null; modelsNow: Models | null = null; names = kept<[string, string]>('names', ['', '']); private liked = kept<Record<string, [boolean, boolean]>>('likes', {}); private subs = new Map<What, Set<() => void>>(); private files = new Map<string, Promise<Design>>(); private modelsP?: Promise<Models>; quiet = false; private turn = 0; private fetched = new Set<string>();
+  constructor(public app: App) {}
+  on(w: What, f: () => void) { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }
+  emit(w: What) { this.subs.get(w)?.forEach(f => f()); }
+  /** Listen for as long as an element is on the page. */
+  watch(e: Element, w: What, f: () => void) { let was = false; const off = this.on(w, () => { if (e.isConnected) was = true; else if (was) { off(); return; } f(); }); }
+  find(id: string) { return this.list.find(s => s.id === id) ?? null; }
+  design(id: string) { let p = this.files.get(id); if (!p) this.files.set(id, p = fetch(`${BASE}designs/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); })); return p; }
+  models(): Promise<Models> { return this.modelsP ??= fetch(asset('models/index.json')).then(r => r.ok ? r.json() : {}).then((m: Models) => this.modelsNow = m); }
+  likes(id: string): [boolean, boolean] { return this.liked.get()[id] ?? [false, false]; }
+  like(id: string, i: number) { const l = [...this.likes(id)] as [boolean, boolean]; l[i] = !l[i]; this.liked.set({ ...this.liked.get(), [id]: l }); this.emit('likes'); }
+  who(i: number) { return this.names.get()[i] || (i ? 'Your partner' : 'You'); }
+
+  /** The setting to begin from in a picker when nothing has been chosen. */
+  nowSetting(): Setting { const s = this.current ? this.app.state : DEFAULTS; return { biome: s.biome, season: s.season, weather: s.weather, hour: s.hour }; }
+  /** A place, season, weather or hour chosen by hand holds for every home opened after it. Null: each home as pictured. */
+  choose(c: Partial<Setting> | null) { this.pick = c ? { ...(this.current ? this.nowSetting() : this.pick ?? this.nowSetting()), ...c } : null; this.paper(); this.emit('pick'); if (this.current && c) void this.change(c as Partial<State>); else if (!this.current) this.replace(); }
+  /** The page's own light follows the hour. */
+  paper() { const hour = this.current ? this.app.state.hour : this.pick?.hour ?? 'noon'; document.documentElement.dataset.paper = isDark(hour) ? 'night' : 'day'; }
+  /** Change the state of the home on view. What needs loading happens behind a still of the last frame. */
+  async change(c: Partial<State>) { const load = c.biome && c.biome !== this.app.state.biome; const turn = this.turn; if (load) { this.stage.freeze(this.app.canvas, () => this.app.frame(0)); this.stage.progress(this.current, 'Changing the place'); this.app.paused = true; } try { await this.app.set(c); } finally { if (load) { this.app.paused = false; if (turn === this.turn) await this.stage.lift(700); } } this.paper(); this.replace(); }
+
+  /** From a picture into the home. The live view starts at the picture's own camera, place and light. */
+  async open(id: string, o: OpenOpts = {}) {
+    const s = this.find(id); if (!s) return; const turn = ++this.turn, app = this.app; const set: Setting = { ...(this.pick ?? s.shot?.setting ?? this.nowSetting()), ...o.setting } as Setting; this.current = s; this.viewer.hide(); const moved = this.stage.show(thumb(s) && ((o.from?.querySelector('img') as HTMLImageElement | null)?.currentSrc || thumb(s)), thumb(s, '-l'), o.from ?? null); this.stage.progress(s, `Opening ${s.name}`); const off = app.ctx.on('loading', f => this.stage.at(f)); document.title = `${s.name}, container`; document.body.dataset.view = 'home'; if (o.push !== false) this.push(this.query(set, o.mode ?? 'tour'));
+    try {
+      const cam = o.at ?? s.shot?.cam ?? null; const pose = cam ? { eye: cam.eye, look: cam.look, fov: o.at ? cam.fov : coverFov(cam) } : {}; await frames(1); const loaded = app.set({ design: id, ...set, mode: 'tour', wire: false, lamps: 'auto', fire: 'auto', ...pose } as any, true); await moved; if (turn !== this.turn) return; app.paused = true; await loaded; if (turn !== this.turn) return;
+      if (!cam && app.home) { const p = app.director.heroPose(app.home); await app.set({ eye: p.eye.toArray(), look: p.look.toArray(), fov: p.fov } as any, true); }
+      off(); this.gallery.el.inert = true; this.paper(); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); await this.stage.lift(s.shot ? 1100 : 500); if (turn !== this.turn) return;
+      await app.set({ mode: o.mode ?? 'tour', ...(o.wire ? { wire: true } : {}) }); this.emit('open');
+    } catch (e) { off(); if (turn !== this.turn) return; console.error(e); this.viewer.trouble(`${s.name} could not be opened.`, () => void this.open(id, { ...o, from: null, push: false })); }
+  }
+  /** Back into the picture, and the picture back into its place in the gallery. */
+  async close(push = true) {
+    const s = this.current; if (!s) return; const turn = ++this.turn; this.viewer.hide(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); await this.stage.show(thumb(s), null, null); if (turn !== this.turn) return; this.app.paused = true; delete document.body.dataset.live; this.current = null; document.title = 'container'; document.body.dataset.view = 'gallery'; this.gallery.el.inert = false; this.paper(); this.emit('open'); if (push) this.push({}); await frames(1); const to = this.gallery.target(s.id); void this.app.set({ mode: 'gallery', wire: false }); await this.stage.shrink(to); if (turn === this.turn) { this.quiet = true; (to as HTMLElement | null)?.focus({ preventScroll: true }); this.quiet = false; }
+  }
+  /** The home before or after this one, in the gallery's order. */
+  step(d: number) { const L = this.gallery.order.length ? this.gallery.order : this.list; const i = L.findIndex(s => s.id === this.current?.id); if (L.length > 1) void this.open(L[(i + d + L.length) % L.length].id); }
+  /** Fetch a home's files while the pointer rests on its picture, so that opening it is quick. */
+  prefetch(id: string) { if (this.fetched.has(id) || (navigator as any).connection?.saveData) return; this.fetched.add(id); const l = thumb(this.find(id)!, '-l'); if (l) new Image().src = l; void Promise.all([this.design(id), this.models()]).then(async ([d, m]) => { void fetch(asset(`bake/${id}.gib.gz`), { priority: 'low' } as RequestInit); const names = [...new Set((d.items ?? []).map(i => i.m))].filter(n => m[n]); for (let i = 0; i < names.length; i += 6) { if (this.current && this.current.id !== id) return; await Promise.all(names.slice(i, i + 6).flatMap(n => [loadGLB(`models/${n}.glb`), fetch(asset(`models/${n}.prx`), { priority: 'low' } as RequestInit)]).map(p => (p as Promise<unknown>).catch(() => {}))); } }).catch(() => {}); }
+
+  // Addresses: ?design=&biome=&season=&weather=&hour=&mode= for a home, ?compare=a,b for two, and the setting alone for the gallery.
+  query(set: Setting = this.nowSetting(), mode: string = this.app.state.mode): Record<string, string> { return this.current ? { design: this.current.id, ...set, mode, ...(this.app.state.wire ? { wire: '1' } : {}) } : this.pick ? { ...this.pick } : {}; }
+  private url(q: Record<string, string>) { const p = new URLSearchParams(q); if (new URLSearchParams(location.search).has('ui')) p.set('ui', ''); const s = p.toString().replace(/=(&|$)/g, '$1').replace(/%2C/g, ','); return s ? `?${s}` : location.pathname; }
+  href(id: string) { return this.url({ design: id }); }
+  push(q: Record<string, string>) { const u = this.url(Object.keys(q).length ? q : this.query()); if (u !== location.search) history.pushState(null, '', u); }
+  replace() { history.replaceState(null, '', this.url(this.query())); }
+  private read() { const q = new URLSearchParams(location.search); const set: Partial<Setting> = {}; for (const k of KEYS) if (q.has(k)) set[k] = q.get(k)!; const m = q.get('mode') as Mode | null; const at = q.get('at')?.split(',').map(Number); const cam = at?.length === 7 && at.every(Number.isFinite) ? { eye: at.slice(0, 3), look: at.slice(3, 6), fov: at[6] } as Cam : null; return { id: q.get('design'), set, mode: m && m !== 'gallery' ? m : 'tour' as Mode, wire: q.get('wire') === '1', compare: q.get('compare')?.split(',') ?? null, at: cam }; }
+  /** A link that opens on exactly this view. */
+  link() { const c = this.app.camera, d = c.getWorldDirection(c.position.clone()).multiplyScalar(5).add(c.position); const f = (v: number) => v.toFixed(2); const q = this.query(); return new URL(this.url({ ...q, mode: q.mode === 'tour' ? 'walk' : q.mode, at: [...c.position.toArray(), ...d.toArray(), c.fov].map(f).join(',') }), location.href).href; }
+  private pop() { const r = this.read(); if (r.id) { this.compare.close(false); if (this.current?.id !== r.id) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, from: this.current ? null : this.gallery.target(r.id) }); else void this.change({ ...r.set, mode: r.mode } as Partial<State>); } else { if (this.current) void this.close(false); if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i))); else this.compare.close(false); } }
+
+  async start() {
+    document.body.dataset.view = 'gallery'; this.app.paused = true; const r = this.read(); if (!r.id && Object.keys(r.set).length) this.pick = { ...this.nowSetting(), ...r.set }; this.list = await index(); this.compare = new Compare(this); this.viewer = new Viewer(this); this.gallery = new Gallery(this); this.compare.show(); this.paper(); addEventListener('popstate', () => this.pop());
+    if (r.id && this.find(r.id)) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, at: r.at }); else if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i)));
+  }
+}
+async function index(): Promise<Summary[]> {
+  try { const r = await fetch(`${BASE}designs/index.json`, { cache: 'no-cache' }); if (r.ok) return await r.json(); } catch { /* below */ }
+  if (import.meta.env.DEV) { const { summary } = await import('./summary'); return Object.values(import.meta.glob('/designs/c*.json', { eager: false, import: 'default' })).length ? (await Promise.all(Object.values(import.meta.glob('/designs/c*.json', { import: 'default' })).map(f => f()))).map(d => summary(d as Design)).sort((a, b) => a.n - b.n || a.order - b.order) : []; } return [];
+}
+/** The screenshot tool draws bare pictures: no interface there unless the address asks for it with ?ui. */
+export function startUi(app: App) { if (navigator.webdriver && !new URLSearchParams(location.search).has('ui')) return; const ui = new Ui(app); (window as any).__ui = ui; void ui.start(); }

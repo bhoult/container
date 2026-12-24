@@ -1,0 +1,56 @@
+// Facts about a home worked out from its design file. Pure, so that tools/design-index.mjs (Node) and the page share it.
+export type Rect = [number, number, number, number]; // x0 z0 x1 z1
+export type Side = 'north' | 'south' | 'east' | 'west';
+export interface DContainer { id: string; size: 20 | 40; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; open_air?: boolean }
+export interface DOpening { c: string; side: Side; type: 'open' | 'window' | 'glass' | 'slider' | 'door' | 'garage'; span: [number, number]; sill?: number; head: number; panes?: number; entry?: boolean; open?: number }
+export interface DPartOpening { type: 'open' | 'door' | 'pocket' | 'barn' | 'glass' | 'window'; span: [number, number]; hinge?: 'a' | 'b'; swing?: number }
+export interface DPartition { c: string; from: [number, number]; to: [number, number]; h?: number; t?: number; openings?: DPartOpening[] }
+export interface DRoom { id: string; name: string; type: string; c: string; rect: Rect; outdoor?: boolean }
+export interface DItem { m: string; p: [number, number, number]; r?: number; s?: [number, number, number]; on?: string }
+export interface DDeck { rect: Rect; y: number; boards?: 'x' | 'z'; steps?: Side[]; rail?: Side[]; on_roof?: boolean }
+export interface Design {
+  id: string; name: string; tagline: string; description: string; sleeps?: number; order?: number; cost?: [number, number]; palette: { shell: string }; containers: DContainer[]; openings?: DOpening[]; partitions?: DPartition[]; rooms: DRoom[]; items?: DItem[]; decks?: DDeck[];
+  hero?: { eye: [number, number, number]; look: [number, number, number]; fov?: number };
+}
+export interface Setting { biome: string; season: string; weather: string; hour: string }
+export interface Cam { eye: [number, number, number]; look: [number, number, number]; fov: number }
+export interface Shot { setting: Setting; cam: Cam; v: string } // how the picture was taken; v changes with the picture
+/** What the gallery needs to know about each home without its whole file. */
+export interface Summary {
+  id: string; name: string; tagline: string; description: string; order: number; n: number; n20: number; n40: number; area: number; outdoor: number; beds: number; baths: number; sleeps: number; levels: number; size: [number, number, number]; cost: [number, number] | null;
+  boxes: { x: number; y: number; z: number; w: number; d: number; color: string; open: boolean; doors: Side | null }[]; decks: [number, number, number, number, number][]; shot: Shot | null;
+}
+export const W = 2.438, H = 2.896, L20 = 6.058, L40 = 12.192, INSET = 0.1, FLOOR = 0.17;
+export const cw = (c: DContainer) => c.dir === 'x' ? (c.size === 20 ? L20 : L40) : W;
+export const cd = (c: DContainer) => c.dir === 'x' ? W : (c.size === 20 ? L20 : L40);
+export const rectArea = (r: Rect) => Math.abs((r[2] - r[0]) * (r[3] - r[1]));
+
+export function summary(d: Design, shot: Shot | null = null): Summary {
+  const cs = d.containers, inside = d.rooms.filter(r => !r.outdoor); const has = (t: string) => inside.filter(r => r.type === t).length;
+  // Floor area as the trade counts it: the containers' outside footprint on every level, plus any indoor room built between them.
+  const covered = (x: number, z: number, y: number) => cs.some(c => !c.open_air && Math.abs(c.y - y) < 1 && x > c.x - 0.06 && x < c.x + cw(c) + 0.06 && z > c.z - 0.06 && z < c.z + cd(c) + 0.06);
+  let between = 0; for (const r of inside) { const y = cs.find(c => c.id === r.c)?.y ?? 0; const [x0, z0, x1, z1] = r.rect, k = 0.1; for (let x = x0 + k / 2; x < x1; x += k) for (let z = z0 + k / 2; z < z1; z += k) if (!covered(x, z, y)) between += k * k; }
+  const area = cs.filter(c => !c.open_air).reduce((s, c) => s + cw(c) * cd(c), 0) + (between > 0.6 ? between : 0);
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const c of cs) { [c.x, 0, c.z].forEach((v, i) => lo[i] = Math.min(lo[i], v)); [c.x + cw(c), c.y + H, c.z + cd(c)].forEach((v, i) => hi[i] = Math.max(hi[i], v)); }
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  return {
+    id: d.id, name: d.name, tagline: d.tagline, description: d.description, order: d.order ?? 0, n: cs.length, n20: cs.filter(c => c.size === 20).length, n40: cs.filter(c => c.size === 40).length, area: r2(area), outdoor: r2((d.decks?.length ? d.decks : d.rooms.filter(r => r.outdoor)).reduce((s, r) => s + rectArea(r.rect), 0)),
+    beds: has('bedroom') + has('kids'), baths: has('bath'), sleeps: d.sleeps ?? 0, levels: new Set(cs.map(c => Math.round(c.y / H))).size, size: [r2(hi[0] - lo[0]), r2(hi[2] - lo[2]), r2(hi[1])], cost: d.cost ?? null,
+    boxes: cs.map(c => ({ x: c.x, y: c.y, z: c.z, w: cw(c), d: cd(c), color: c.color ?? d.palette.shell, open: !!c.open_air, doors: c.doors ?? null })), decks: (d.decks ?? []).map(k => [...k.rect.map(r2), k.y] as [number, number, number, number, number]), shot,
+  };
+}
+
+export const FT = 0.3048;
+export const ft2 = (m2: number) => `${Math.round(m2 / FT / FT / 5) * 5 >= 1000 ? (Math.round(m2 / FT / FT / 5) * 5).toLocaleString('en-US') : Math.round(m2 / FT / FT / 5) * 5} ft²`;
+export const m2 = (a: number) => `${a < 100 ? a.toFixed(1) : Math.round(a)} m²`;
+/** 11′ 3″ */
+export const ftin = (m: number) => { let i = Math.round(m / FT * 12); const f = Math.floor(i / 12); i -= f * 12; return i ? `${f}′ ${i}″` : `${f}′`; };
+export const metres = (m: number) => `${m.toFixed(m < 10 ? 2 : 1)} m`;
+const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+export const word = (n: number) => NUM[n] ?? String(n);
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
+export const bedsText = (s: { beds: number }) => s.beds ? plural(s.beds, 'bedroom') : 'Studio';
+/** "One 40 ft and two 20 ft containers" */
+export function makeup(s: { n20: number; n40: number }) { const a: string[] = []; if (s.n40) a.push(`${word(s.n40)} 40 ft`); if (s.n20) a.push(`${word(s.n20)} 20 ft`); return `${cap(a.join(' and '))} container${s.n20 + s.n40 === 1 ? '' : 's'}`; }
+export const costText = (c: [number, number] | null) => c ? `$${c[0]},000 to $${c[1]},000` : 'Not worked out yet';
