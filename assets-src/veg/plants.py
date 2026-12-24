@@ -112,10 +112,10 @@ def dress(name, S, at, bark, sz, biomes, dens, mat, bare=False, kind='tree', tru
             if lv == 0 and not np.ndim(r): R = R * (1 + .45 * np.exp(-np.linspace(0, 1, len(C)) * 7))
             M[k].tube(bark, C[idx], R[idx], max(3, sides[min(lv, 3)] - k * 2), vs, max(1, round(2 * np.pi * rm / vs)) if lv < 2 else 1, flex=np.linspace(f0, f1, len(C))[idx], phase=ph)
     T = S.tips; n = len(T); rng.shuffle(T)
-    for k, (share, g) in enumerate(((keep, 1.), (k1, (keep / k1) ** .5 * .94), (k2, (keep / k2) ** .5 * .72))):
+    for k, (share, g) in enumerate(((keep, 1.), (k1, (keep / k1) ** .5 * .94), (k2, (keep / k2) ** .5 * (.72 if pre[2].startswith('b') else .60)))):
         for i, (p, d, s, f, ph) in enumerate(T[:max(8, int(n * share))]):
             y = norm(d + V(0, .15, 0)); x = norm(np.cross(y, rng.normal(size=3))); sc = sz * s * g; fl = (f, f + .10); b = p - y * .22 * sc
-            if k == 2: c = big[i % len(big)]; M[k].card(leaf, c, p - y * 1.35 * sc * .42, y, x, sc * .42, flex=fl, phase=ph, crop=(0, 1, .14, 1)); continue
+            if k == 2 and pre[2].startswith('b'): c = big[i % len(big)]; M[k].card(leaf, c, p - y * 1.35 * sc * .42, y, x, sc * .42, flex=fl, phase=ph, crop=(0, 1, .14, 1)); continue
             M[k].card(leaf, side[i % len(side)], b, y, x, sc, flex=fl, phase=ph, flip=i % 3 == 0)
             if k == 0 or not bare: M[k].card(leaf, side[(i + 1) % len(side)], b, y, np.cross(y, x), sc, flex=fl, phase=ph)
             if not bare and (k == 0 and i % 2 == 0): M[k].card(leaf, front[i % len(front)], p + y * .22 * sc, x, np.cross(x, y), sc * 1.05, flex=(fl[1], fl[1]), phase=ph)

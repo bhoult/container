@@ -4,14 +4,12 @@
 // Vertex colour of the plant files: R ambient occlusion, G flex (wind travel, 1 = 0.5 m), B phase of the branch, A how open the point is to the sky (snow).
 import * as THREE from 'three';
 import { asset, loadGLB, loadKTX2 } from '../engine-assets';
-import { sunData } from './sun';
 
 export const veg = {
   uTime: { value: 0 },                                   // seconds
   uWind: { value: new THREE.Vector3(0.35, 0.15, 0.6) },  // xz: direction times strength (0 still, 0.3 breeze, 1 storm); z: gustiness 0..1
   uSnow: { value: 0 }, uWet: { value: 0 },               // 0..1
   uCanopy: { value: new THREE.Vector4(0, 18, 0, 0) },    // x: how closed the forest is (0..1), y: its height; darkens sky light under the trees
-  uDither: { get value() { return 5.588238 * sunData[38]; } },   // the picture chain averages frames: its counter moves the noise of the fades, so that no pattern stands still
   uVegCam: { value: new THREE.Vector3() },               // viewer position for the cross-fades (VegField.update sets it)
 };
 export const setVegTime = (t: number) => { veg.uTime.value = t; };
@@ -65,11 +63,19 @@ vVeg = color; vVegW = vP; { float d = distance(vO, uVegCam); vVegI = vec4(fract(
 const FPARS = /* glsl */`
 #include <common>
 ${NOISE}
-uniform float uSnow, uWet, uDither; uniform vec4 uCanopy; uniform sampler2D uNrm; uniform vec4 uTint; uniform vec4 uLeaf; // leaf: transmission, normal strength, roughness, gloss of the wet leaf
+uniform float uSnow, uWet; uniform vec4 uCanopy; uniform sampler2D uNrm; uniform vec4 uTint; uniform vec4 uLeaf; // leaf: transmission, normal strength, roughness, gloss of the wet leaf
 varying vec4 vVeg; varying vec3 vVegW; varying vec4 vVegI; float vegAO = 1., vegTrans = 0., vegSnow = 0.; vec3 vegThrough = vec3(0.);
-// cross-fade between levels; must come after every texture lookup that needs derivatives
-void vegFade(){ float g = vIGN(gl_FragCoord.xy + uDither); if (g < vVegI.z || g >= vVegI.w) discard; }
 float vegCanopy(float y){ return mix(1., mix(.42, 1., smoothstep(0., 1.05, y / uCanopy.y)), uCanopy.x); }`;
+/** Cross-fade between levels; must come after every texture lookup that needs derivatives. Goes behind the shadow chunk: with the app's sun (world/sun.ts) that brings a
+ *  frame counter, which moves the noise so that the picture chain's averaging leaves no standing pattern. */
+const FADE = /* glsl */`
+#include <shadowmap_pars_fragment>
+#ifdef SUN_PARS
+#define VEG_DITHER (5.588238 * uSun[9].z)
+#else
+#define VEG_DITHER 0.
+#endif
+void vegFade(){ float g = vIGN(gl_FragCoord.xy + VEG_DITHER); if (g < vVegI.z || g >= vVegI.w) discard; }`;
 // light coming through leaves, and soft wrap: added to three's own direct term (directLight.color already holds the shadow)
 const FLIGHT = /* glsl */`
 #include <lights_physical_pars_fragment>
@@ -115,7 +121,7 @@ export function leafMaterial(map: THREE.Texture, nrm: THREE.Texture, o: LeafOpts
   chain(m, `vegleaf${o.moves !== false}${!!o.winter}`, s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VPARS).replace('#include <begin_vertex>', VMOVE).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uEdge;\n#ifdef VEG_WINTER\nuniform vec2 uWinter;\n#endif\n' + FPARS + SNOW).replace('#include <lights_physical_pars_fragment>', FLIGHT)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uEdge;\n#ifdef VEG_WINTER\nuniform vec2 uWinter;\n#endif\n' + FPARS + SNOW).replace('#include <shadowmap_pars_fragment>', FADE).replace('#include <lights_physical_pars_fragment>', FLIGHT)
       .replace('#include <map_fragment>', /* glsl */`
         vec4 tx = texture2D(map, vMapUv, -1.); vec3 nx = texture2D(uNrm, vMapUv, -.5).xyz; float hv = vVegI.x, h2 = fract(hv * 7.31 + vVeg.b * .35);
         vec3 leafC = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2);
@@ -144,7 +150,7 @@ export function solidMaterial(map: THREE.Texture | null, nrm: THREE.Texture | nu
   chain(m, `vegsolid${!!o.moves}${!!o.winter}`, s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VPARS).replace('#include <begin_vertex>', VMOVE).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', FPARS + SNOW)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', FPARS + SNOW).replace('#include <shadowmap_pars_fragment>', FADE)
       .replace('#include <map_fragment>', /* glsl */`
         vec4 tx = texture2D(map, vMapUv); vec3 nx = texture2D(uNrm, vMapUv).xyz; diffuseColor.rgb = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, vVegI.x);
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vMapUv), s1 = dFdy(vMapUv); vec3 N0 = normalize(vNormal); vec3 q1p = cross(q1, N0), q0p = cross(N0, q0); vec3 Tv = q1p * s0.x + q0p * s1.x, Bv = q1p * s0.y + q0p * s1.y; float tl = inversesqrt(max(max(dot(Tv, Tv), dot(Bv, Bv)), 1e-20));
@@ -177,9 +183,9 @@ export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpM
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `${VPARS}\n${HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${V}`)
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(vP, 1.); gl_Position = projectionMatrix * mvPosition;').replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(vP, 1.);').replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `${FPARS}${SNOW}\n${HEAD}`).replace('#include <lights_physical_pars_fragment>', FLIGHT)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `${FPARS}${SNOW}\n${HEAD}`).replace('#include <shadowmap_pars_fragment>', FADE).replace('#include <lights_physical_pars_fragment>', FLIGHT)
       .replace('#include <map_fragment>', /* glsl */`
-        float rw = floor(min(vImpF.y, float(ROWS) - 1.001) + step(vIGN(gl_FragCoord.yx + 17. + uDither), smoothstep(.15, .85, fract(min(vImpF.y, float(ROWS) - 1.001))))); vec2 ua = vec2(vImpUv.x, (rw + vImpUv.y) / float(ROWS)), ub = vec2(vImpUv.z, ua.y); vec2 gx = dFdx(vec2(vImpUv.x, vImpUv.y / float(ROWS))), gy = dFdy(vec2(vImpUv.x, vImpUv.y / float(ROWS)));
+        float rw = floor(min(vImpF.y, float(ROWS) - 1.001) + step(vIGN(gl_FragCoord.yx + 17. + VEG_DITHER), smoothstep(.15, .85, fract(min(vImpF.y, float(ROWS) - 1.001))))); vec2 ua = vec2(vImpUv.x, (rw + vImpUv.y) / float(ROWS)), ub = vec2(vImpUv.z, ua.y); vec2 gx = dFdx(vec2(vImpUv.x, vImpUv.y / float(ROWS))), gy = dFdy(vec2(vImpUv.x, vImpUv.y / float(ROWS)));
         vec4 ta = textureGrad(map, ua, gx, gy), tb = textureGrad(map, ub, gx, gy), na = textureGrad(uNrm, ua, gx, gy), nb = textureGrad(uNrm, ub, gx, gy); float wb = vImpF.x, wa = 1. - wb; vec4 tx = vec4((ta.rgb * ta.a * wa + tb.rgb * tb.a * wb) / max(ta.a * wa + tb.a * wb, 1e-3), mix(ta.a, tb.a, wb)); vec4 nn = mix(na, nb, clamp(tb.a * wb / max(ta.a * wa + tb.a * wb, 1e-3), 0., 1.));
         float hv = vVegI.x, h2 = fract(hv * 7.31 + .17); diffuseColor = vec4(tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2), tx.a);
         vec3 wN = normalize(vImpR * (nn.xyz * 2. - 1.)); vegAO = nn.a; vegSnow = vegSnowAt(normalize(wN + vec3(0., .35, 0.)), nn.a, 0.);`)
