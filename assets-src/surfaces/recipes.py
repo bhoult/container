@@ -48,7 +48,7 @@ def tile_zellige():
 @recipe
 def tile_large():
     N = 2048; c, n, r, ao, g, i = tiles(N, 1.2, 2, 4, grouttone=.66, grout=.002, edge=.0012, proud=.0007, tone=.010, tilt=.05, wave=1.5e-5, waveL=.2, rough=.32, corner=.0006, seed=5)
-    cl = noise(N, 3, 60, 6, 1.4); sp = noise(N, 150, 900, 7, .2); c = c * np.exp((.018 * cl + .010 * sp) * (1 - g))[..., None]; save('tile_large', 1.2, neutral(c), nmix(n, h2n(noise(N, 60, 500, 8, .6) * 6e-6, 1.2 / N)), np.clip(r + .03 * cl * (1 - g), 0, 1), ao, 0., tint=True)
+    cl = noise(N, 3, 60, 6, 1.4); sp = noise(N, 150, 900, 7, .2); c = c * np.exp((.009 * cl + .010 * sp) * (1 - g))[..., None]; save('tile_large', 1.2, neutral(c), nmix(n, h2n(noise(N, 60, 500, 8, .6) * 6e-6, 1.2 / N)), np.clip(r + .03 * cl * (1 - g), 0, 1), ao, 0., tint=True)
 @recipe
 def floor_hex():
     N = 2048; c, n, r, ao, g, i = tiles(N, .7, 14, 16, grout=.0022, edge=.0014, proud=.0008, tone=.020, tilt=.2, wave=3e-5, waveL=.03, rough=.34, corner=0, hexa=True, seed=6, grouttone=.62)
@@ -58,7 +58,7 @@ def floor_slate(): photo('floor_slate', 'ph:granite_tile', 2.3, '#4b4e50', .5, c
 @recipe
 def floor_terrazzo():
     # ground and polished: marble chips of 3 to 28 mm in a pale cement
-    N, S = 2048, 1.6; r = np.random.default_rng(11); im = Image.new('RGB', (N * 2, N * 2), (0, 0, 0)); d = ImageDraw.Draw(im); pal = ['#efe9de', '#f4f1ea', '#d9cfc0', '#b9a68e', '#8d8478', '#5b5751', '#a4795a', '#c9b79f', '#3d3b39', '#9aa09b']; P = np.array([.2, .16, .15, .12, .09, .06, .06, .09, .03, .04]); mask = Image.new('L', im.size); dm = ImageDraw.Draw(mask); tgt = [(26, 420), (17, 1500), (10, 5200), (5.5, 14000), (3, 26000)]; occ = np.zeros((512, 512), bool)
+    N, S = 2048, 1.6; r = np.random.default_rng(11); im = Image.new('RGB', (N * 2, N * 2), (0, 0, 0)); d = ImageDraw.Draw(im); pal = ['#efe9de', '#f4f1ea', '#d9cfc0', '#b9a68e', '#8d8478', '#5b5751', '#a4795a', '#c9b79f', '#3d3b39', '#9aa09b']; P = np.array([.2, .16, .15, .12, .09, .06, .06, .09, .03, .04]); mask = Image.new('L', im.size); dm = ImageDraw.Draw(mask); tgt = [(26, 900), (17, 5000), (10, 16000), (5.5, 36000), (3, 50000)]; occ = np.zeros((512, 512), bool)
     for mm, cnt in tgt:
         for _ in range(cnt):
             R = mm / 2000 / S * 2 * N * r.uniform(.6, 1.15); x, y = r.uniform(0, 2 * N, 2); gx, gy = int(x / (2 * N) * 512), int(y / (2 * N) * 512); q = max(1, int(R / (2 * N) * 512 * .95)); ii = np.arange(-q, q + 1); A = np.ix_((gy + ii) % 512, (gx + ii) % 512)
@@ -75,7 +75,7 @@ def floor_terrazzo():
 @recipe
 def floor_cork(): photo('floor_cork', 'acg:Cork001', .42, '#b48c5f', .62, N=1024, con=1.3, sat=.6, nk=.6)
 @recipe
-def floor_concrete(): photo('floor_concrete', 'acg:Concrete034', 2.4, '#94908a', .36, con=1.25, sat=1., nk=.5, rk=1.6, flatten=.85, sig=.15)   # power-floated slab or microcement
+def floor_concrete(): photo('floor_concrete', 'acg:Concrete034', 2.4, '#94908a', .36, con=1.25, sat=1., nk=.25, rk=1.6, flatten=.85, sig=.15)   # power-floated slab or microcement
 
 # ---------- wood
 def oaks(hx, con=1.):
@@ -92,18 +92,18 @@ def plywood_birch(): photo('plywood_birch', 'ph:white_maple_veneer', 1.0, '#d9c0
 def pine_boards(): photo('pine_boards', 'ph:hinoki_planks', 1.89, '#cba579', .58, sat=.65, con=1.05)
 @recipe
 def floor_oak():
-    a, b = oaks('#b8956d'); b.c = grade(b.c, '#b8956d', 0, con=1.9, sat=.4); c, n, r, ao, p = planks(2048, 2.56, 16, [(a, 1.83), (a, 1.83), (b, 1.1)], lengths=(1.0, 2.0), gap=.0006, bevel=.0016, tone=.10, hue=.012, seed=3, gapcol=.35); save('floor_oak', 2.56, grade(c, '#b8956d', 0), n, rmap(r, .46), ao, 0.)
+    a, b = oaks('#b8956d'); b.c = grade(b.c, '#b8956d', 0, con=1.9, sat=.4); c, n, r, ao, p = planks(2048, 2.56, 16, [(a, 1.83), (a, 1.83), (b, 1.1)], lengths=(1.0, 2.0), gap=.0006, bevel=.0016, tone=.07, hue=.012, seed=3, gapcol=.35); save('floor_oak', 2.56, grade(c, '#b8956d', 0), n, rmap(r, .46), ao, 0.)
 @recipe
 def floor_walnut():
-    a, b = walnuts('#664a37'); c, n, r, ao, p = planks(2048, 2.304, 16, [(a, 1.8), (b, 1.1)], lengths=(.9, 1.8), gap=.0006, bevel=.0016, tone=.15, hue=.04, seed=5, gapcol=.4); save('floor_walnut', 2.304, grade(c, '#664a37', 0), n, rmap(r, .42), ao, 0.)
+    a, b = walnuts('#664a37'); c, n, r, ao, p = planks(2048, 2.304, 16, [(a, 1.8), (b, 1.1)], lengths=(.9, 1.8), gap=.0006, bevel=.0016, tone=.10, hue=.03, seed=5, gapcol=.4); save('floor_walnut', 2.304, grade(c, '#664a37', 0), n, rmap(r, .42), ao, 0.)
 @recipe
 def cedar_clad():
     a = Src('acg:Wood081', rot=True); b = Src('acg:Wood092', rot=True); a.c = grade(a.c, '#a3704a', .7, con=1., sat=.7); b.c = grade(b.c, '#a3704a', .7, con=1.3, sat=.7)
     c, n, r, ao, p = planks(2048, 2.048, 16, [(a, .8), (b, .9), (b, .9)], lengths=(1.7, 1.9), gap=.006, bevel=.0025, depth=.009, tone=.15, hue=.05, seed=7, joints=False, gapcol=.10, tilt=.4); save('cedar_clad', 2.048, grade(c, '#99694a', 0), n, rmap(r, .68), ao, 0.)
 @recipe
 def wood_deck():
-    s = Src('ph:wooden_planks', px=2048); g = sstep(.80, 1.0, blur(s.c[..., 2], 1) / (blur(s.c[..., 0], 1) + 1e-4))[..., None]     # what shows between the boards is bluish concrete: put it in shadow
-    save('wood_deck', 2.0, grade(s.c * (1 - .7 * g), '#8b7a66', .3, con=1.05, sat=1.1), s.n, rmap(s.r, .72), s.ao, 0.)
+    s = Src('ph:wooden_planks', px=2048); g = sstep(.60, .82, blur(s.c[..., 2], 1) / (blur(s.c[..., 0], 1) + 1e-4))[..., None]     # what shows between the boards is bluish concrete: put it in shadow
+    save('wood_deck', 2.0, grade(s.c * (1 - .88 * g), '#8b7a66', .3, con=1.05, sat=1.1), s.n, rmap(s.r, .72), s.ao, 0.)
 @recipe
 def butcher_block(): photo('butcher_block', 'acg:WoodFloor051', .9, '#b98a5b', .42, sat=.9, con=.9, nk=.5, flatten=.3)
 @recipe
@@ -120,72 +120,58 @@ def brick_white(): photo('brick_white', 'ph:painted_brick', 1.8, '#d8d4cb', .72,
 def stone_stack(): photo('stone_stack', 'ph:stacked_stone_wall', 2.0, '#8d8477', .85, sat=.45, con=.95)
 @recipe
 def concrete_smooth(): photo('concrete_smooth', 'acg:Concrete034', 1.6, '#a5a29c', .5, con=.85, nk=.28, flatten=.85, N=1024)
-def warp(N, seed, k, f0=2, f1=9):
-    """A picture-index warp: sampling a noise field through it bends its lines."""
-    dx, dy = noise(N, f0, f1, seed, 1.2) * k * N, noise(N, f0, f1, seed + 1, 1.2) * k * N; y, x = np.mgrid[0:N, 0:N]
-    def f(a):
-        X, Y = x + dx, y + dy; i, j = np.floor(X).astype(int), np.floor(Y).astype(int); u, v = (X - i).astype(F), (Y - j).astype(F); return (a[j % N, i % N] * (1 - u) + a[j % N, (i + 1) % N] * u) * (1 - v) + (a[(j + 1) % N, i % N] * (1 - u) + a[(j + 1) % N, (i + 1) % N] * u) * v
-    return f
-def veins(N, seed, f0, f1, width, k=.02, tilt=.5):
-    """Thin branching lines where a warped noise crosses zero, broken up along their length. Diagonal bias through the stretch."""
-    n = noise(N, f0, f1, seed, 1.5, 1., tilt); w = warp(N, seed + 3, k); a = w(n); g = np.hypot(np.roll(a, -1, 1) - np.roll(a, 1, 1), np.roll(a, -1, 0) - np.roll(a, 1, 0)) / 2 + 1e-5; d = np.abs(a) / g; m = np.clip(.45 + .75 * noise(N, 3, 14, seed + 7, .8), 0, 1.5); th = width * (.5 + .8 * np.clip(noise(N, 4, 20, seed + 8, .8) + .4, 0, 2)); return np.exp(-(d / th) ** 1.3) * m
 @recipe
-def marble_white():
-    # honed Carrara: cloudy pale greys, soft smoky bands, fine broken veins
-    N, S = 2048, 1.6; w = warp(N, 40, .035); cl = w(noise(N, 2, 30, 1, 1.6, 1, .6)); hz = w(noise(N, 5, 90, 2, 1.2, 1, .6)); v1 = veins(N, 10, 2, 5, 9, .03, .55); v1s = blur(v1, 14); v2 = veins(N, 20, 4, 12, 3.2, .025, .6); v3 = veins(N, 30, 9, 26, 1.7, .015, .8); gr = noise(N, 200, 1000, 5, .2)
-    t = np.exp(.035 * cl + .02 * hz + .012 * gr - .55 * v1s * 1.1 - .20 * v1 - .20 * v2 - .10 * v3); c = t[..., None] * hexl('#e3e2df') * np.exp(-(v1s * .5 + .06 * v1)[..., None] * np.array([.10, .04, -.05], F)); save('marble_white', S, grade(c, '#dcdbd8', .35, .2), h2n(noise(N, 3, 40, 6) * 6e-6, S / N), np.clip(.17 + .02 * hz + .04 * v2, .06, 1), None, 0., enc='u', nN=512)
+def marble_white(): photo('marble_white', 'acg:Marble001', 1.8, '#dcdad6', .16, con=1.25, sat=.55, flatten=.3, nk=.08, rk=.5, enc='u', nN=512)
 @recipe
 def quartz_white(): photo('quartz_white', 'acg:Marble021', 1.6, '#e6e4df', .18, con=1.0, sat=.4, flatten=.5, N=1024, enc='u')
 @recipe
 def granite_dark(): photo('granite_dark', 'acg:Granite002A', .5, '#333436', .2, N=1024, con=1.05, sat=.2)
 @recipe
-def soapstone():
-    N, S = 1024, 1.5; w = warp(N, 50, .03); cl = w(noise(N, 2, 40, 3, 1.3)); v = veins(N, 60, 2, 6, 1.6, .03, .7); v2 = veins(N, 70, 4, 14, .9, .02, .8); gr = noise(N, 60, 512, 5, .3); c = np.exp(.09 * cl + .045 * gr + .55 * v + .28 * v2)[..., None] * hexl('#454c4c'); save('soapstone', S, grade(c, '#474e4e', .4), h2n(gr * 3e-6 + noise(N, 3, 40, 6) * 1e-5, S / N), np.clip(.46 + .03 * cl - .05 * v, .1, 1), None, 0.)
-
-# ---------- metal
+def soapstone(): photo('soapstone', 'acg:Marble024', 1.5, '#4a5150', .45, con=-1.9, sat=0, flatten=.8, nk=.15, rk=.5, N=1024)   # negative contrast: its dark veins become the pale ones of soapstone
 @recipe
 def corten(): photo('corten', 'ph:rust_coarse_01', 2.2, '#7c4a2f', .86, sat=.65, con=.8, flatten=.95, sig=.05)
 @recipe
 def steel_brushed():
-    N, S = 1024, .6; a = noise(N, 20, 512, 1, .15, .015, 1); b = noise(N, 8, 60, 2, .6, .03, 1); q = np.exp(.02 * a + .012 * b); c = q[..., None] * hexl('#c6c8ca'); save('steel_brushed', S, grade(c, '#c6c8ca', 0), h2n(a * 1.6e-6, S / N), np.clip(.33 + .045 * a + .02 * b + .02 * noise(N, 2, 12, 3), .1, 1), None, 1.)
+    # fine lines along U and nothing wider than about 1 cm across: on a fridge door anything broader reads as stains
+    N, S = 1024, .6; a = noise(N, 70, 512, 1, .1, .012, 1); b = noise(N, 60, 300, 2, .3, .03, 1); c = np.exp(.014 * a + .006 * b)[..., None] * hexl('#c6c8ca'); save('steel_brushed', S, grade(c, '#c6c8ca', 0), h2n(a * 1.5e-6, S / N), np.clip(.30 + .028 * a + .010 * b, .1, 1), None, 1., ormL=.2)
 @recipe
 def steel_galvanized():
     N, S = 1024, .8; r = np.random.default_rng(2); A = cells(N, 34, 3); B = cells(N, 80, 4); g = r.normal(0, 1, 34 * 34).astype(F)[A[2]] * .7 + r.normal(0, 1, 80 * 80).astype(F)[B[2]] * .5; tx, ty = [r.normal(0, 1, 34 * 34).astype(F)[A[2]] for _ in range(2)]
-    f = noise(N, 60, 500, 5, .4); n = flat(N); n[..., 0] = tx * .012 + f * .008; n[..., 1] = ty * .012; c = np.exp(.075 * blur(g, .7) + .02 * f + .03 * noise(N, 2, 12, 6))[..., None] * hexl('#b9bdc0'); save('steel_galvanized', S, grade(c, '#b9bdc0', 0), nrm(n), np.clip(.43 + .05 * g + .03 * f, .15, 1), None, 1.)
+    f = noise(N, 60, 500, 5, .4); n = flat(N); n[..., 0] = tx * .007 + f * .006; n[..., 1] = ty * .007; c = np.exp(.075 * blur(g, .7) + .02 * f + .03 * noise(N, 2, 12, 6))[..., None] * hexl('#b9bdc0'); save('steel_galvanized', S, grade(c, '#b9bdc0', 0), nrm(n), np.clip(.43 + .05 * g + .03 * f, .15, 1), None, 1.)
 @recipe
 def steel_black():
-    N, S = 1024, .6; p = noise(N, 90, 420, 1, .4); m = noise(N, 2, 20, 2); c = np.exp(.03 * m + .02 * p)[..., None] * hexl('#242527'); save('steel_black', S, c, h2n(p * 7e-6, S / N), np.clip(.5 + .03 * m + .03 * p, 0, 1), None, 0.)     # powder coat
+    N, S = 1024, .6; p = noise(N, 90, 420, 1, .4); m = noise(N, 2, 20, 2); c = np.exp(.012 * m + .015 * p)[..., None] * hexl('#242527'); save('steel_black', S, c, h2n(p * 7e-6, S / N), np.clip(.5 + .003 * m + .012 * p, 0, 1), None, 0., ormL=.2)     # powder coat
 def smudged(name, hx, rough, k, seed, brush=0.):
-    N, S = 1024, .5; m = noise(N, 3, 40, seed, 1.1); f = noise(N, 60, 512, seed + 1, .3); a = noise(N, 20, 512, seed + 2, .1, .012, 1) * brush; save(name, S, None, h2n(f * 2e-7 + a * 1e-6, S / N) if brush else None, np.clip(rough * np.exp(k * m + k * .3 * f + .25 * a), .03, 1), None, 1., color=hx)
+    N, S = 1024, .5; m = noise(N, 3, 40, seed, 1.1); f = noise(N, 60, 512, seed + 1, .3); a = noise(N, 20, 512, seed + 2, .1, .012, 1) * brush; save(name, S, None, h2n(f * 2e-7 + a * 1e-6, S / N) if brush else None, np.clip(rough * np.exp(k * m + k * .3 * f + .05 * a), .03, 1), None, 1., color=hx, ormL=.2)
 @recipe
-def brass(): smudged('brass', '#e3c485', .24, .16, 1, .6)
+def brass(): smudged('brass', '#e3c485', .24, .003, 1, .5)
 @recipe
-def copper(): smudged('copper', '#e6a98c', .24, .18, 5, .5)
+def copper(): smudged('copper', '#e6a98c', .24, .004, 5, .4)
 @recipe
-def chrome(): smudged('chrome', '#d6d8da', .055, .28, 9)
+def chrome(): smudged('chrome', '#d6d8da', .055, .12, 9)
 
 # ---------- plain
-def plain(name, hx, rough, tint=False, peel=0., k=.05, seed=1, **x):
+def plain(name, hx, rough, tint=False, peel=0., k=.008, seed=1, **x):
     N, S = 512, .5; m = noise(N, 3, 30, seed, 1.); p = noise(N, 60, 250, seed + 1, .4)
     if tint: x['color'] = '#e7e7e7'                                              # no colour map: the tint is the colour, this is only the untinted default
     else: x['color'] = hx
-    save(name, S, None, h2n(p * peel, S / N) if peel else None, np.clip(rough * np.exp(k * m + .4 * k * p), .03, 1), None, 0., tint=tint, **x)
+    save(name, S, None, h2n(p * peel, S / N) if peel else None, np.clip(rough * np.exp(k * m + .4 * k * p), .03, 1), None, 0., tint=tint, ormL=.2, **x)
 @recipe
-def ceramic_white(): plain('ceramic_white', '#efeeea', .09, k=.15)
+def ceramic_white(): plain('ceramic_white', '#efeeea', .09, k=.03)
 @recipe
 def plastic_white(): plain('plastic_white', '#e6e6e3', .38, peel=4e-6)
 @recipe
-def plastic_black(): plain('plastic_black', '#1d1d1f', .42, peel=5e-6, k=.08)
+def plastic_black(): plain('plastic_black', '#1d1d1f', .42, peel=5e-6)
 @recipe
 def rubber_black(): plain('rubber_black', '#1c1c1c', .85, peel=8e-6)
 @recipe
 def paint_satin(): plain('paint_satin', None, .38, True, 6e-6)
 @recipe
-def paint_matte(): plain('paint_matte', None, .82, True, 8e-6, .03)
+def paint_matte(): plain('paint_matte', None, .82, True, 8e-6)
 @recipe
-def enamel(): plain('enamel', None, .13, True, 2e-6, .12)
+def enamel(): plain('enamel', None, .13, True, 2e-6, .02)
 @recipe
-def paper(): plain('paper', None, .9, True, 1.2e-5, .02)
+def paper(): plain('paper', None, .9, True, 1.2e-5)
 
 # ---------- cloth (all tintable ones are neutral; sheen gives the soft edge light)
 def cloth(name, src, size, rough=.92, con=1., nk=1., sheen=.4, N=1024, rot=False, **x): photo(name, src, size, None, rough, N=N, rot=rot, con=con, nk=nk, flatten=.95, sig=.08, tint=True, sheen=sheen, **x)
@@ -212,10 +198,10 @@ def wicker(): photo('wicker', 'acg:Wicker010A', .24, '#b08a58', .62, N=1024, sat
 @recipe
 def knit():
     # chunky stockinette, 24 x 32 stitches in 0.24 m: two plied yarns lean together into each V
-    N, S = 1024, .24; nx, ny = 24, 32; u, v = grid(N); r = np.random.default_rng(3); wx = .10 * noise(N, 2, 9, 1); wy = .10 * noise(N, 2, 9, 2); X = u * nx + wx; Y = -v * ny + wy; h = np.full((N, N), -1., F); fib = np.zeros((N, N), F); idm = np.zeros((N, N), np.int32); fx = X - np.floor(X)
+    N, S = 1024, .24; nx, ny = 24, 32; u, v = grid(N); r = np.random.default_rng(3); wx = .05 * noise(N, 2, 9, 1); wy = .06 * noise(N, 2, 9, 2); X = u * nx + wx; Y = -v * ny + wy; h = np.full((N, N), -1., F); fib = np.zeros((N, N), F); idm = np.zeros((N, N), np.int32); fx = X - np.floor(X)
     for side in (-1, 1):
         for k in (-1, 0, 1):
-            j = np.floor(Y) + k; dy = Y - j - .5; cx = fx - (.5 + side * (.245 + .21 * dy)); q = 1 - np.abs(dy / 1.02) ** 2.6 - np.abs(cx / .235) ** 2.1; hh = np.sqrt(np.clip(q, 0, 1)) * (1 - .30 * dy); ok = hh > h                       # each leg leans out; its foot lies over the one below
+            j = np.floor(Y) + k; dy = Y - j - .5; cx = fx - (.5 + side * (.25 + .17 * dy)); q = 1 - np.abs(dy / .98) ** 2.4 - np.abs(cx / .215) ** 2.1; hh = np.sqrt(np.clip(q, 0, 1)) * (1 - .30 * dy); ok = hh > h                       # each leg leans out; its foot lies over the one below
             tw = np.sin((dy * 1.5 + cx * 4.5 * side) * 2 * np.pi * 1.3); h = np.where(ok, hh, h); fib = np.where(ok, tw, fib); idm = np.where(ok, ((np.floor(X).astype(int) % nx) * 2 + (side + 1) // 2) * ny + (j.astype(int) % ny), idm)
     h = np.clip(h, 0, 1.3) / 1.2; f = noise(N, 90, 512, 4, .3); f2 = noise(N, 60, 500, 6, .4, 1, .25); t = r.normal(0, 1, 2 * nx * ny).astype(F)[idm]; H = blur(h + .10 * fib * h + .035 * f * h + .03 * f2, .9) * .0028
     c = np.exp(-.9 * (1 - h) ** 2 + .05 * fib * h + .05 * f + .035 * t + .04 * f2); save('knit', S, grade(np.repeat(c[..., None], 3, -1), T80, 0, con=.8, sat=0), nscale(h2n(H, S / N), .75), np.full((N, N), .97, F), np.clip(.45 + .6 * h, 0, 1), 0., tint=True, sheen=.5)
@@ -312,7 +298,7 @@ def ground_rock(): ground('ground_rock', 'ph:rock_face_03', 2.7, '#837d74', .88,
 @recipe
 def ground_pebbles(): ground('ground_pebbles', 'ph:ganges_river_pebbles', 2.16, '#827b71', .7, con=.95)
 @recipe
-def ground_snow(): ground('ground_snow', 'acg:Snow010A', 2.0, '#eceff3', .62, sat=.15, con=.6, flatten=.9)
+def ground_snow(): ground('ground_snow', 'acg:Snow010A', 2.0, [.859] * 3, .62, sat=0, con=.6, flatten=.9)
 @recipe
 def ground_mud(): ground('ground_mud', 'ph:brown_mud', 1.3, '#58483a', .62, sat=1.2, rk=1.4)
 @recipe

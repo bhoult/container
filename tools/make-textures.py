@@ -98,17 +98,19 @@ def measure(f):
 def remeasure():
     for f in sorted(OUT.glob('*/set.json')):
         i = json.loads(f.read_text()); m = f.parent / 'color.ktx2'; a = measure(m) if m.exists() else [round(float(x), 4) for x in hexl(i['color'])]
-        if a != i['avg']: print(f.parent.name, i['avg'], '->', a, flush=True); i['avg'] = a; f.write_text(json.dumps(i) + '\n')
-def save(name, size_m, c=None, n=None, r=.5, ao=None, m=0., N=None, tint=False, enc=None, ormN=None, nN=None, ormE=False, **extra):
-    d = OUT / name; d.mkdir(parents=True, exist_ok=True); info = dict(size_m=size_m, tintable=tint)
-    for f in d.glob('*.ktx2'): f.unlink()
+        if a != i['avg']: print(f.parent.name, i['avg'], '->', a, flush=True); i['avg'] = a; t = f.with_name('.set.json'); t.write_text(json.dumps(i) + '\n'); os.replace(t, f)
+def save(name, size_m, c=None, n=None, r=.5, ao=None, m=0., N=None, tint=False, enc=None, ormN=None, nN=None, ormE=False, ormL=1.5, **extra):
+    d = OUT / name; d.mkdir(parents=True, exist_ok=True); info = dict(size_m=size_m, tintable=tint); made = {'set.json'}   # others are reading: a map is replaced by renaming, and dropped only at the end
+    if n is not None:                                                             # very fine relief is less than one step of an 8-bit normal map and turns leathery: store it stronger, and set normalScale to undo it
+        q = float(np.sqrt((n[..., :2].astype(np.float64) ** 2).sum(-1).mean()))
+        if 0 < q < .03: g = min(20, .09 / q); n = nscale(n, g); info['normalScale'] = round(1 / g, 3)
     with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
         def put(k, a, kind, uastc):
             p = f'{tmp}/{k}.png'; Image.fromarray(np.clip(np.flipud(a) * 255 + .5 + dither(a.shape), 0, 255).astype(np.uint8)).save(p, compress_level=1)
             args = ['--t2', '--genmipmap', '--threads', '4', '--assign_oetf', 'srgb' if kind == 'c' else 'linear', '--assign_primaries', 'bt709' if kind == 'c' else 'none']
             if kind == 'n': args += ['--normalize']
-            args += ['--encode', 'uastc', '--uastc_quality', '1', '--uastc_rdo_l', {'n': '2.0', 'c': '0.75', 'd': '2.0'}[kind], '--zcmp', '18'] if uastc else ['--encode', 'etc1s', '--clevel', '2', '--qlevel', '220']
-            subprocess.run([str(TOKTX), *args, str(d / f'.{k}.ktx2'), p], check=True, stdout=subprocess.DEVNULL); os.replace(d / f'.{k}.ktx2', d / f'{k}.ktx2')
+            args += ['--encode', 'uastc', '--uastc_quality', '1', '--uastc_rdo_l', {'n': '.3' if 'normalScale' in info else '2.0', 'c': '0.75', 'd': str(ormL)}[kind], '--zcmp', '18'] if uastc else ['--encode', 'etc1s', '--clevel', '2', '--qlevel', '220']
+            subprocess.run([str(TOKTX), *args, str(d / f'.{k}.ktx2'), p], check=True, stdout=subprocess.DEVNULL); os.replace(d / f'.{k}.ktx2', d / f'{k}.ktx2'); made.add(f'{k}.ktx2')
         if c is not None: put('color', l2s(c), 'c', enc == 'u'); info['avg'] = measure(d / 'color.ktx2')
         if n is not None: put('normal', (nrm(resize(n, nN, nN)) if nN and nN != n.shape[0] else n) * .5 + .5, 'n', True)
         R = r if isinstance(r, np.ndarray) else None; M = m if isinstance(m, np.ndarray) else None
@@ -117,7 +119,7 @@ def save(name, size_m, c=None, n=None, r=.5, ao=None, m=0., N=None, tint=False, 
             o = np.stack([f(ao, 1), f(R, r if R is None else 0), f(M, m if M is None else 0)], -1); w = ormN or min(q, 1024); put('orm', np.clip(resize(o.astype(F), w, w), 0, 1), 'd', not ormE)
     info['rough'] = round(float(np.mean(r)), 3); info['metal'] = round(float(np.mean(m)), 3); info.update(extra)
     if 'avg' not in info: info['avg'] = [round(float(x), 4) for x in hexl(info['color'])]
-    (d / 'set.json').write_text(json.dumps(info) + '\n'); kb = sum(f.stat().st_size for f in d.iterdir()) // 1024
+    (d / '.set.json').write_text(json.dumps(info) + '\n'); os.replace(d / '.set.json', d / 'set.json'); [f.unlink() for f in d.iterdir() if f.name not in made]; kb = sum(f.stat().st_size for f in d.iterdir()) // 1024
     if PREVIEW and c is not None: prev(name, size_m, c, n if n is not None else flat(c.shape[0]), r)
     print(f'{name}: {size_m} m, {kb} KB', flush=True)
 def dither(shape): return (np.random.default_rng(1).random(shape) - .5).astype(F) * .9

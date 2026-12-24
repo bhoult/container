@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { initLoaders, asset } from '../engine-assets';
 import { loadLibrary, libraryReady, libMaterial } from '../engine/library';
-const q = new URLSearchParams(location.search); const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.35; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.append(r.domElement);
+const q = new URLSearchParams(location.search); const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = Number(q.get('exp') || 0.8); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.append(r.domElement);
 initLoaders(r); const idx = await loadLibrary(); const names = q.get('s') ? q.get('s')!.split(',') : Object.keys(idx); const view = q.get('view') || 'both';
 const env = await new HDRLoader().loadAsync(asset('sky/_studio.hdr')); env.mapping = THREE.EquirectangularReflectionMapping;
 const metres = (g: THREE.BufferGeometry, u: number, v: number) => { const a = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return g; };
@@ -20,5 +20,5 @@ const views = names.map(n => {
   return { s, c, n };
 }); await libraryReady();
 const cols = Number(q.get('cols')) || Math.ceil(Math.sqrt(names.length * innerWidth / innerHeight)), rows = Math.ceil(names.length / cols), W = innerWidth / cols, H = innerHeight / rows; r.setScissorTest(true);
-views.forEach((v, i) => { const x = (i % cols) * W, y = Math.floor(i / cols) * H; r.setViewport(x, innerHeight - y - H, W - 2, H - 2); r.setScissor(x, innerHeight - y - H, W - 2, H - 2); v.c.aspect = W / H; v.c.updateProjectionMatrix(); r.render(v.s, v.c); const d = document.createElement('div'); d.className = 't'; d.style.left = x + 'px'; d.style.top = y + 'px'; d.textContent = `${v.n} ${idx[v.n]?.size_m ?? '?'} m`; document.body.append(d); });
+for (const pass of [0, 1]) views.forEach((v, i) => { const x = (i % cols) * W, y = Math.floor(i / cols) * H; r.setViewport(x, innerHeight - y - H, W - 2, H - 2); r.setScissor(x, innerHeight - y - H, W - 2, H - 2); v.c.aspect = W / H; v.c.updateProjectionMatrix(); r.render(v.s, v.c); if (!pass) return; /* drawn twice: the driver may drop the first draw of a material */ const d = document.createElement('div'); d.className = 't'; d.style.left = x + 'px'; d.style.top = y + 'px'; d.textContent = `${v.n} ${idx[v.n]?.size_m ?? '?'} m`; document.body.append(d); });
 (window as any).__ready = true;
