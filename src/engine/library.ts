@@ -23,7 +23,7 @@ export function libMaterial(set: string, tint?: string): THREE.MeshPhysicalMater
   if (tint && s.tintable && s.maps.color) { const [r, g, b] = s.avg; m.color.setRGB(col.r / Math.max(r, 0.05), col.g / Math.max(g, 0.05), col.b / Math.max(b, 0.05)); } // the map only varies the tint: on average the surface has exactly the design's colour (may exceed 1; lighting.ts caps the product)
   m.roughness = s.maps.orm ? 1 : s.rough; m.metalness = s.maps.orm ? 1 : s.metal; if (s.normalScale) m.normalScale.setScalar(s.normalScale);
   if (s.sheen) { m.sheen = s.sheen; m.sheenRoughness = 0.6; m.sheenColor.copy(col).lerp(new THREE.Color(1, 1, 1), 0.5); } if (s.clearcoat) { m.clearcoat = s.clearcoat; m.clearcoatRoughness = 0.15; }
-  const mat = m; const put = (file: string, f: (t: THREE.Texture) => void) => { pending.push(loadKTX2(`textures/${set}/${file}.ktx2`).then(t0 => { let t = t0; if (s.size_m !== 1) { t = t0.clone(); t.repeat.setScalar(1 / s.size_m); t.needsUpdate = true; } f(t); mat.needsUpdate = true; })); };
+  const mat = m; const put = (file: string, f: (t: THREE.Texture) => void) => { pending.push(loadKTX2(`textures/${set}/${file}.ktx2`).then(t0 => { if (t0.userData.standIn) cache.delete(key); /* the next home tries again */ let t = t0; if (s.size_m !== 1) { t = t0.clone(); t.repeat.setScalar(1 / s.size_m); t.needsUpdate = true; } f(t); mat.needsUpdate = true; })); };
   if (s.maps.color) put('color', t => { mat.map = t; }); if (s.maps.normal) put('normal', t => { mat.normalMap = t; });
   if (s.maps.orm) put('orm', t => { mat.roughnessMap = mat.metalnessMap = t; });
   return m;

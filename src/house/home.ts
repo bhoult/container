@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import init, { Home as Core } from '../wasm/core.js';
 import wasmUrl from '../wasm/core_bg.wasm?url';
-import { asset, loadGLB } from '../engine-assets';
+import { asset, fault, faults, loadGLB } from '../engine-assets';
 import { applyLibrary, libMaterial, libraryReady } from '../engine/library';
 import { lit, refreshMaterials, forgetMaterials, own, shared, SPOTS, type Owner, type RoomLight } from '../engine/lighting';
 import { notInProbes } from '../engine/probes';
@@ -19,26 +19,29 @@ import type { SkyLight } from '../world/sky';
 import type { Conditions, Ctx } from '../state';
 
 let wasm: Promise<unknown> | undefined; const text = new Map<string, Promise<string>>();
-const getText = (p: string) => { let t = text.get(p); if (!t) text.set(p, t = fetch(p).then(r => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.text(); })); return t; };
+const getText = (p: string) => { let t = text.get(p); if (!t) { text.set(p, t = fetch(p).then(r => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.text(); })); t.catch(() => { text.delete(p); }); } return t; };
 /** The wasm module on the main thread, initialised once. */
-export const wasmReady = () => wasm ??= init({ module_or_path: wasmUrl });
+export const wasmReady = () => wasm ??= init({ module_or_path: wasmUrl }).catch(e => { wasm = undefined; throw e; });
 export const designUrl = (id: string) => `${new URL('./', document.baseURI).href}designs/${id}.json`;
 type Mode = 0 | 1 | 2 | 3;
 
 export class Home {
-  group = new THREE.Group(); info!: HomeInfo; design!: any; rooms: RoomLight[] = []; movers: { node: THREE.Group; t: number; target: number }[] = []; fires: { p: THREE.Vector3; mesh?: THREE.Object3D; outdoor: boolean }[] = []; missing: string[] = []; hasLight = false; lightMs = 0;
+  group = new THREE.Group(); info!: HomeInfo; design!: any; rooms: RoomLight[] = []; movers: { node: THREE.Group; t: number; target: number }[] = []; fires: { p: THREE.Vector3; mesh?: THREE.Object3D; outdoor: boolean }[] = []; missing: string[] = []; /** false: something did not arrive while it loaded, so opening it again loads it afresh */ whole = true; hasLight = false; lightMs = 0;
   /** Exactly what went into the generator, for other wasm instances (collision). */
   source!: { design: string; sets: string; models: string };
   private ctx?: Ctx; private mats: Owner = new Set(); private lampsOut = { value: 0 }; private glow = new Glow(this.lampsOut); private mirrors = new Mirrors(); private veil!: Veil; private disposables: { dispose(): void }[] = [];
   private fire: FireLevel = { on: { value: 0 }, glow: { value: 0.3 }, time: shared.time, flicker: shared.flicker }; private fireAim = 0; private smokeLight = { value: new THREE.Color(0.3, 0.3, 0.3) }; private wind = { value: new THREE.Vector2(0.4, 0.15) }; private spinners: { o: THREE.Object3D; v: number; room: number }[] = [];
 
   static async load(id: string, progress: (f: number) => void = () => {}, ctx?: Ctx): Promise<Home> {
-    const h = new Home(); h.ctx = ctx; await wasmReady(); const [design, sets, models] = await Promise.all([getText(designUrl(id)), getText(asset('textures/index.json')), getText(asset('models/index.json'))]);
+    const h = new Home(), before = faults; try { await h.fill(id, progress, ctx); } catch (e) { h.dispose(); throw e; } h.whole = faults === before; return h;
+  }
+  private async fill(id: string, progress: (f: number) => void, ctx?: Ctx) {
+    const h = this; h.ctx = ctx; await wasmReady(); const [design, sets, models] = await Promise.all([getText(designUrl(id)), getText(asset('textures/index.json')), getText(asset('models/index.json'))]);
     h.design = JSON.parse(design); h.source = { design, sets, models }; const core = new Core(design, sets, models); h.info = JSON.parse(core.info()); progress(0.1);
     h.relate(JSON.parse(models)); own(h.mats); h.makeRooms(); h.structure(core.vertices(), core.indices()); core.free(); h.veil = new Veil(h.info.panes, shared.indoor); h.group.add(h.veil.mesh);
     const have = JSON.parse(models), names = [...new Set(h.info.items.map(i => i.m))], good = names.filter(n => have[n]); h.missing = names.filter(n => !have[n]); if (h.missing.length) console.warn(`no model yet: ${h.missing.join(', ')}`);
-    const light = h.startWorker(id, design, sets, models); let done = 0; const loaded = new Map<string, THREE.Object3D>(); await Promise.all(good.map(async n => { try { loaded.set(n, (await loadGLB(`models/${n}.glb`)).scene); } catch (e) { console.warn(`model ${n}: ${e}`); } progress(0.1 + 0.6 * ++done / good.length); }));
-    own(h.mats); h.info.items.forEach((it, i) => { const o = loaded.get(it.m); if (o) h.place(it, i, o, have[it.m]); }); own(null); await h.join(); await libraryReady(); refreshMaterials(); progress(0.85); await light; progress(1); return h;
+    const light = h.startWorker(id, design, sets, models); light.catch(() => {}); /* it is waited for further down */ let done = 0; const loaded = new Map<string, THREE.Object3D>(); await Promise.all(good.map(async n => { try { loaded.set(n, (await loadGLB(`models/${n}.glb`)).scene); } catch (e) { console.warn(`model ${n}: ${e}`); } progress(0.1 + 0.6 * ++done / good.length); }));
+    own(h.mats); h.info.items.forEach((it, i) => { const o = loaded.get(it.m); if (o) h.place(it, i, o, have[it.m]); }); own(null); await h.join(); await libraryReady(); refreshMaterials(); progress(0.85); await light; progress(1);
   }
   /** Which lamp belongs to which item (the generator lists them item by item), which doors lead outside. */
   private relate(models: any) {
@@ -47,7 +50,7 @@ export class Home {
   }
   private prx?: Promise<[string, ArrayBuffer][]>;
   /** The coarse models (.prx) of everything in this home, fetched once. Copy the buffers before transferring them. */
-  proxies() { const have = JSON.parse(this.source.models); return this.prx ??= Promise.all([...new Set(this.info.items.map(i => i.m))].filter(n => have[n]).map(async n => { const r = await fetch(asset(`models/${n}.prx`)); return r.ok ? [[n, await r.arrayBuffer()] as [string, ArrayBuffer]] : []; })).then(v => v.flat()); }
+  proxies() { const have = JSON.parse(this.source.models); return this.prx ??= Promise.all([...new Set(this.info.items.map(i => i.m))].filter(n => have[n]).map(async n => { try { const r = await fetch(asset(`models/${n}.prx`)); if (r.ok) return [[n, await r.arrayBuffer()] as [string, ArrayBuffer]]; if (r.status !== 404) throw new Error(String(r.status)); } catch (e) { console.warn(`coarse model ${n}: ${e}`); fault(); } return []; })).then(v => v.flat()); }
   private held = new Map<number, number>();
   /** Keep door `i` this far open (0 to 1), whoever stands near; null lets it go again. */
   hold(i: number, v: number | null) { if (v === null) this.held.delete(i); else this.held.set(i, v); }
@@ -145,8 +148,8 @@ export class Home {
   private worker!: Worker; private waiting?: (v: any) => void; private lmTex!: THREE.DataTexture; private fireTex!: THREE.DataTexture;
   private async startWorker(id: string, design: string, sets: string, models: string) {
     const [w, h] = this.info.atlas; const tex = () => { const t = new THREE.DataTexture(new Uint16Array(w * h * 4), w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }; this.lmTex = tex(); this.fireTex = tex(); (this.lmTex.image.data as Uint16Array).fill(0x3800);
-    const res = await fetch(asset(`bake/${id}.gib.gz`)); if (!res.ok) { console.warn(`no baked light for ${id}`); this.finer(); return; } const baked = await res.arrayBuffer(); const proxies = await this.proxies();
-    this.worker = new Worker(new URL('./light-worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = e => { if (e.data.type === 'finer') { if (e.data.message) console.warn('light:', e.data.message); this.finer(); return; } if (e.data.type === 'error') console.warn('light:', e.data.message); this.waiting?.(e.data); this.waiting = undefined; }; const r = await this.ask({ type: 'load', design, sets, models, baked, proxies }); this.hasLight = r.type === 'loaded'; if (!this.hasLight) this.finer();
+    const res = await fetch(asset(`bake/${id}.gib.gz`)); if (!res.ok) { if (res.status !== 404) throw new Error(`light of ${id}: ${res.status}`); console.warn(`no baked light for ${id}`); this.finer(); return; } const baked = await res.arrayBuffer(); const proxies = await this.proxies();
+    this.worker = new Worker(new URL('./light-worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = e => { if (e.data.type === 'finer') { if (e.data.message) console.warn('light:', e.data.message); this.finer(); return; } if (e.data.type === 'error') console.warn('light:', e.data.message); this.waiting?.(e.data); this.waiting = undefined; }; this.worker.onerror = e => { this.waiting?.({ type: 'error', message: e.message }); this.waiting = undefined; }; const r = await this.ask({ type: 'load', design, sets, models, baked, proxies }); this.hasLight = r.type === 'loaded'; if (!this.hasLight) { fault(); this.finer(); }
   }
   private ask(m: any): Promise<any> { return new Promise(res => { this.waiting = res; this.worker.postMessage(m); }); }
   private busy = false; private next?: SkyLight; private last?: SkyLight; private work: Promise<void> = Promise.resolve();
@@ -169,7 +172,7 @@ export class Home {
     for (const [r, q] of mean) r.probeLum.value = Math.max(1e-5, q[0] / q[1] * 0.886);
   }
   dispose() {
-    this.last = undefined; this.finer(); this.worker?.terminate(); for (const d of this.disposables) d.dispose(); this.veil.dispose(); this.mirrors.dispose(); this.glow.dispose(); this.group.traverse(o => notInProbes.delete(o));
+    this.last = undefined; this.finer(); this.worker?.terminate(); for (const d of this.disposables) d.dispose(); this.veil?.dispose(); this.mirrors.dispose(); this.glow.dispose(); this.group.traverse(o => notInProbes.delete(o));
     for (const r of this.rooms) { r.vol.forEach(v => v.value?.dispose()); (r.env?.userData as any)?.rt?.dispose(); } this.lmTex?.dispose(); this.fireTex?.dispose(); forgetMaterials(this.mats);
   }
 }

@@ -14,17 +14,20 @@ export function initLoaders(renderer: THREE.WebGLRenderer) {
   streamSetup({ all: navigator.webdriver && !new URLSearchParams(location.search).has('stream') }, renderer, ktx); // pictures and tests wait for the large sizes
   gltf = new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
 }
+/** How many downloads have failed so far. Failures are never kept: whoever asks again tries again, and a home that saw one while it loaded is loaded afresh when it is opened again (Home.whole). */
+export let faults = 0;
+export const fault = () => { faults++; };
 const glbCache = new Map<string, Promise<GLTF>>();
 /** Load a .glb once; callers clone what they need. Path is relative to public/assets. */
 export function loadGLB(path: string): Promise<GLTF> {
-  let p = glbCache.get(path); if (!p) glbCache.set(path, p = gltf!.loadAsync(asset(path))); return p;
+  let p = glbCache.get(path); if (!p) { glbCache.set(path, p = gltf!.loadAsync(asset(path))); p.catch(() => { fault(); glbCache.delete(path); }); } return p;
 }
 const texCache = new Map<string, Promise<THREE.Texture>>();
-/** Load a .ktx2 texture once, repeating, with anisotropy. It resolves with the small sizes; the large ones follow while it is drawn (engine/stream.ts). A broken file gives plain grey. */
+/** Load a .ktx2 texture once, repeating, with anisotropy. It resolves with the small sizes; the large ones follow while it is drawn (engine/stream.ts). A file that does not arrive gives plain grey (userData.standIn) until somebody asks for it again. */
 export function loadKTX2(path: string): Promise<THREE.Texture> {
   let p = texCache.get(path); if (p) return p; const url = asset(path), color = /color/.test(path);
   p = streamTexture(url, color).then(s => s ?? ktx!.loadAsync(url).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t as THREE.Texture; })).catch(e => {
-    if (!/^(textures|veg)\//.test(path)) throw e;
-    console.warn(`texture ${path}: ${e?.message ?? e}`); const t = new THREE.DataTexture(new Uint8Array(color ? [150, 145, 138, 255] : /normal|nrm/.test(path) ? [128, 128, 255, 255] : [255, 200, 0, 255]), 1, 1); if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+    fault(); texCache.delete(path); if (!/^(textures|veg)\//.test(path)) throw e;
+    console.warn(`texture ${path}: ${e?.message ?? e}`); const t = new THREE.DataTexture(new Uint8Array(color ? [150, 145, 138, 255] : /normal|nrm/.test(path) ? [128, 128, 255, 255] : [255, 200, 0, 255]), 1, 1); if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.userData.standIn = true; return t;
   }); texCache.set(path, p); return p;
 }

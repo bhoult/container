@@ -74,7 +74,7 @@ function make(list: (Opened | null)[], layers: number, url: string): StreamTextu
 
 const cache = new Map<string, Promise<THREE.Texture | null>>();
 /** One texture. Resolves as soon as it can be drawn. null: not a file for this path. `fine`: a larger first piece (colour). */
-export function streamTexture(url: string, fine: boolean): Promise<THREE.Texture | null> { let p = cache.get(url); if (!p) cache.set(url, p = open(url, fine).then(o => o && make([o], 0, url))); return p; }
+export function streamTexture(url: string, fine: boolean): Promise<THREE.Texture | null> { let p = cache.get(url); if (!p) { cache.set(url, p = open(url, fine).then(o => o && make([o], 0, url))); p.catch(() => { cache.delete(url); }); /* the next one tries again */ } return p; }
 /** Files of the same encoding as the layers of one array texture; larger ones are cut to the size of the smallest. `ok` tells which layers have a picture. null: none has. */
 export async function streamArray(urls: (string | null)[], fine: boolean): Promise<{ tex: THREE.Texture; ok: boolean[] } | null> {
   const list = await Promise.all(urls.map(u => u ? open(u, fine).catch(() => null) : null)), good = list.filter(o => o) as Opened[]; if (!good.length) return null; const w = Math.min(...good.map(o => o.p.i.w)), r = good[0].p;
