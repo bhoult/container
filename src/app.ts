@@ -36,11 +36,18 @@ export class App {
     const light = snap || newHome || newWorld || (['season', 'weather', 'hour', 'lamps', 'fire'] as const).some(k => s[k] !== before[k]);
     if (this.world && light) { await this.air.target(s, this.world, snap || newHome || newWorld); if (this.home) await this.home.relight(this.air.conditions.light); this.relit = true; } this.quality.apply(this.post);
     if (eye) { this.pinned = true; this.camera.position.set(...eye); this.camera.lookAt(...(look ?? [0, 1.5, 0])); this.camera.fov = fov ?? 50; this.camera.updateProjectionMatrix(); } else if (rest.mode) this.pinned = false;
-    if (snap || newHome) { await this.falling.prepare?.(); if (snap && s.wire) await (this.wire as WireLike).ready?.(); this.settle(); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
+    if (snap || newHome) { await this.falling.prepare?.(); if (snap && s.wire) await (this.wire as WireLike).ready?.(); await this.settle(snap); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
   }
   private swapWorld(w: WorldLike | null) { if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.world = w; if (w) this.scene.add(w.group); }
-  /** Bring reflections, exposure and moving things to rest at once. */
-  settle() { this.air.update(0); this.world?.update(0.016, this.air.conditions); this.home?.update(0.016, this.camera, this.air.conditions); if (this.home) for (let i = 0; i < 2; i++) { this.probes.request(this.home.rooms, this.camera.position); while (this.probes.pending) this.probes.step(this.scene); } this.post.snap(); for (let i = 0; i < 4; i++) this.frame(0.016); }
+  /** Bring reflections, exposure and moving things to rest. The graphics driver sometimes drops draws of a new material without an error; only a repeat a moment later is safe
+   *  (BRIEF.md, "Found on the way"), so the reflections are taken again: at once for pictures (`snap`), else little by little while the program runs. */
+  private async settle(snap: boolean) {
+    this.air.update(0); this.world?.update(0.016, this.air.conditions); this.home?.update(0.016, this.camera, this.air.conditions);
+    // compile the shaders in the background: the browser stays responsive
+    this.renderer.setRenderTarget(this.post.composer.inputBuffer); this.scene.updateMatrixWorld(); const ready = this.renderer.compileAsync(this.scene, this.camera); this.renderer.setRenderTarget(null); await ready;
+    const reflect = () => { if (!this.home) return; this.probes.request(this.home.rooms, this.camera.position); while (this.probes.pending) this.probes.step(this.scene); };
+    reflect(); if (snap) { await new Promise(f => setTimeout(f, 120)); reflect(); } else { this.relit = true; this.probeWait = 0; } this.post.snap(); for (let i = 0; i < 4; i++) this.frame(0.016);
+  }
   frame(dt: number) {
     this.frames++; this.renderer.info.reset(); shared.time.value += dt; this.quality.tick(dt, this.post); if (!this.pinned) this.director.update(dt); this.camera.updateMatrixWorld(); const moving = this.air.update(dt), c = this.air.conditions;
     if (moving && this.home) { void this.home.relight(c.light); this.relit = true; this.probeWait = 0; } if (this.relit && !moving && this.home && ++this.probeWait > 3) { this.probes.request(this.home.rooms, this.camera.position); this.relit = false; }

@@ -24,6 +24,6 @@ for (const n of names) {
   for (const d of dirs) { const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 200); cam.position.copy(c).addScaledVector(new THREE.Vector3(...d).normalize(), R / Math.sin(15 * Math.PI / 180) * 1.02); cam.lookAt(c); views.push({ s, c: cam }); }
 }
 label.textContent = text.join('\n'); const cols = Math.ceil(Math.sqrt(views.length * innerWidth / innerHeight / 1.2)), rows = Math.ceil(views.length / cols); r.setScissorTest(true); const W = innerWidth / cols, H = innerHeight / rows;
-// Twice: the graphics driver sometimes drops the very first draw of a new material, without an error (measured; compiling ahead does not help).
-for (let pass = 0; pass < 2; pass++) views.forEach((v, i) => { const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H; r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); v.c.aspect = W / H; if (v.c.aspect < 1) v.c.fov = 2 * Math.atan(Math.tan(15 * Math.PI / 180) / v.c.aspect) * 180 / Math.PI; v.c.updateProjectionMatrix(); r.render(v.s, v.c); });
+// Twice, a moment apart: the graphics driver sometimes drops draws of a new material, without an error; repeating at once is not enough (BRIEF.md, "Found on the way").
+for (let pass = 0; pass < 2; pass++) { if (pass) await new Promise(f => setTimeout(() => requestAnimationFrame(f), 100)); views.forEach((v, i) => { const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H; r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); v.c.aspect = W / H; if (v.c.aspect < 1) v.c.fov = 2 * Math.atan(Math.tan(15 * Math.PI / 180) / v.c.aspect) * 180 / Math.PI; v.c.updateProjectionMatrix(); r.render(v.s, v.c); }); }
 (window as any).__ready = true;

@@ -38,6 +38,8 @@ for (const t of root.listTextures()) {
   execFileSync(toktx, [...args, dst, src], { stdio: ['ignore', 'ignore', 'inherit'] }); t.setImage(new Uint8Array(readFileSync(dst))).setMimeType('image/ktx2').setURI(''); 
 }
 rmSync(tmp, { recursive: true, force: true }); if (!root.listTextures().length) basisu.dispose();
+// Quantising writes its offset and scale into the node that carries the mesh, which would move the pivot of a part that turns: give such a node its mesh as a child.
+for (const n of root.listNodes()) if (/^hinge_/.test(n.getName()) && n.getMesh()) { n.addChild(doc.createNode(`${n.getName().slice(6)}_mesh`).setMesh(n.getMesh())); n.setMesh(null); }
 await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 mkdirSync(dirname(out), { recursive: true }); await io.write(out, doc);
 const side = out.replace(/\.glb$/, '.json'); const meta = existsSync(side) ? JSON.parse(readFileSync(side, 'utf8')) : { name: basename(out, '.glb') };
