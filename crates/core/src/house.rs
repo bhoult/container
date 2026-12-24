@@ -32,7 +32,7 @@ pub struct RoomInfo { pub id: String, pub name: String, pub kind: String, pub ou
 #[derive(Serialize, Clone, Debug)]
 pub struct Pane { pub a: [f32; 3], pub b: [f32; 3], pub n: [f32; 3], pub room: i32, pub kind: String, pub entry: bool } // a pane or doorway in an outside wall: opposite corners, outward normal
 
-pub struct House { pub design: Design, pub b: Builder, pub atlas: (u32, u32), pub rooms: Vec<RoomInfo>, pub items: Vec<Placed>, pub lamps: Vec<Lamp>, pub panes: Vec<Pane>, pub ground: usize, pub lo: Vec3, pub hi: Vec3 }
+pub struct House { pub design: Design, pub lib: Library, pub b: Builder, pub atlas: (u32, u32), pub rooms: Vec<RoomInfo>, pub items: Vec<Placed>, pub lamps: Vec<Lamp>, pub panes: Vec<Pane>, pub ground: usize, pub lo: Vec3, pub hi: Vec3 }
 
 /// Local frame of a container side: `a` runs along world +X or +Z, outward normal `n`, outside plane at `plane`.
 #[derive(Clone, Copy)]
@@ -218,7 +218,7 @@ pub fn build(design: &Design, lib: &Library) -> House {
     for (i, r) in design.rooms.iter().enumerate() { let (f, c) = (design.room_floor(r), if r.outdoor { design.room_floor(r) + 2.5 } else { design.room_ceil(r) }); let mut q = r.rect; if !r.outdoor { let lv = design.container(&r.c).map_or(0.0, |c| c.y); let mut bb = [f32::MAX, f32::MAX, f32::MIN, f32::MIN]; for k in design.containers.iter().filter(|k| (k.y - lv).abs() < 0.1) { let a = [q[0].max(k.x + INSET), q[1].max(k.z + INSET), q[2].min(k.x1() - INSET), q[3].min(k.z1() - INSET)]; if a[2] > a[0] && a[3] > a[1] { bb = [bb[0].min(a[0]), bb[1].min(a[1]), bb[2].max(a[2]), bb[3].max(a[3])]; } } if bb[0] < bb[2] { q = bb; } } let n = |a: f32, b: f32, s: f32| (((b - a - 0.12) / s).ceil() as u32 + 1).clamp(2, 24); let s = if r.outdoor { 0.8 } else { 0.45 }; let _ = i; g.rooms.push(RoomInfo { id: r.id.clone(), name: r.name.clone(), kind: r.kind.clone(), outdoor: r.outdoor, lo: [q[0], f, q[1]], hi: [q[2], c, q[3]], grid: [n(q[0], q[2], s), n(f, c, 0.42), n(q[1], q[3], s)] }); }
     for i in 0..design.containers.len() { g.shell(i); g.insides(i); } g.floors(); g.partitions(); g.windows(); g.decks(); g.roofs(); g.cladding();
     let (mut lo, mut hi) = (Vec3::MAX, Vec3::MIN); for c in &design.containers { lo = lo.min(Vec3::new(c.x, 0.0, c.z)); hi = hi.max(Vec3::new(c.x1(), c.y + H, c.z1())); } for d in &design.decks { lo = lo.min(Vec3::new(d.rect[0], 0.0, d.rect[1])); hi = hi.max(Vec3::new(d.rect[2], d.y, d.rect[3])); } let ground = g.ground(lo, hi);
-    let (items, lamps) = place(&g); let atlas = g.b.pack(); House { design: design.clone(), atlas, rooms: g.rooms, panes: g.panes, b: g.b, items, lamps, ground, lo, hi }
+    let (items, lamps) = place(&g); let atlas = g.b.pack(); House { design: design.clone(), lib: Library { sets: lib.sets.clone(), ..Default::default() }, atlas, rooms: g.rooms, panes: g.panes, b: g.b, items, lamps, ground, lo, hi }
 }
 /// World matrices for the items, the generated hardware, and the lamps they carry.
 fn place(g: &Gen) -> (Vec<Placed>, Vec<Lamp>) {

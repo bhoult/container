@@ -8,7 +8,7 @@ use glam::Vec3;
 use std::f32::consts::PI;
 
 /// Raise when the baker's results change, so that old light files are made again.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 pub const TEXEL: usize = 15; // sky[6], sky colour[3], lamps[3], fire[3]
 pub const PROBE: usize = 51; // sky[6] x sh[4], sky colour[3], lamps rgb x sh[4], fire rgb x sh[4]
 const LUX: f32 = 1.0 / 15000.0;
@@ -40,15 +40,29 @@ struct Light { p: Vec3, dir: Vec3, i: Vec3, cone: f32, fire: bool, r: f32, stop:
 pub struct TriData { pub n: Vec3, pub albedo: Vec3, pub chart: i32 }
 pub struct Scene { pub bvh: Bvh, pub tris: Vec<TriData>, pub geo: Vec<[Vec3; 3]>, lights: Vec<Light>, portals: Vec<Portal>, pub arch: usize }
 
-/// A coarse coloured model, from the .prx files the packer writes.
-pub struct Proxy { pub v: Vec<Vec3>, pub t: Vec<[u32; 3]>, pub c: Vec<[u8; 4]> }
-impl Proxy { pub fn parse(b: &[u8]) -> Option<Proxy> { let u = |i: usize| b.get(i..i + 4).map(|s| u32::from_le_bytes(s.try_into().unwrap())); let f = |i: usize| f32::from_bits(u(i).unwrap_or(0)); if u(0)? != 0x31585250 { return None; } let (nv, nt) = (u(4)? as usize, u(8)? as usize); if b.len() < 12 + nv * 12 + nt * 16 { return None; } let ti = 12 + nv * 12; let ci = ti + nt * 12; Some(Proxy { v: (0..nv).map(|i| Vec3::new(f(12 + i * 12), f(16 + i * 12), f(20 + i * 12))).collect(), t: (0..nt).map(|i| [u(ti + i * 12).unwrap(), u(ti + i * 12 + 4).unwrap(), u(ti + i * 12 + 8).unwrap()]).collect(), c: (0..nt).map(|i| b[ci + i * 4..ci + i * 4 + 4].try_into().unwrap()).collect() }) } }
+/// A coarse coloured model, from the .prx files the packer writes: vertices, triangles, their colour and kind, and (newer files) the name of each one's material.
+pub struct Proxy { pub v: Vec<Vec3>, pub t: Vec<[u32; 3]>, pub c: Vec<[u8; 4]>, pub names: Vec<String>, pub mat: Vec<u8> }
+impl Proxy {
+    pub fn empty() -> Proxy { Proxy { v: vec![], t: vec![], c: vec![], names: vec![], mat: vec![] } }
+    pub fn parse(b: &[u8]) -> Option<Proxy> {
+        let u = |i: usize| b.get(i..i + 4).map(|s| u32::from_le_bytes(s.try_into().unwrap())); let f = |i: usize| f32::from_bits(u(i).unwrap_or(0)); if u(0)? != 0x31585250 { return None; } let (nv, nt) = (u(4)? as usize, u(8)? as usize); if b.len() < 12 + nv * 12 + nt * 16 { return None; } let ti = 12 + nv * 12; let ci = ti + nt * 12; let mi = ci + nt * 4;
+        let (names, mat) = (|| { if u(mi)? != 0x5354_414d { return None; } let n = u(mi + 4)? as usize; let names: Vec<String> = serde_json::from_slice(b.get(mi + 8..mi + 8 + n)?).ok()?; Some((names, b.get(mi + 8 + n..mi + 8 + n + nt)?.to_vec())) })().unwrap_or_default();
+        Some(Proxy { v: (0..nv).map(|i| Vec3::new(f(12 + i * 12), f(16 + i * 12), f(20 + i * 12))).collect(), t: (0..nt).map(|i| [u(ti + i * 12).unwrap(), u(ti + i * 12 + 4).unwrap(), u(ti + i * 12 + 8).unwrap()]).collect(), c: (0..nt).map(|i| b[ci + i * 4..ci + i * 4 + 4].try_into().unwrap()).collect(), names, mat })
+    }
+    /// The colour each material has on an item with these tints; None where the file's own triangle colours count.
+    fn colours(&self, lib: &Library, tint: &std::collections::BTreeMap<String, String>) -> Vec<Option<Vec3>> {
+        self.names.iter().map(|n| { let (kind, slot) = n.split_once('@').map_or((n.as_str(), None), |(k, s)| (k, Some(s.split('.').next().unwrap_or(s)))); let t = slot.and_then(|s| tint.get(s)).cloned(); match kind.strip_prefix("lib_") { Some(set) => { let set = set.split('.').next().unwrap_or(set); lib.sets.contains_key(set).then(|| lib.albedo(&crate::spec::Finish { set: set.into(), tint: t })) } None => t.map(|t| hex(&t).min(Vec3::splat(0.85))) } }).collect()
+    }
+}
 
 impl Scene {
     pub fn new(h: &House, proxies: &std::collections::HashMap<String, Proxy>) -> Scene {
         let mut geo = vec![]; let mut tris = vec![]; let mut add = |p: [Vec3; 3], albedo: Vec3, chart: i32| { let n = (p[1] - p[0]).cross(p[2] - p[0]); if n.length_squared() > 1e-14 { geo.push(p); tris.push(TriData { n: n.normalize(), albedo, chart }); } };
         for o in &h.b.occ { if o.chart >= -1 { add(o.p, o.albedo, o.chart); } else if h.b.movers[(-2 - o.chart) as usize].rest < 0.5 { add(o.p, o.albedo, -1); } } let arch = h.b.occ.len();
-        for it in &h.items { let Some(px) = proxies.get(&it.m) else { continue }; let m = glam::Mat4::from_cols_array(&it.mat); let flip = m.determinant() < 0.0; let v: Vec<Vec3> = px.v.iter().map(|&p| m.transform_point3(p)).collect(); for (t, c) in px.t.iter().zip(&px.c) { if c[3] == 2 { continue; } let g = |i: usize| (c[i] as f32 / 255.0).powf(2.2); let p = [v[t[0] as usize], v[t[1] as usize], v[t[2] as usize]]; add(if flip { [p[0], p[2], p[1]] } else { p }, Vec3::new(g(0), g(1), g(2)).min(Vec3::splat(0.85)), -1); } }
+        for it in &h.items {
+            let Some(px) = proxies.get(&it.m) else { continue }; let m = glam::Mat4::from_cols_array(&it.mat); let flip = m.determinant() < 0.0; let v: Vec<Vec3> = px.v.iter().map(|&p| m.transform_point3(p)).collect(); let cols = px.colours(&h.lib, &it.tint);
+            for (i, (t, c)) in px.t.iter().zip(&px.c).enumerate() { if c[3] == 2 { continue; } let g = |i: usize| (c[i] as f32 / 255.0).powf(2.2); let al = px.mat.get(i).and_then(|k| cols.get(*k as usize).copied().flatten()).unwrap_or(Vec3::new(g(0), g(1), g(2))); let p = [v[t[0] as usize], v[t[1] as usize], v[t[2] as usize]]; add(if flip { [p[0], p[2], p[1]] } else { p }, al.min(Vec3::splat(0.85)), -1); }
+        }
         let lights = h.lamps.iter().map(|l| { let c = kelvin(l.k); let half = l.cone.to_radians(); let solid = if l.cone > 0.0 { 2.0 * PI * (1.0 - half.cos()) * 1.25 } else { 4.0 * PI }; Light { p: l.p.into(), dir: Vec3::from(l.dir), i: c * l.lm * LUX / solid, cone: half, fire: l.fire, r: if l.fire { 0.16 } else { 0.05 }, stop: if l.fire { 0.4 } else { 0.1 } } }).collect();
         let portals = h.panes.iter().take(MAXP).filter_map(|p| { let (a, b) = (Vec3::from(p.a), Vec3::from(p.b)); let v = Vec3::Y * (b.y - a.y); let u = b - a - v; let area = u.length() * v.length(); (area > 1e-3).then(|| Portal { o: a, u, v, n: p.n.into(), area, mid: (a + b) / 2.0 }) }).collect();
         Scene { bvh: Bvh::build(&geo), tris, geo, lights, portals, arch }
@@ -152,28 +166,32 @@ pub fn clean(h: &House, data: &mut [f32], var: &[[f32; 3]], t: &Texels) {
 /// Give probes that sit inside furniture or walls the average of their good neighbours.
 pub fn clean_probes(h: &House, d: &mut [f32]) { let mut base = 0; for r in &h.rooms { let g = r.grid.map(|v| v as i32); let id = |x: i32, y: i32, z: i32| base + ((z * g[1] + y) * g[0] + x) as usize; for _ in 0..6 { let mut fill = vec![]; for z in 0..g[2] { for y in 0..g[1] { for x in 0..g[0] { let a = id(x, y, z); if !d[a * PROBE].is_nan() { continue; } let mut s = [0f32; PROBE]; let mut n = 0.0; for (dx, dy, dz) in [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)] { let (p, q, t) = (x + dx, y + dy, z + dz); if p < 0 || q < 0 || t < 0 || p >= g[0] || q >= g[1] || t >= g[2] { continue; } let b = id(p, q, t); if !d[b * PROBE].is_nan() { let w = if dy == 1 { 3.0 } else { 1.0 }; for i in 0..PROBE { s[i] += d[b * PROBE + i] * w; } n += w; } } if n > 0.0 { fill.push((a, s.map(|v| v / n))); } } } } if fill.is_empty() { break; } for (a, s) in fill { d[a * PROBE..(a + 1) * PROBE].copy_from_slice(&s); } } base += (g[0] * g[1] * g[2]) as usize; } for v in d.iter_mut() { if !v.is_finite() { *v = 0.0; } } }
 
-// ---- file: "GIB2", atlas w, h, probe count, key; then per chart and layer a scale (f32) and the texels as square roots in 11 bits; then the probes as half floats.
+// ---- file: "GIB2", atlas w, h, probe count, key; then per chart and layer a scale (f32) and the texels as square roots in 10 bits; then the probes as half floats.
 // Everything is stored as differences from the neighbours, small ones as small numbers, high and low bytes apart: that packs to a third of plain half floats.
 pub fn half(v: f32) -> u16 { let b = v.to_bits(); let s = (b >> 16 & 0x8000) as u16; let e = (b >> 23 & 255) as i32 - 112; let m = b >> 13 & 0x3ff; if e <= 0 { if e < -10 { return s; } let m = (b & 0x7fffff | 0x800000) >> (14 - e); return s | m as u16; } if e >= 31 { return s | 0x7bff; } s | (e as u16) << 10 | m as u16 }
 pub fn unhalf(h: u16) -> f32 { let s = ((h & 0x8000) as u32) << 16; let e = (h >> 10 & 31) as u32; let m = (h & 0x3ff) as u32; if e == 0 { let v = m as f32 * 5.960_464_5e-8; return f32::from_bits(v.to_bits() | s); } f32::from_bits(s | (e + 112) << 23 | m << 13) }
 /// A fingerprint of the geometry, to refuse a bake made for an older version of the design.
 pub fn key(h: &House) -> u32 { let mut k = 2166136261u32; let mut f = |v: u32| { k = (k ^ v).wrapping_mul(16777619); }; f(h.atlas.0); f(h.atlas.1); for c in &h.b.charts { for v in [c.o.x, c.o.y, c.o.z, c.w, c.h] { f((v * 500.0).round() as i32 as u32); } } for r in &h.rooms { for g in r.grid { f(g); } } k }
-const Q: f32 = 2047.0;
-/// Turn a w-wide picture of small numbers into differences from what its left and upper neighbours suggest, and back.
-fn pack(v: &[i32], w: usize, out: &mut Vec<u16>) { for i in 0..v.len() { let (l, u) = (i % w > 0, i >= w); let g = match (l, u) { (true, true) => v[i - 1] + v[i - w] - v[i - w - 1], (true, false) => v[i - 1], (false, true) => v[i - w], _ => 0 }; let d = v[i] - g; out.push(((d << 1) ^ (d >> 31)) as u16); } }
-fn unpack(src: &[u8], at: usize, total: usize, n: usize, w: usize) -> Vec<i32> { let mut v = vec![0i32; n]; for i in 0..n { let z = ((src[at + i] as u32) << 8 | src[total + at + i] as u32) as i32; let d = (z >> 1) ^ -(z & 1); let (l, u) = (i % w > 0, i >= w); let g = match (l, u) { (true, true) => v[i - 1] + v[i - w] - v[i - w - 1], (true, false) => v[i - 1], (false, true) => v[i - w], _ => 0 }; v[i] = d + g; } v }
+const Q: f32 = 1023.0;
+/// Second and third colour layers are stored as differences from the first: they share its pattern, noise included.
+const fn follows(k: usize) -> bool { k > 6 && k % 3 != 0 }
+/// What the neighbours to the left and above suggest for a texel: a flat slope, or the nearer one at an edge.
+fn guess(v: &[i32], i: usize, w: usize) -> i32 { match (i % w > 0, i >= w) { (true, true) => { let (l, u, c) = (v[i - 1], v[i - w], v[i - w - 1]); if c >= l.max(u) { l.min(u) } else if c <= l.min(u) { l.max(u) } else { l + u - c } } (true, false) => v[i - 1], (false, true) => v[i - w], _ => 0 } }
+/// Store a w-wide picture of whole numbers as differences from those guesses, and back.
+fn pack(v: &[i32], w: usize, out: &mut Vec<u16>) { for i in 0..v.len() { let d = v[i] - guess(v, i, w); out.push(((d << 1) ^ (d >> 31)) as u16); } }
+fn unpack(src: &[u8], at: usize, total: usize, n: usize, w: usize) -> Vec<i32> { let mut v = vec![0i32; n]; for i in 0..n { let z = ((src[at + i] as u32) << 8 | src[total + at + i] as u32) as i32; v[i] = ((z >> 1) ^ -(z & 1)) + guess(&v, i, w); } v }
 fn planar(o: &mut Vec<u8>, v: &[u16]) { o.extend(v.iter().map(|x| (x >> 8) as u8)); o.extend(v.iter().map(|x| *x as u8)); }
 pub fn save(h: &House, tex: &[f32], prb: &[f32]) -> Vec<u8> {
-    let mut o = b"GIB2".to_vec(); let np = prb.len() / PROBE; let w = h.atlas.0 as usize; for v in [h.atlas.0, h.atlas.1, np as u32, key(h)] { o.extend(v.to_le_bytes()); } let mut q = vec![];
-    for k in 0..TEXEL { for c in &h.b.charts { let (tw, th) = (c.tw as usize, c.th as usize); let v: Vec<f32> = (0..tw * th).map(|i| tex[((c.ay as usize + i / tw) * w + c.ax as usize + i % tw) * TEXEL + k].max(0.0)).collect(); let m = v.iter().fold(1e-9f32, |a, b| a.max(*b)); o.extend(m.to_le_bytes()); pack(&v.iter().map(|x| ((x / m).sqrt() * Q).round() as i32).collect::<Vec<_>>(), tw, &mut q); } } planar(&mut o, &q);
+    let mut o = b"GIB2".to_vec(); let np = prb.len() / PROBE; let w = h.atlas.0 as usize; for v in [h.atlas.0, h.atlas.1, np as u32, key(h)] { o.extend(v.to_le_bytes()); } let mut q = vec![]; let mut lead: Vec<Vec<i32>> = vec![vec![]; h.b.charts.len()];
+    for k in 0..TEXEL { for (ci, c) in h.b.charts.iter().enumerate() { let (tw, th) = (c.tw as usize, c.th as usize); let v: Vec<f32> = (0..tw * th).map(|i| tex[((c.ay as usize + i / tw) * w + c.ax as usize + i % tw) * TEXEL + k].max(0.0)).collect(); let m = v.iter().fold(1e-9f32, |a, b| a.max(*b)); o.extend(m.to_le_bytes()); let v: Vec<i32> = v.iter().map(|x| ((x / m).sqrt() * Q).round() as i32).collect(); if follows(k) { pack(&v.iter().zip(&lead[ci]).map(|(a, b)| a - b).collect::<Vec<_>>(), tw, &mut q); } else { pack(&v, tw, &mut q); lead[ci] = v; } } } planar(&mut o, &q);
     let mut q = vec![]; for k in 0..PROBE { pack(&(0..np).map(|i| (half(prb[i * PROBE + k]) >> 3) as i32).collect::<Vec<_>>(), np, &mut q); } planar(&mut o, &q); o
 }
 pub struct Baked { pub tex: Vec<f32>, pub prb: Vec<f32> }
 pub fn load(h: &House, b: &[u8]) -> Result<Baked, String> {
     let u = |i: usize| b.get(i..i + 4).map_or(0, |s| u32::from_le_bytes(s.try_into().unwrap())); if b.get(..4) != Some(b"GIB2") { return Err("not a light file of this version".into()); } if (u(4), u(8)) != h.atlas || u(16) != key(h) { return Err("the light file was baked for another version of this design".into()); }
     let np = u(12) as usize; let w = h.atlas.0 as usize; let area: usize = h.b.charts.iter().map(|c| (c.tw * c.th) as usize).sum(); let nc = h.b.charts.len(); let s0 = 20; let t0 = s0 + nc * TEXEL * 4; let p0 = t0 + area * TEXEL * 2; if b.len() < p0 + np * PROBE * 2 { return Err("light file cut short".into()); }
-    let mut tex = vec![0f32; w * h.atlas.1 as usize * TEXEL]; let mut prb = vec![0f32; np * PROBE]; let mut at = 0;
-    for k in 0..TEXEL { for (ci, c) in h.b.charts.iter().enumerate() { let m = f32::from_bits(u(s0 + (k * nc + ci) * 4)); let (tw, n) = (c.tw as usize, (c.tw * c.th) as usize); for (i, v) in unpack(&b[t0..], at, area * TEXEL, n, tw).into_iter().enumerate() { let r = v as f32 / Q; tex[((c.ay as usize + i / tw) * w + c.ax as usize + i % tw) * TEXEL + k] = r * r * m; } at += n; } }
+    let mut tex = vec![0f32; w * h.atlas.1 as usize * TEXEL]; let mut prb = vec![0f32; np * PROBE]; let mut at = 0; let mut lead: Vec<Vec<i32>> = vec![vec![]; nc];
+    for k in 0..TEXEL { for (ci, c) in h.b.charts.iter().enumerate() { let m = f32::from_bits(u(s0 + (k * nc + ci) * 4)); let (tw, n) = (c.tw as usize, (c.tw * c.th) as usize); let mut v = unpack(&b[t0..], at, area * TEXEL, n, tw); if follows(k) { for (a, b) in v.iter_mut().zip(&lead[ci]) { *a += b; } } else { lead[ci] = v.clone(); } for (i, v) in v.into_iter().enumerate() { let r = v as f32 / Q; tex[((c.ay as usize + i / tw) * w + c.ax as usize + i % tw) * TEXEL + k] = r * r * m; } at += n; } }
     for k in 0..PROBE { for (i, v) in unpack(&b[p0..], k * np, np * PROBE, np, np).into_iter().enumerate() { prb[i * PROBE + k] = unhalf((v as u16) << 3); } } Ok(Baked { tex, prb })
 }
 
