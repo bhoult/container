@@ -29,9 +29,9 @@ export class Director implements DirectorLike {
   /** The camera of the thumbnail and of the tour's first frame, for the window as it is. */
   heroPose(home: Home) { const q = home.design.hero; const c = home.info; const eye = q ? new THREE.Vector3(...(q.eye as [number, number, number])) : new THREE.Vector3(c.hi[0] + 5, 2.4, c.hi[2] + 7); const at = q ? new THREE.Vector3(...(q.look as [number, number, number])) : new THREE.Vector3((c.lo[0] + c.hi[0]) / 2, 1.6, (c.lo[2] + c.hi[2]) / 2); return { eye, look: at, fov: fitFov(q?.fov ?? 42, this.ctx.camera.aspect) }; }
   setHome(home: Home | null, world: WorldLike | null) {
-    const same = home === this.home && !!home; this.home = home; this.land = world as World | null; const gen = ++this.gen; if (!home) { this.tour = undefined; this.stops = []; this.duration = 0; return; }
+    const same = home === this.home && !!home; this.home = home; this.land = world as World | null; const gen = ++this.gen; if (!home) { this.tour = undefined; this.stops = []; this.duration = 0; this.ready = Promise.resolve(); return; }
     if (!same) { const h = this.heroPose(home); this.hero = look(h.eye, h.look, home.design.hero?.fov ?? 42); this.tour = undefined; this.stops = []; this.doors = []; this.leaves = []; this.duration = 0; this.time = 0; this.rate = 0; this.stopAt = -1; this.trip = undefined; this.walker?.free(); this.walker = undefined; if (this.ctx.state.mode === 'tour' || this.ctx.state.mode === 'gallery') { this.who = 'tour'; this.playing = true; } else this.who = 'tour'; this.rest.k = 0; }
-    this.ready = this.plan(home, gen).catch(e => { console.error('camera:', e); });
+    this.ready = this.plan(home, gen).catch(e => { console.error('camera:', e); }).then(() => gen === this.gen ? undefined : this.ready); // another home came meanwhile: wait for that one
   }
   play() { if (this.who === 'free') { this.back(); return; } this.playing = true; if (this.trip && this.trip.then !== 'tour') this.back(); this.tell('tour'); }
   pause() { this.playing = false; }
