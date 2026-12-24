@@ -65,7 +65,7 @@ The homes follow real container sizes, and stairs, doors and passages were check
 
 After changing a home, `npm start` calculates its light again; that takes from half a minute to about five minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
 
-`public/assets` (models, textures, light, gallery pictures, about 300 MB) is not in git. Keep a copy of that folder: making everything again takes hours and needs Blender 5.3.
+`public/assets` (models, textures, light, gallery pictures, about 400 MB) is not in git. Keep a copy of that folder: making everything again takes hours and needs Blender 5.3.
 
 Building needs Linux with systemd, Node 24, Rust 1.90 with the `wasm32-unknown-unknown` target, and wasm-bindgen 0.2.130 in `~/.local/opt/wasm-bindgen`.
 
