@@ -95,6 +95,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 .table { margin-top: 1.800rem; } .table .row { display: grid; grid-template-columns: 1fr clamp(6.500rem, 12vw, 13rem) 1fr; align-items: baseline; padding: .5rem 0; border-top: 1px solid var(--rule); } .table .row > :first-child { text-align: right; } .note { text-wrap: balance; color: var(--soft); font-size: .85rem; line-height: 1.45; max-width: 34rem; } .about .note, .panel .note { margin: .2rem 0 0 !important; } .table .row.note { display: block; font-size: .85rem; border-top: 0; padding: 0 0 .7rem; margin: 0 auto; text-align: center; } .table .row.note > span { text-align: inherit !important; } .table h3 { text-align: center; font-size: 1.050rem; margin: 2rem 0 .7rem !important; } .table .k { text-align: center; color: var(--soft); font-size: .92rem; }
 
 /* Smaller screens */
+.strip.top > * { white-space: nowrap; } .strip.top :is(.who, .look) { flex: none; } @media (max-width: 1420px) { .made { display: none; } }
 @media (max-width: 1180px) { .made, .strip .big { display: none; } .look span, .modes span { display: none; } .setB span { display: none; } }
 @media (max-width: 1500px) { .filters .l20 span, .filters .l40 span { display: inline; } .wide span { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; } }
 @media (max-width: 1020px) { .filters { flex-wrap: wrap; gap: .3rem 1rem; } .cover { grid-template-columns: 1fr 1.150fr; } .wide span { display: none; } .strip .who { padding-left: .7rem; } .inset { width: min(22rem, 46vw); } }

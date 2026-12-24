@@ -53,7 +53,7 @@ export class Director implements DirectorLike {
   goRoom(id: string) { void this.travel({ room: id }, 'walk'); }
   setMode(m: Mode) {
     if (m === 'tour') { this.play(); return; } if (m === 'gallery') { this.playing = false; return; } this.halt(); const was = this.who; if (was !== 'free') this.take(m); else this.free = m; const c = this.now;
-    if (m === 'walk') { if (!this.footing()) void this.travel({ spot: [c.x, Math.max(c.y - EYE, 0), c.z], reach: 60 }, 'walk'); } else if (m === 'orbit') { if (was === 'free') { this.asked++; this.grab(); this.fovWas(); } this.whole(); }
+    if (m === 'walk') { if (!this.footing()) { const m = this.bulk().mid; void this.travel({ spot: [c.x, Math.max(c.y - EYE, 0), c.z], reach: 60, yaw: Math.atan2(c.x - m.x, c.z - m.z), pitch: -0.03 }, 'walk'); } /* down to the ground, looking at the home */ } else if (m === 'orbit') { if (was === 'free') { this.asked++; this.grab(); this.fovWas(); } this.whole(); }
   }
 
   // ---- planning
