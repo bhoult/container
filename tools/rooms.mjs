@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 const a = {}; const av = process.argv.slice(2); for (let i = 0; i < av.length; i += 2) a[av[i].slice(2)] = av[i + 1];
 const out = a.out || 'shots/interiors', size = a.size || '1600x1000'; mkdirSync(out, { recursive: true });
 const ids = a.homes ? a.homes.split(',') : readdirSync('designs').filter(f => /^c.*\.json$/.test(f)).map(f => f.slice(0, -5)).sort();
-const DAY = [['forest', 'summer', 'sun', 'morning'], ['desert', 'summer', 'sun', 'golden'], ['creek', 'summer', 'sun', 'noon'], ['meadow', 'summer', 'sun', 'noon'], ['forest', 'winter', 'sun', 'noon'], ['lake', 'summer', 'sun', 'golden']];
+const DAY = [['forest', 'summer', 'sun', 'noon'], ['desert', 'summer', 'sun', 'noon'], ['creek', 'summer', 'sun', 'noon'], ['meadow', 'summer', 'sun', 'noon'], ['forest', 'winter', 'sun', 'noon'], ['lake', 'summer', 'rain', 'noon']];
 const EVE = [['forest', 'winter', 'rain', 'dusk'], ['creek', 'summer', 'rain', 'dusk'], ['meadow', 'winter', 'sun', 'dusk'], ['desert', 'summer', 'sun', 'dusk'], ['lake', 'winter', 'rain', 'dusk'], ['forest', 'summer', 'rain', 'dusk']];
 const set = ([biome, season, weather, hour]) => ({ biome, season, weather, hour });
 const words = ([b, s, w, h]) => `${{ forest: 'Pine forest', desert: 'Desert', creek: 'Mountain creek', meadow: 'Meadow', lake: 'Lake' }[b]}, ${s}, ${w === 'sun' ? 'clear' : s === 'winter' ? 'snowfall' : 'rain'}, ${{ golden: 'golden hour', dusk: 'dusk', noon: 'noon', morning: 'morning' }[h]}`;
