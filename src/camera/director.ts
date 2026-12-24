@@ -39,6 +39,8 @@ export class Director implements DirectorLike {
   play() { if (this.who === 'free') { this.back(); return; } this.playing = true; if (this.trip && this.trip.then !== 'tour') this.back(); this.tell('tour'); }
   pause() { this.playing = false; }
   seek(p: number) { this.time = Math.min(1, Math.max(0, p)) * this.duration; if (this.who !== 'tour') { this.who = 'tour'; this.trip = undefined; this.playing = false; this.tell('tour'); } this.rest.k = 0; this.stopAt = -1; if (this.tour) { const a = this.tour.at(this.time, this.tmp), c = this.ctx.camera.position; if (Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > 0.6) this.onCut?.(); } }
+  /** The first `seconds` of the tour as `n` poses, the first being the hero view, with the vertical field of view for this window. Moves nothing. Empty while no tour is planned: wait for `ready`. */
+  preview(seconds: number, n: number): Pose[] { const t = this.tour; if (!t) return []; return Array.from({ length: n }, (_, i) => { const s = Math.min(t.duration, n > 1 ? seconds * i / (n - 1) : 0), p = t.at(s, pose()); p.fov = fitFov(p.fov, this.ctx.camera.aspect, smooth(Math.min(s, t.duration - s) / 5)); return p; }); }
   goRoom(id: string) { void this.travel({ room: id }, 'walk'); }
   setMode(m: Mode) {
     if (m === 'tour') { this.play(); return; } if (m === 'gallery') { this.playing = false; return; } const was = this.who; if (was !== 'free') this.take(m); else this.free = m; const c = this.now;
