@@ -1,6 +1,6 @@
 // Plants and rocks: materials (wind, snow, wetness, light through leaves, impostors), loading, and VegField, which draws thousands of them with
 // levels of detail. Everything outdoors that should follow the weather shares the uniforms in `veg`.
-//   const pine = await loadPlant('pine_a');  const f = new VegField({ sun }); f.add(pine, matrices); scene.add(f);  each frame: setVegTime(t); f.update(camera)
+//   const pine = await loadPlant('pine_a');  const f = new VegField({ sun }); f.addPlants(pine, matrices); scene.add(f);  each frame: setVegTime(t); f.update(camera)
 // Vertex colour of the plant files: R ambient occlusion, G flex (wind travel, 1 = 0.5 m), B phase of the branch, A how open the point is to the sky (snow).
 import * as THREE from 'three';
 import { asset, loadGLB, loadKTX2 } from '../engine-assets';
@@ -29,6 +29,10 @@ vec3 vegWind(vec3 o, vec3 p, float y, float flex, float phase){
   float fl = flex * .11 * S * (.4 + gust) * sin(t * (7. + 3. * phase) + dot(p, vec3(5.1, 6.3, 4.7)) + ph);
   return vec3(d.x, 0., d.y) * (tr + b * .8 + fl) + vec3(-d.y, 0., d.x) * (cr + w * .35) + vec3(0., w * .5 + fl - .25 * b, 0.);
 }`;
+/** The wind function for other shaders that draw plants (wireframe): needs uniforms uTime and uWind from `veg`; vegWind(foot, point, height above foot, flex, phase) in world metres. */
+export const VEG_WIND = WIND;
+/** What each InstancedMesh of a VegField is (mesh.userData.veg): level = index in the view list (the impostor is lods.length), part = index in that level's parts, shadow = drawn in shadow passes only. */
+export interface VegTag { plant: Plant; level: number; part: number; shadow: boolean }
 const VPARS = /* glsl */`
 #include <common>
 ${WIND}
@@ -90,7 +94,7 @@ export function leafMaterial(map: THREE.Texture, nrm: THREE.Texture, o: LeafOpts
     s.vertexShader = s.vertexShader.replace('#include <common>', VPARS).replace('#include <begin_vertex>', VMOVE).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', FPARS + SNOW).replace('#include <lights_physical_pars_fragment>', FLIGHT)
       .replace('#include <map_fragment>', /* glsl */`
-        vegFade(); vec4 tx = texture2D(map, vMapUv); vec3 nx = texture2D(uNrm, vMapUv).xyz; float hv = vVegI.x, h2 = fract(hv * 7.31 + vVeg.b * .35);
+        vegFade(); vec4 tx = texture2D(map, vMapUv, -.6); vec3 nx = texture2D(uNrm, vMapUv, -.5).xyz; float hv = vVegI.x, h2 = fract(hv * 7.31 + vVeg.b * .35);
         vec3 leafC = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2); diffuseColor = vec4(leafC, tx.a);
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vMapUv), s1 = dFdy(vMapUv); vec3 N0 = normalize(vNormal), gN = normalize(cross(q0, q1)); vec3 Tv = q0 * s1.y - q1 * s0.y, Bv = q1 * s0.x - q0 * s1.x; float tl = inversesqrt(max(max(dot(Tv, Tv), dot(Bv, Bv)), 1e-20)) * sign(s0.x * s1.y - s1.x * s0.y);
         vec2 nd = (nx.xy * 2. - 1.) * uLeaf.y; vec3 vegN = normalize(N0 * sqrt(max(1. - dot(nd, nd), .1)) + (Tv * nd.x + Bv * nd.y) * tl);
@@ -184,7 +188,7 @@ export function loadPlant(name: string): Promise<Plant> {
       const parts: THREE.Mesh[] = []; g.scene.traverse(o => { if (o instanceof THREE.Mesh) { let q: THREE.Object3D | null = o; while (q && !/^LOD\d/.test(q.name)) q = q.parent; if (q?.name.startsWith(`LOD${k}`)) parts.push(o); } }); if (!parts.length) break;
       lods.push(await Promise.all(parts.map(async o => { const material = await matFor((o.material as THREE.Material).name, meta); return { geometry: o.geometry as THREE.BufferGeometry, material, depth: material.depth ?? null }; })));
     }
-    let imp: PlantPart[] | null = null; if (meta.imp) { const [c, r] = await Promise.all([loadKTX2(`veg/tex/imp_${name}_color.ktx2`), loadKTX2(`veg/tex/imp_${name}_nrm.ktx2`)]); for (const t of [c, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 2; } imp = [{ geometry: quad(), material: impostorMaterial(c, r, meta.imp, { a2c, trans: (Object.values(meta.mat || {}).find(x => x.trans !== undefined))?.trans }), depth: null }]; }
+    let imp: PlantPart[] | null = null; if (meta.imp) { const [c, r] = await Promise.all([loadKTX2(`veg/tex/imp_${name}_color.ktx2`), loadKTX2(`veg/tex/imp_${name}_nrm.ktx2`)]); for (const t of [c, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 2; } imp = [{ geometry: quad(), material: impostorMaterial(c, r, meta.imp, { a2c, trans: (Object.values(meta.mat ?? {}) as LeafOpts[]).find(x => x.trans !== undefined)?.trans }), depth: null }]; }
     const pl: Plant = { name, meta, lods, imp }; setLodRanges(pl, 1); return pl;
   })(); plants.set(name, p); return p;
 }
@@ -205,7 +209,7 @@ export class VegField extends THREE.Group {
   private e: Entry[] = []; private last = new THREE.Vector3(1e9, 0, 0); private lastQ = new THREE.Quaternion(); private lastFov = 0; private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private cam2 = new THREE.PerspectiveCamera(); private sph = new THREE.Sphere(); stats = { drawn: 0, tris: 0, shadowTris: 0 };
   constructor(public opts: VegFieldOpts = {}) { super(); this.name = 'veg'; this.matrixAutoUpdate = false; }
   /** Add plants of one kind; `matrices` holds 16 numbers each (upright, uniform scale). `shadow: false` for things too small to matter. */
-  add(plant: Plant, matrices: Float32Array, o: { shadow?: boolean } = {}) {
+  addPlants(plant: Plant, matrices: Float32Array, o: { shadow?: boolean } = {}) {
     const cs = this.opts.cell ?? (plant.meta.height > 3 ? 20 : 9); const N = matrices.length / 16; if (!N) return; const by = new Map<string, number[]>();
     for (let i = 0; i < N; i++) { const k = `${Math.floor(matrices[i * 16 + 12] / cs)},${Math.floor(matrices[i * 16 + 14] / cs)}`; let a = by.get(k); if (!a) by.set(k, a = []); a.push(i); }
     const m = new Float32Array(N * 16); const cells: Cell[] = []; let w = 0; const top = plant.meta.height;
@@ -213,16 +217,17 @@ export class VegField extends THREE.Group {
       const c: Cell = { from: w, n: a.length, x: 0, y: 0, z: 0, r: 0, d: 0 }; let sm = 0; for (const i of a) { m.set(matrices.subarray(i * 16, i * 16 + 16), w * 16); w++; const s = Math.hypot(matrices[i * 16], matrices[i * 16 + 1], matrices[i * 16 + 2]); sm = Math.max(sm, s); c.x += matrices[i * 16 + 12]; c.y += matrices[i * 16 + 13] + top * s / 2; c.z += matrices[i * 16 + 14]; }
       c.x /= a.length; c.y /= a.length; c.z /= a.length; for (const i of a) c.r = Math.max(c.r, Math.hypot(matrices[i * 16 + 12] - c.x, matrices[i * 16 + 13] + top * sm / 2 - c.y, matrices[i * 16 + 14] - c.z)); c.r += Math.hypot(top / 2, plant.meta.radius) * sm; cells.push(c);
     }
-    const mk = (parts: PlantPart[], cap: number, range: [number, number]): Batch => { const attr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); attr.setUsage(THREE.DynamicDrawUsage); const meshes = parts.map(p => { const q = new THREE.InstancedMesh(p.geometry, p.material, 0); q.instanceMatrix = attr; q.count = 0; q.frustumCulled = false; q.receiveShadow = true; q.castShadow = false; q.matrixAutoUpdate = false; if (p.depth) q.customDepthMaterial = p.depth; this.add0(q); return q; }); return { meshes, attr, n: 0, range }; };
-    const ranges = setLodRanges(plant, this.opts.lodScale ?? 1); const lv = [...plant.lods, ...(plant.imp ? [plant.imp] : [])]; const view = lv.map((p, i) => mk(p, N, ranges[i])); let shadow: Batch | null = null;
+    const mk = (parts: PlantPart[], cap: number, range: [number, number], level: number, isShadow = false): Batch => { const attr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); attr.setUsage(THREE.DynamicDrawUsage); const meshes = parts.map((p, part) => { const q = new THREE.InstancedMesh(p.geometry, p.material, 0); q.userData.veg = { plant, level, part, shadow: isShadow } satisfies VegTag; q.instanceMatrix = attr; q.count = 0; q.frustumCulled = false; q.receiveShadow = true; q.castShadow = false; q.matrixAutoUpdate = false; if (p.depth) q.customDepthMaterial = p.depth; this.add(q); return q; }); return { meshes, attr, n: 0, range }; };
+    const ranges = setLodRanges(plant, this.opts.lodScale ?? 1); const lv = [...plant.lods, ...(plant.imp ? [plant.imp] : [])]; const view = lv.map((p, i) => mk(p, N, ranges[i], i)); let shadow: Batch | null = null;
     if ((this.opts.shadow ?? 60) > 0 && o.shadow !== false) { // separate casters: they must not follow the view's culling, and may be coarser. Drawn only in shadow passes.
-      const parts = plant.lods[Math.min(plant.lods.length - 1, this.opts.shadowLod ?? 1)]; shadow = mk(parts, N, [0, this.opts.shadow ?? 60]); const b = shadow; for (const q of b.meshes) { q.castShadow = true; q.receiveShadow = false; q.onBeforeShadow = () => { q.count = b.n; }; q.onAfterShadow = () => { q.count = 0; }; q.onBeforeRender = () => { q.count = 0; }; }
+      const sl = Math.min(plant.lods.length - 1, this.opts.shadowLod ?? 1); shadow = mk(plant.lods[sl], N, [0, this.opts.shadow ?? 60], sl, true); const b = shadow; for (const q of b.meshes) { q.castShadow = true; q.receiveShadow = false; q.onBeforeShadow = () => { q.count = b.n; }; q.onAfterShadow = () => { q.count = 0; }; q.onBeforeRender = () => { q.count = 0; }; }
     }
     this.e.push({ plant, m, cells, view, shadow, ranges, top }); this.last.x = 1e9;
   }
-  private add0(o: THREE.Object3D) { super.add(o); }
   /** Change quality at run time. */
   setLodScale(s: number) { this.opts.lodScale = s; for (const e of this.e) { e.ranges = setLodRanges(e.plant, s); e.view.forEach((b, i) => b.range = e.ranges[i]); } this.last.x = 1e9; }
+  /** Shadow distance at run time (0 = none; casters exist only if the field was made with a distance above 0). */
+  setShadowDistance(d: number) { this.opts.shadow = d; for (const e of this.e) if (e.shadow) e.shadow.range[1] = d; this.last.x = 1e9; }
   /** Call every frame before rendering. Refills the buffers after the camera moved 0.6 m or turned 3 degrees (the culling frustum is a little wider than the view). */
   update(camera: THREE.PerspectiveCamera, force = false) {
     camera.updateMatrixWorld(); const cp = veg.uVegCam.value.setFromMatrixPosition(camera.matrixWorld); const q = camera.getWorldQuaternion(new THREE.Quaternion()); if (!force && cp.distanceTo(this.last) < 0.6 && q.angleTo(this.lastQ) < 0.052 && camera.fov === this.lastFov) return; this.last.copy(cp); this.lastQ.copy(q); this.lastFov = camera.fov;
@@ -230,7 +235,7 @@ export class VegField extends THREE.Group {
     for (const e of this.e) {
       for (const b of e.view) b.n = 0; if (e.shadow) e.shadow.n = 0; const src = e.m; const vis: Cell[] = [];
       for (const c of e.cells) {
-        const d = Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z); c.d = d; if (e.shadow && d - c.r < e.shadow.range[1]) { (e.shadow.attr.array as Float32Array).set(src.subarray(c.from * 16, (c.from + c.n) * 16), e.shadow.n * 16); e.shadow.n += c.n; }
+        const d = Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z); c.d = d; if (e.shadow && e.shadow.range[1] > 0 && d - c.r < e.shadow.range[1]) { (e.shadow.attr.array as Float32Array).set(src.subarray(c.from * 16, (c.from + c.n) * 16), e.shadow.n * 16); e.shadow.n += c.n; }
         this.sph.center.set(c.x, c.y, c.z); this.sph.radius = c.r + 0.7; if (this.fr.intersectsSphere(this.sph)) vis.push(c);
       }
       vis.sort((a, b) => a.d - b.d);

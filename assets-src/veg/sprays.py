@@ -70,22 +70,22 @@ def dead_branch(rng, L=1.0, n=9, depth=2, r=.008):
             for i in range(n if k == depth else 4): s = rng.uniform(.25, .95); q, t = along(P, s); th = rng.uniform(.5, 1.1) * rng.choice([-1, 1]); go(q, rot(V(0, 0, 1), th) @ t + V(0, 0, rng.normal(0, .3)), L * rng.uniform(.25, .5) * (1.1 - .5 * s), r * .5, k - 1)
     go(V(0, 0, 0), V(0, 1, 0), L, r, depth); return g
 FIR = dict(cols=[(.036, .068, .020), (.048, .086, .024), (.062, .102, .030), (.030, .056, .019)], w=[.35, .35, .15, .15])
-def fir_twig(g, P, rng, Ln=.021, dens=900, new=.35, flat=.55, cols=FIR, w=.0024):
+def fir_twig(g, P, rng, Ln=.026, dens=1150, new=.35, flat=.6, cols=FIR, w=.0027):
     """short stiff needles all around the twig, combed to the sides and upwards; the last part is this year's paler growth"""
     LL = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); n = max(20, int(LL * dens)); s = rng.random(n); stem(g, P, np.linspace(.0032, .0016, len(P)), V(.13, .085, .045), 4, rng)
     q = np.array([along(P, a) for a in s]); p, t = q[:, 0], q[:, 1]; a = rng.uniform(0, 2 * np.pi, n); up = V(0, 0, 1); x = norm(np.cross(t, up)); z = np.cross(x, t); o = x * (np.cos(a) * 1.0)[:, None] + z * (np.sin(a) * flat + .18)[:, None]
     th = np.radians(58 - 26 * smooth(.85, 1, s) + rng.normal(0, 8, n)); d = t * np.cos(th)[:, None] + norm(o) * np.sin(th)[:, None]; c = pick(rng, n, cols['cols'], cols['w']); nw = smooth(1 - new, 1 - new * .4, s)[:, None] * rng.uniform(.4, 1); c = c * (1 - nw) + c * V(1.75, 1.6, 1.25) * nw
     blades(g, p, d, Ln * rng.uniform(.8, 1.15, n) * (1 - .35 * smooth(.9, 1, s)), w, c * .85, c * 1.12, rng=rng, segs=2, taper=(.9, 1, .35))
-def fir_spray(rng, L=1.0, gap=.052, ratio=.46, droop=.0, wob=.03, Ln=.021, sub=True, cols=FIR, dens=900, w=.0024):
+def fir_spray(rng, L=1.0, gap=.046, ratio=.46, droop=.0, wob=.03, Ln=.026, sub=True, cols=FIR, dens=1150, w=.0027):
     g = G(); P = curve((0, 0, 0), (0, 1, 0), L, 10, bend=(rng.normal(0, .1), 0, -.1), wob=wob, rng=rng); stem(g, P, np.linspace(.0065, .002, 11), V(.13, .09, .055), 5, rng); fir_twig(g, P[3:], rng, Ln, cols=cols, dens=dens, w=w); s = .07; side = 1
     while s < .97:
         p, t = along(P, s); th = np.radians(rng.uniform(44, 58)); d = rot(V(0, 0, 1), -side * th) @ t + V(0, 0, rng.normal(-.04, .08)); l = L * ratio * (smooth(-.12, .22, s) * (1.02 - s) ** .8) * rng.uniform(.72, 1.12) + .03
         Q = curve(p, d, l, 6, bend=V(0, .35, -.12 - droop), wob=.035, rng=rng); fir_twig(g, Q, rng, Ln, cols=cols, dens=dens, w=w)
         if sub and l > .16:
-            for u in np.arange(.22, .85, .055 / l): sd = 1 if rng.random() < .5 else -1; qp, qt = along(Q, u); fir_twig(g, curve(qp, rot(V(0, 0, 1), sd * np.radians(48)) @ qt + V(0, 0, rng.normal(0, .1)), l * .36 * (1.05 - u) * rng.uniform(.6, 1.1) + .015, 3, bend=(0, .3, -.1), rng=rng), rng, Ln, cols=cols, dens=dens, w=w)
+            for u in np.arange(.18, .88, .042 / l): sd = 1 if rng.random() < .5 else -1; qp, qt = along(Q, u); fir_twig(g, curve(qp, rot(V(0, 0, 1), sd * np.radians(48)) @ qt + V(0, 0, rng.normal(0, .1)), l * .36 * (1.05 - u) * rng.uniform(.6, 1.1) + .015, 3, bend=(0, .3, -.1), rng=rng), rng, Ln, cols=cols, dens=dens, w=w)
         side = -side; s += gap / L * rng.uniform(.7, 1.15) * .72
     return g
-def fir_curtain(rng, W=1.1, n=15, H=.42, cols=FIR):
+def fir_curtain(rng, W=1.1, n=22, H=.40, cols=FIR):
     """a branch seen from the side: axis along +Y (outwards), twigs hanging towards -X (down)"""
     g = G(); P = curve((0, 0, 0), (0, 1, 0), W, 8, wob=.03, rng=rng); stem(g, P, np.linspace(.008, .003, 9), V(.13, .09, .055), 5, rng); fir_twig(g, P[2:], rng, cols=cols)
     for i in range(n):
@@ -94,7 +94,7 @@ def fir_curtain(rng, W=1.1, n=15, H=.42, cols=FIR):
         if i % 3 == 0: fir_twig(g, curve(p, norm(V(.55, 1, rng.normal(0, .3))), l * .4, 3, rng=rng), rng, cols=cols)
     return g
 def fir_bough(rng, L=2.6, n=15, cols=FIR, ratio=.5):
-    g = G(); P = curve((0, 0, 0), (0, 1, 0), L, 9, wob=.03, rng=rng); stem(g, P, np.linspace(.013, .005, 10), V(.10, .075, .05), 6, rng); subs = [fir_spray(rng, 1.0, sub=k < 2, cols=cols, dens=600, w=.003) for k in range(4)]
+    g = G(); P = curve((0, 0, 0), (0, 1, 0), L, 9, wob=.03, rng=rng); stem(g, P, np.linspace(.013, .005, 10), V(.10, .075, .05), 6, rng); subs = [fir_spray(rng, 1.0, sub=k < 2, cols=cols, dens=800, w=.0036) for k in range(4)]
     for i in range(n):
         s = lerp(.10, .93, i / (n - 1)); p, t = along(P, s); side = 1 if i % 2 else -1; l = L * ratio * (smooth(-.15, .25, s) * (1.03 - s) ** .85) * rng.uniform(.8, 1.12) + .12; g.merge(subs[i % 4], rot(V(0, 0, 1), -side * np.radians(rng.uniform(42, 56))) @ rot(V(0, 1, 0), rng.normal(0, .25)), p, l)
     p, t = along(P, .80); g.merge(subs[0], np.eye(3), p, L * .24); return g
@@ -111,6 +111,6 @@ def fir_atlas():
     c = {}
     for i in range(3): c[f'spray{i}'] = (i * 512, 0, 512, 1024, (-.33, .33, -.02, 1.11), lambda i=i: fir_spray(np.random.default_rng(50 + i), 1.05, ratio=.42 + .03 * i))
     for i in range(2): c[f'bough{i}'] = (i * 512, 1024, 512, 1024, (-.85, .85, -.04, 2.96), lambda i=i: fir_bough(np.random.default_rng(60 + i), 2.7, 16))
-    c['side0'] = (1024, 1024, 512, 1024, (-.36, .12, -.02, 1.16), lambda: fir_curtain(np.random.default_rng(70))); c['side1'] = (1536, 1024, 512, 1024, (-.36, .12, -.02, 1.16), lambda: fir_curtain(np.random.default_rng(71), n=18))
+    c['side0'] = (1024, 1024, 512, 1024, (-.36, .12, -.02, 1.16), lambda: fir_curtain(np.random.default_rng(70))); c['side1'] = (1536, 1024, 512, 1024, (-.36, .12, -.02, 1.16), lambda: fir_curtain(np.random.default_rng(71), n=26))
     c['spray3'] = (1536, 0, 512, 512, (-.24, .24, -.02, .46), lambda: fir_spray(np.random.default_rng(80), .43, ratio=.5, sub=False)); c['dead'] = (1536, 512, 512, 512, (-.45, .45, -.02, .88), lambda: dead_branch(np.random.default_rng(81), .85, 12, 2, .007)); return dict(size=2048, cells=c)
 ATLASES = dict(pine=pine_atlas, fir=fir_atlas)

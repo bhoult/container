@@ -35,9 +35,9 @@ def mips(color, a, nrm, cells, size, minsize=4):
         L.append((cw / w, al, n))
     return L
 def save_ktx(levels, out, srgb, uastc, q=200, rdo=1.0):
-    """levels: list of uint8 arrays (h,w,c), row 0 at the bottom (glTF v is flipped by the writer below)"""
+    """levels: list of uint8 arrays (h,w,c), row 0 is v = 0, the foot of the spray"""
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True); t = tempfile.mkdtemp(prefix='veg-'); fs = []
-    for i, l in enumerate(levels): f = f'{t}/{i}.png'; Image.fromarray(l[::-1]).save(f); fs.append(f)
+    for i, l in enumerate(levels): f = f'{t}/{i}.png'; Image.fromarray(l).save(f); fs.append(f)
     a = [TOKTX, '--t2', '--mipmap', '--levels', str(len(levels)), '--threads', '4', '--assign_oetf', 'srgb' if srgb else 'linear', '--assign_primaries', 'bt709' if srgb else 'none']
     a += ['--encode', 'uastc', '--uastc_quality', '1', '--uastc_rdo_l', str(rdo), '--zcmp', '15'] if uastc else ['--encode', 'etc1s', '--clevel', '2', '--qlevel', str(q)]
     subprocess.run(a + [str(out)] + fs, check=True)
@@ -59,5 +59,5 @@ def main():
     bg = np.array([.35, .45, .6]); pv = enc(np.clip(rgb * ao[..., None] * 2.2, 0, 1)) * a[..., None] + bg * (1 - a[..., None]); Image.fromarray(u8(pv)[::-1]).resize((1024, 1024), Image.LANCZOS).save(f'shots/veg/atlas_{name}.png')
     if '--preview' in sys.argv: return
     L = mips(rgb, a, nr, rects, size); c = [u8(np.concatenate([enc(np.clip(x[0], 0, 1)), x[1][..., None]], -1)) for x in L]; nn = [u8(np.concatenate([x[2], np.ones_like(x[2][..., :1])], -1))[..., :3] for x in L[A.get('nskip', 1):]]
-    print(name, 'color %.2f MB' % save_ktx(c, OUT / f'tex/{name}_color.ktx2', True, False, 230), 'nrm %.2f MB' % save_ktx(nn, OUT / f'tex/{name}_nrm.ktx2', False, True, rdo=1.5))
+    print(name, 'color %.2f MB' % save_ktx(c, OUT / f'tex/{name}_color.ktx2', True, True, rdo=.6), 'nrm %.2f MB' % save_ktx(nn, OUT / f'tex/{name}_nrm.ktx2', False, True, rdo=1.5))
 if __name__ == '__main__': main()

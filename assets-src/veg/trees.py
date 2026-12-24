@@ -70,8 +70,8 @@ def fir(name, H, seed, Rm=None, per=8.5, y0=.35, r0=None, droop=1.0, tris=1.0):
     for i in range(nb):
         t = ((i + rng.uniform(0, 1)) / nb); y = lerp(yb, H * .97, t); az += 2.4 + rng.normal(0, .3); l = Rm * (np.interp(t, [0, .08, .2], [.72, .95, .92]) if t < .2 else (1 - (t - .2) / .8) ** .88 * .92) * rng.uniform(.74, 1.16) + .16; el = np.radians(lerp(-24 * droop, 42, t ** 1.15) + rng.normal(0, 6)); ph = rng.random()
         d = V(np.cos(az) * np.cos(el), np.sin(el), np.sin(az) * np.cos(el)); Q = curve(at_h(P, y), d, l, 6, bend=(0, lerp(.42, .25, t) * droop, 0), wob=.035, rng=rng); fx = lambda s: .26 * (l / 3) * np.asarray(s) ** 1.5
-        L0.tube(bark, Q[[0, 2, 4, 6]], np.linspace(.012 + .012 * l, .005, 4), 3, 1.2, 1, flex=fx(np.array([0, .33, .67, 1])), phase=ph)
-        x, _, z = basis(Q[-1] - Q[0]); gap = .40 if l > 1.2 else .30; s = .16 if l > .8 else .05; side = rng.choice([-1, 1]); w = .34 + .20 * l
+        L0.tube(bark, Q[[0, 2, 4, 6]], np.linspace(.008 + .008 * l, .004, 4), 3, 1.2, 1, flex=fx(np.array([0, .33, .67, 1])), phase=ph)
+        x, _, z = basis(Q[-1] - Q[0]); gap = .36 if l > 1.2 else .28; s = .16 if l > .8 else .05; side = rng.choice([-1, 1]); w = .40 + .20 * l
         while s < .93:   # flat side sprays, alternating, drooping at the edges
             q, tt = along(Q, s); xx, _, zz = basis(tt); th = np.radians(rng.uniform(42, 58)); dd = norm(tt * np.cos(th) + xx * side * np.sin(th) - V(0, rng.uniform(.02, .30) * droop, 0)); sz = min(1.25, w * (1.08 - s) ** .55 * rng.uniform(.95, 1.35)); X = np.cross(dd, zz + rng.normal(0, .22, 3))
             L0.card(leaf, spray[rng.integers(3)], q - dd * .04, dd, X, sz, flex=(fx(s), fx(s) + .06), phase=ph, bow=.10 * droop, rows=1 if sz < .7 else 2, flip=rng.random() < .5); s += gap / l * .5 * rng.uniform(.8, 1.2) * (.8 + .5 * sz); side = -side
@@ -89,6 +89,6 @@ def fir(name, H, seed, Rm=None, per=8.5, y0=.35, r0=None, droop=1.0, tris=1.0):
     finish(T, dict(veg_leaf=.5), 1.0, .62, dist=3.5, cell=.3, up=.2, extra=dict(biomes=['forest', 'creek', 'lake'], kind='tree'))
 SPEC = dict(
     pine_a=lambda: pine('pine_a', 25.5, 101, .46, 3.3, 50), pine_b=lambda: pine('pine_b', 21.5, 102, .52, 3.0, 46), pine_c=lambda: pine('pine_c', 17.5, 103, .58, 2.7, 42, lean=.03), pine_d=lambda: pine('pine_d', 23.0, 104, .34, 2.4, 34, r0=.23, stubs=22),
-    fir_a=lambda: fir('fir_a', 19.5, 201, 3.0, 5.6), fir_b=lambda: fir('fir_b', 14.5, 202, 2.6, 7.0), fir_c=lambda: fir('fir_c', 11.0, 203, 2.3, 8.2), fir_d=lambda: fir('fir_d', 8.0, 204, 1.8, 10.))
+    fir_a=lambda: fir('fir_a', 19.5, 201, 3.0, 7.4), fir_b=lambda: fir('fir_b', 14.5, 202, 2.6, 9.0), fir_c=lambda: fir('fir_c', 11.0, 203, 2.3, 10.5), fir_d=lambda: fir('fir_d', 8.0, 204, 1.8, 12.5))
 if __name__ == '__main__':
     for n in (SPEC if sys.argv[1] == 'all' else sys.argv[1:]): SPEC[n]()

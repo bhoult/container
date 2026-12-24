@@ -52,11 +52,11 @@ class Mesh:
         uv = np.stack(np.broadcast_arrays(a[None] / (2 * np.pi) * rep, (L / vscale)[:, None]), -1)
         slope = np.gradient(R, np.maximum(L, 1e-6)) if n > 1 else np.zeros(n); N = norm(N - T[:, None] * slope[:, None, None])
         i = np.arange(n - 1)[:, None] * (sides + 1) + np.arange(sides)[None]; i = i.ravel(); k = sides + 1
-        f = np.concatenate([np.stack([i, i + 1, i + k], 1), np.stack([i + 1, i + k + 1, i + k], 1)])
+        f = np.concatenate([np.stack([i, i + k, i + 1], 1), np.stack([i + 1, i + k, i + k + 1], 1)])
         fl = np.repeat(np.broadcast_to(np.asarray(flex, float), n), sides + 1)
         s.add(mat, pos.reshape(-1, 3), N.reshape(-1, 3), uv.reshape(-1, 2), f, fl, phase)
         if cap:
-            m = P[-1]; ring = pos[-1]; s.add(mat, np.r_[ring, m[None]], T[-1], np.r_[np.stack([ca, sa], 1) * R[-1] / vscale, [[0, 0]]], [[j, j + 1, k] for j in range(sides)], fl[-1], phase)
+            m = P[-1]; ring = pos[-1]; s.add(mat, np.r_[ring, m[None]], T[-1], np.r_[np.stack([ca, sa], 1) * R[-1] / vscale, [[0, 0]]], [[j + 1, j, k] for j in range(sides)], fl[-1], phase)
     def card(s, mat, cell, base, y, x, size=1.0, bow=0.0, rows=1, cols=1, fold=0.0, flex=(0., 0.), phase=0., flip=False, crop=None):
         """A card showing an atlas cell. The spray's base sits at `base`, it grows along y, x is its width axis.
         bow bends it backwards along its length (metres at the tip), fold turns the two halves down (metres at the edge, needs cols=2)."""
