@@ -10,7 +10,7 @@ export interface LookSettings {
 export const LOOK: Record<Quality, LookSettings> = {
   low: { msaa: 0, ao: 'off', aoSamples: 0, bloom: 4, local: true, shadowMap: 1536, shadowLand: 0.75, shadowSearch: 0, shadowFilter: 5, shafts: 0, dof: false },
   medium: { msaa: 2, ao: 'half', aoSamples: 8, bloom: 5, local: true, shadowMap: 2048, shadowLand: 0.75, shadowSearch: 6, shadowFilter: 8, shafts: 0, dof: false },
-  high: { msaa: 2, ao: 'half', aoSamples: 16, bloom: 6, local: true, shadowMap: 4096, shadowLand: 0.75, shadowSearch: 10, shadowFilter: 12, shafts: 12, dof: true },
+  high: { msaa: 2, ao: 'full', aoSamples: 16, bloom: 6, local: true, shadowMap: 4096, shadowLand: 0.75, shadowSearch: 10, shadowFilter: 12, shafts: 16, dof: true },
   ultra: { msaa: 4, ao: 'full', aoSamples: 32, bloom: 6, local: true, shadowMap: 4096, shadowLand: 1, shadowSearch: 16, shadowFilter: 20, shafts: 24, dof: true },
 };
 

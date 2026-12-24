@@ -16,7 +16,7 @@ export class SunShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
   readonly raw: THREE.Texture; private size = 0; readonly dir = new THREE.Vector3(0, 1, 0); private box = new THREE.Box3(); private eye = new THREE.Vector3(); /** draw both maps every frame (while the sun moves) */ both = true;
   constructor(size: number, land = 0.75) {
     super(new THREE.OrthographicCamera()); this.autoUpdate = false; const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
-    const d = t.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; d.name = 'sun';
+    const d = t.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedShortType); d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; d.name = 'sun';
     // The colour side receives 1 - depth from three's own depth material: the blocker search reads it, the filter uses the depth side with hardware comparison.
     this.map = t; this.raw = t.texture; this.raw.name = 'sunRaw'; (this.raw as any).isRenderTargetTexture = false; this.raw.clone = function () { return this; }; this.resize(size, land);
   }
@@ -61,6 +61,11 @@ float sunCover( vec3 p ) { return 1.0 - smoothstep( uSun[ 12 ].w - 10.0, uSun[ 1
 `;
 const PARS = /* glsl */`
 ${SUN_GLSL}
+#if defined( FLAT_SHADED ) || defined( USE_ALPHATEST ) || defined( ALPHA_TO_COVERAGE )
+#define SUN_TURN 1.0
+#else
+#define SUN_TURN sunTurn( vNormal * faceDirection, vViewPosition, directLight.direction )
+#endif
 uniform sampler2D uSunRaw;
 float sunNoise( vec2 p ) { p += 5.588238 * uSun[ 9 ].z; return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 vec3 sunProject( int c, vec3 p ) { vec4 q = vec4( p, 1.0 ); return vec3( dot( uSun[ c * 3 ], q ), dot( uSun[ c * 3 + 1 ], q ), dot( uSun[ c * 3 + 2 ], q ) ); }
@@ -69,7 +74,7 @@ float sunMap( sampler2DShadow map, int c, vec3 p, vec3 n, float nl, float phi ) 
   vec4 S = uSun[ 6 + c ], B = uSun[ 10 + c ]; float tx = S.w, width = uSun[ 8 ].w; vec3 q = sunProject( c, p + n * tx * ( 0.6 + 1.4 * ( 1.0 - nl ) ) + uSun[ 8 ].xyz * tx * 0.5 ); vec2 pad = vec2( 1.5 ) * tx * S.xy; B += vec4( pad, - pad );
   // depth of the surface itself at an offset in the map: a wide filter on a slanted wall then does not shade itself
   vec2 tilt = vec2( dot( n, uSun[ c * 3 ].xyz ) / S.x, dot( n, uSun[ c * 3 + 1 ].xyz ) / S.y ) / max( nl, 0.08 ); tilt *= S.z * min( 1.0, 4.0 / max( length( tilt ), 1e-4 ) );
-  float radius = 0.75 * tx;
+  float radius = 1.5 * tx; // never sharper than the map can show: grooves of a few millimetres would turn into rows of dots
   #if ! defined( USE_ALPHATEST ) && ! defined( ALPHA_TO_COVERAGE )
   float reach = c == 0 ? 0.32 : 0.4, sum = 0.0, cnt = 0.0; int nb = int( uSun[ 9 ].x );
   for ( int i = 0; i < 16; i ++ ) { if ( i >= nb ) break; float r = ( float( i ) + 0.5 ) / float( nb ); r *= r * reach; float a = float( i ) * 2.399963 + phi; vec2 o = vec2( cos( a ), sin( a ) ) * r; float z = 1.0 - textureLod( uSunRaw, clamp( q.xy + o * S.xy, B.xy, B.zw ), 0.0 ).r; float gap = ( q.z + dot( o, tilt ) - z ) / S.z;
@@ -82,6 +87,8 @@ float sunMap( sampler2DShadow map, int c, vec3 p, vec3 n, float nl, float phi ) 
   float lit = 0.0; for ( int i = 0; i < 24; i ++ ) { if ( i >= nf ) break; float r = sqrt( ( float( i ) + 0.5 ) / float( nf ) ) * radius, a = float( i ) * 2.399963 + phi; vec2 o = vec2( cos( a ), sin( a ) ) * r; lit += texture( map, vec3( clamp( q.xy + o * S.xy, B.xy, B.zw ), min( q.z + dot( o, tilt ), 0.9999 ) ) ); }
   return lit / float( nf );
 }
+/** On round things made of flat facets the sun has to fade out before the first facet turns its back to it, or the shade ends in steps. N, P, L: smooth normal, position and light in view space. */
+float sunTurn( vec3 N, vec3 P, vec3 L ) { float bend = clamp( length( fwidth( N ) ) / max( length( fwidth( P ) ), 1e-6 ) * 0.3 - 0.1, 0.0, 1.0 ); return mix( 1.0, smoothstep( 0.02, 0.22, dot( normalize( N ), L ) ), bend ); }
 float getSunlight( sampler2DShadow map, vec3 p ) {
   vec3 dx = dFdx( p ), dy = dFdy( p ); if ( uSun[ 9 ].w < 0.5 ) return 1.0; vec3 n = cross( dx, dy ); float ln = length( n ); n = ln > 1e-12 ? n / ln : uSun[ 8 ].xyz; float nl = dot( n, uSun[ 8 ].xyz ); if ( nl < 0.0 ) { n = - n; nl = - nl; }
   float phi = sunNoise( gl_FragCoord.xy ) * 6.2831853; vec2 a = sunProject( 0, p ).xy; vec4 B = uSun[ 10 ]; vec2 e = min( a - B.xy, B.zw - a ) / uSun[ 6 ].xy; float house = smoothstep( 0.05, 0.6, min( e.x, e.y ) ); float s = 1.0;
@@ -93,5 +100,5 @@ float getSunlight( sampler2DShadow map, vec3 p ) {
 const C = THREE.ShaderChunk as Record<string, string>; const swap = (k: string, a: RegExp, b: string) => { const s = C[k].replace(a, () => b); if (s === C[k]) throw new Error(`three changed: ${k}`); C[k] = s; };
 swap('shadowmap_pars_fragment', /uniform DirectionalLightShadow directionalLightShadows\[ NUM_DIR_LIGHT_SHADOWS \];/, `uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ];\n${PARS}`);
 swap('shadowmap_vertex', /shadowWorldPosition = worldPosition \+ vec4\( shadowWorldNormal \* directionalLightShadows\[ i \]\.shadowNormalBias, 0 \);\s*vDirectionalShadowCoord\[ i \] = directionalShadowMatrix\[ i \] \* shadowWorldPosition;/, 'vDirectionalShadowCoord[ i ] = vec4( worldPosition.xyz, 1.0 );');
-swap('lights_fragment_begin', /getShadow\( directionalShadowMap\[ i \][^)]*vDirectionalShadowCoord\[ i \] \)/, 'getSunlight( directionalShadowMap[ i ], vDirectionalShadowCoord[ i ].xyz )');
+swap('lights_fragment_begin', /getShadow\( directionalShadowMap\[ i \][^)]*vDirectionalShadowCoord\[ i \] \)/, 'getSunlight( directionalShadowMap[ i ], vDirectionalShadowCoord[ i ].xyz ) * SUN_TURN');
 swap('shadowmask_pars_fragment', /getShadow\( directionalShadowMap\[ i \][^)]*vDirectionalShadowCoord\[ i \] \)/, 'getSunlight( directionalShadowMap[ i ], vDirectionalShadowCoord[ i ].xyz )');
