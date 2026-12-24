@@ -26,7 +26,8 @@ uniform vec4 gRect, gAtlas;
 vec4 houseGround( vec2 p ) { if ( gRect.z <= gRect.x ) return vec4( 0.0, 0.0, 0.0, 1.0 ); vec2 t = ( p - gRect.xy ) / ( gRect.zw - gRect.xy ); vec4 v = texture2D( uLm, gAtlas.xy + clamp( vec2( t.x, 1.0 - t.y ), 0.0, 1.0 ) * gAtlas.zw ); vec2 e = min( t, 1.0 - t ) * 8.0; return mix( vec4( 0.0, 0.0, 0.0, 1.0 ), v, clamp( min( e.x, e.y ), 0.0, 1.0 ) ); }
 #endif
 vec3 volumeLight( vec3 p, vec3 n ) {
-  vec3 t = clamp( ( p + n * 0.05 - uVolLo ) / uVolSize, 0.0, 1.0 ); t = ( t * ( uVolGrid - 1.0 ) + 0.5 ) / uVolGrid;
+  vec3 t = clamp( ( p + n * 0.45 * uVolSize / max( uVolGrid - 1.0, 1.0 ) - uVolLo ) / uVolSize, 0.0, 1.0 ); // half a cell off the surface, so that probes behind it hardly count
+  t = ( t * ( uVolGrid - 1.0 ) + 0.5 ) / uVolGrid;
   vec4 b = vec4( 0.886227, 1.023328 * n ); // cosine lobe over the constant and linear terms
   return max( vec3( dot( texture( uVolR, t ), b ), dot( texture( uVolG, t ), b ), dot( texture( uVolB, t ), b ) ), vec3( 0.0 ) );
 }
