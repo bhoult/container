@@ -92,10 +92,10 @@
   {"m":"c_plants","p":[-1.75,0.91,-3.97],"r":180,"on":"kitchen"},{"m":"c_coffee","p":[-0.38,0.91,-5.8],"on":"kitchen"},
   {"m":"dining_table_160","p":[1.25,0,-7.0],"r":90,"on":"living"},{"m":"dining_chair_a","p":[0.55,0,-7.35],"r":90,"on":"living"},{"m":"dining_chair_a","p":[0.55,0,-6.68],"r":90,"on":"living"},{"m":"dining_chair_a","p":[1.95,0,-7.35],"r":-90,"on":"living"},
   {"m":"dining_chair_a","p":[1.95,0,-6.68],"r":-90,"on":"living"},{"m":"pendant_linear_120","p":[1.25,0,-7.05],"r":90,"on":"living"},{"m":"bowl_a","p":[1.25,0.74,-6.7],"on":"living"},{"m":"vase_b","p":[1.25,0.74,-7.3],"on":"living"},
-  {"m":"fireplace_linear_120","p":[3.65,0,-8.438],"on":"living"},{"m":"sofa_200","p":[5.509,0,-7.3],"r":-90,"on":"living"},{"m":"rug_200x300","p":[3.9,0,-7.03],"r":90,"on":"living"},{"m":"coffee_table_b","p":[4.0,0,-6.95],"on":"living"},
-  {"m":"armchair_a","p":[2.82,0,-6.98],"r":90,"on":"living"},{"m":"tray_set","p":[3.8,0.38,-6.95],"on":"living"},{"m":"books_stack_b","p":[4.25,0.38,-6.98],"r":20,"on":"living"},{"m":"plant_tall_a","p":[0.5,0,-8.05],"on":"living"},
-  {"m":"armchair_b","p":[3.2,0,-4.3],"r":160,"on":"living"},{"m":"art_gallery_150","p":[2.05,1.05,-8.438],"on":"living"},{"m":"floor_lamp_a","p":[3.85,0,-3.98],"on":"living"},{"m":"ceiling_disc","p":[3.6,0,-7.3],"on":"living"},
-  {"m":"ceiling_disc","p":[3.6,0,-4.9],"on":"living"},
+  {"m":"fireplace_linear_120","p":[3.9,0,-8.438],"on":"living"},{"m":"sofa_200","p":[3.05,0,-6.2],"r":90,"on":"living"},{"m":"rug_200x300","p":[4.2,0,-6.45],"s":[1,1,0.9],"on":"living"},{"m":"coffee_table_b","p":[4.2,0,-6.3],"r":90,"on":"living"},
+  {"m":"armchair_a","p":[4.45,0,-5.15],"r":190,"on":"living"},{"m":"tv_console_160","p":[5.786,0,-6.99],"r":-90,"s":[0.85,1,1],"on":"living"},{"m":"tv_55","p":[5.996,0.74,-6.99],"r":-90,"on":"living"},{"m":"tray_set","p":[4.2,0.38,-6.5],"r":90,"on":"living"},
+  {"m":"books_stack_b","p":[4.2,0.38,-6.02],"r":20,"on":"living"},{"m":"plant_tall_a","p":[0.5,0,-8.05],"on":"living"},{"m":"armchair_b","p":[1.7,0,-4.35],"r":165,"on":"living"},{"m":"art_gallery_150","p":[2.05,1.05,-8.438],"on":"living"},
+  {"m":"floor_lamp_a","p":[2.62,0,-4.02],"on":"living"},{"m":"ceiling_disc","p":[3.6,0,-7.3],"on":"living"},{"m":"ceiling_disc","p":[3.6,0,-4.9],"on":"living"},
   {"m":"mudroom_120","p":[-5.996,0,-0.98],"r":90,"on":"mud"},{"m":"washer_dryer_stack","p":[-5.986,0,-3.24],"r":90,"on":"mud"},{"m":"utility_sink_60","p":[-5.986,0,0.52],"r":90,"on":"mud"},{"m":"rug_runner_70x240","p":[-4.35,0,-1.6],"on":"mud"},
   {"m":"ceiling_disc","p":[-4.8,0,-2.4],"on":"mud"},{"m":"ceiling_disc","p":[-4.8,0,-0.2],"on":"mud"},{"m":"doormat","p":[-5.45,0,-2.12],"r":90,"on":"mud"},{"m":"laundry_basket","p":[-5.68,0,-0.15],"on":"mud"},
   {"m":"wardrobe_200","p":[-5.996,0,2.1],"r":90,"on":"dressing"},{"m":"rug_runner_70x240","p":[-4.45,0,2.7],"on":"dressing"},{"m":"ceiling_disc","p":[-4.7,0,2.0],"on":"dressing"},{"m":"ceiling_disc","p":[-4.7,0,3.9],"on":"dressing"},
@@ -122,8 +122,8 @@
   {"m":"doormat","p":[-6.496,0,-2.12],"r":-90,"on":"stoop"},{"m":"light_wall_out","p":[-6.096,1.7,-1.42],"r":-90,"on":"stoop"},{"m":"planter_square","p":[-6.546,0,-3.95],"r":-90,"on":"ground"},
   {"m":"planter_long_120","p":[-3.2,0,2.2],"r":90,"on":"sidewalk"},{"m":"planter_square","p":[-3.2,0,3.4],"on":"sidewalk"},{"m":"planter_herbs","p":[-3.3,0,-0.9],"r":90,"on":"sidewalk"},{"m":"firepit","p":[0.3,0,1.2],"on":"ground"},
   {"m":"firepit_seats","p":[0.3,0,1.2],"on":"ground"},{"m":"stepping_stones","p":[0.9,0,3.3],"on":"ground"},{"m":"string_pole","p":[-1.95,0,3.35],"on":"ground"},{"m":"string_pole","p":[2.15,0,3.35],"on":"ground"},{"m":"string_lights_4m","p":[0.1,2.52,3.35],"on":"ground"},
-  {"m":"screen_slats_120","p":[-1.75,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[-0.55,0,3.842],"on":"ground"},{"m":"gate_out","p":[0.7,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[1.92,0,3.842],"on":"ground"},
-  {"m":"screen_slats_120","p":[3.12,0,3.842],"on":"ground"},{"m":"screen_slats_120","p":[4.32,0,3.842],"on":"ground"},{"m":"heat_pump","p":[-7.4,0,-1.6],"r":-90,"on":"ground"},{"m":"mailbox","p":[2.2,0,6.6],"on":"ground"}
+  {"m":"screen_slats_120","p":[-1.75,0,4.002],"on":"ground"},{"m":"screen_slats_120","p":[-0.55,0,4.002],"on":"ground"},{"m":"gate_out","p":[0.7,0,4.002],"on":"ground"},{"m":"screen_slats_120","p":[1.92,0,4.002],"on":"ground"},
+  {"m":"screen_slats_120","p":[3.12,0,4.002],"on":"ground"},{"m":"screen_slats_120","p":[4.32,0,4.002],"on":"ground"},{"m":"heat_pump","p":[-7.4,0,-1.6],"r":-90,"on":"ground"},{"m":"mailbox","p":[2.2,0,6.6],"on":"ground"}
  ],
  "decks": [
   {"rect":[-3.658,-3.662,6.096,-2.162],"y":0.6,"steps":["south"],"boards":"x"},
