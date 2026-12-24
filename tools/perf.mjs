@@ -1,5 +1,5 @@
 // Measures the program: GPU time per pass, frame times, memory, hitches in the tour, leaks, loading. Run through tools/perf.sh.
-//   tools/perf.sh scenes [--size 1920x1080] [--quality high] [--only creek] [--design id] [--states my.json]     table of scenes with GPU time per pass
+//   tools/perf.sh scenes [--size 1920x1080] [--quality high] [--only creek] [--design id] [--states my.json]     table of scenes with GPU time per pass; --quality auto: what auto settles at and its frame rate
 //   tools/perf.sh tour  [--design id] [--biome forest] [--seconds 60] [--wire] [--cpu]                           frame gaps while the tour runs, with the worst ones and when
 //   tools/perf.sh leak  [--n 20]                                                                                  switches design and place n times
 //   tools/perf.sh memory [--design id] [--biome forest] [--top 40] [--trace]                                              what the textures, buffers and render targets take, largest first
@@ -42,7 +42,11 @@ if (mode === 'memory') await page.evaluateOnNewDocument(() => {
 const open = async (q = '') => { await page.goto(`${base}index.html?noui&stream${q}`, { timeout: 120000 }); await page.waitForFunction('window.__ready === true', { timeout: 200000, polling: 100 }); };
 const set = s => page.evaluate(s => window.__app.set(s), s);
 try {
-  if (mode === 'scenes') {
+  if (mode === 'scenes' && a.quality === 'auto') { // what `auto` settles at, whether it stays there, and the frame rate it gives
+    await open('&auto'); const day = { season: 'summer', weather: 'sun', hour: 'noon' }; const list = a.states ? JSON.parse(readFileSync(a.states, 'utf8')) : [['forest', 'summer'], ['forest', 'winter'], ['creek', 'summer'], ['meadow', 'summer'], ['desert', 'summer'], ['lake', 'summer']].map(([biome, season]) => ({ name: `${biome} ${season}`, state: { ...day, biome, season } }));
+    console.log(`${design}, ${w}x${h}, auto. After ${a.settle || 6} s, then watched for 5 s`); for (const s of list) { if (a.only && !s.name.includes(a.only)) continue; await set({ design, ...s.state, quality: 'auto' }); await page.evaluate(() => window.__app.app.set({ mode: 'tour' })); await wait(Number(a.settle || 6) * 1000);
+      const r = await page.evaluate(() => new Promise(res => { const A = window.__app.app, Q = A.quality, t0 = performance.now(), steps = [], gaps = [], gpu = []; let p = t0, was = ''; const f = n => { gaps.push(n - p); p = n; gpu.push(Q.gpu); const now = `${Q.level} ${Q.scale}`; if (now !== was) steps.push(now); was = now; if (n - t0 < 5000) requestAnimationFrame(f); else { gaps.sort((x, y) => x - y); res({ steps: steps.join(' > '), drawn: `${Math.round(Q.height * innerWidth / innerHeight)}x${Q.height}`, gpu: Math.max(...gpu).toFixed(1), fps: Math.round(gaps.length / 5), p99: gaps[Math.floor(gaps.length * 0.99)].toFixed(0) }); } }; requestAnimationFrame(f); })); console.log(pad(s.name, 18), JSON.stringify(r), vram(), 'MB'); }
+  } else if (mode === 'scenes') {
     await open(); const q = a.quality || 'high'; const day = { season: 'summer', weather: 'sun', hour: 'noon' }; let list = [];
     if (a.states) list = JSON.parse(readFileSync(a.states, 'utf8')); else {
       for (const biome of ['forest', 'desert', 'creek', 'meadow', 'lake']) for (const season of ['summer', 'winter']) list.push({ name: `${biome} ${season}`, state: { ...day, biome, season, view: 'hero' } });

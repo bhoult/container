@@ -28,5 +28,5 @@ export function serve({ dir = 'dist', port = 4180, host = '127.0.0.1', base = '/
 if (import.meta.filename === process.argv[1]) {
   const a = {}, v = process.argv.slice(2); for (let i = 0; i < v.length; i++) if (v[i].startsWith('--')) a[v[i].slice(2)] = v[i + 1] && !v[i + 1].startsWith('--') ? v[++i] : true; let port = Number(a.port ?? 4180), s;
   for (let i = 0; !s; i++) try { s = await serve({ dir: a.dir ?? 'dist', port, host: a.lan ? '0.0.0.0' : '127.0.0.1', base: a.base ?? '/' }); } catch (e) { if (e.code !== 'EADDRINUSE' || a.port || i > 20) { console.error(e.message); process.exit(1); } port++; }
-  console.log(`container: http://localhost:${port}${a.base ?? '/'}`); if (a.lan) for (const l of Object.values(networkInterfaces()).flat()) if (l.family === 'IPv4' && !l.internal) console.log(`on the home network: http://${l.address}:${port}${a.base ?? '/'}`); console.log('Ctrl+C stops it.');
+  console.log(`container: http://localhost:${port}${a.base ?? '/'}`); if (a.lan) for (const [name, list] of Object.entries(networkInterfaces())) for (const l of list) if (l.family === 'IPv4' && !l.internal && !/^(docker|br-|veth|virbr)/.test(name)) console.log(`on the home network: http://${l.address}:${port}${a.base ?? '/'}`); console.log('Ctrl+C stops it.');
 }
