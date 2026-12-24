@@ -8,12 +8,12 @@ import { loadLibrary, libraryReady, applyLibrary } from '../../src/engine/librar
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.35; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.append(r.domElement);
 initLoaders(r); await loadLibrary(); const env = await new HDRLoader().loadAsync(asset('sky/_studio.hdr')); env.mapping = THREE.EquirectangularReflectionMapping;
-const tints = Object.fromEntries((q.get('tint') || 'a:47606b').split(',').map(x => { const [k, v] = x.split(':'); return [k, '#' + v]; })), names = q.get('m')!.split(',');
+const tints = Object.fromEntries((q.get('tint') || '').split(',').filter(Boolean).map(x => { const [k, v] = x.split(':'); return [k, '#' + v]; })), names = q.get('m')!.split(',');
 const list = q.get('v')?.split(';').map(v => v.split(':').map(Number)) ?? [[num('az', 35), num('el', 15), num('zoom', 1), ...(q.get('at')?.split(',').map(Number) ?? [])]];
 const views: [THREE.Scene, THREE.PerspectiveCamera, string][] = [];
 for (const n of names) {
   const o = (await loadGLB(`models/${n}.glb`)).scene, s = new THREE.Scene(); s.environment = env; s.environmentIntensity = 0.45; s.background = new THREE.Color('#aeb9c2'); let t = 0;
-  o.traverse(m => { if (m instanceof THREE.Mesh) { m.castShadow = m.receiveShadow = true; t += (m.geometry.index?.count ?? 0) / 3; } }); applyLibrary(o, tints); await libraryReady(); s.add(o);
+  o.traverse(m => { if (m instanceof THREE.Mesh) { m.castShadow = m.receiveShadow = true; t += (m.geometry.index?.count ?? 0) / 3; } }); const side = await fetch(asset(`models/${n}.json`)).then(x => x.json()); applyLibrary(o, { a: '#47606b', ...side.tints, ...tints }); await libraryReady(); s.add(o);
   const b = new THREE.Box3().setFromObject(o), c0 = b.getCenter(new THREE.Vector3()), R = b.getSize(new THREE.Vector3()).length() / 2;
   const f = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#8d897f', roughness: 0.95 })); f.rotation.x = -Math.PI / 2; f.position.y = Math.min(0, b.min.y) - 0.001; f.receiveShadow = true; s.add(f);
   const l = new THREE.DirectionalLight(0xfff0dc, 4.2); l.position.copy(c0).add(new THREE.Vector3(1.5, 1.9, 1.5).multiplyScalar(R + 0.5)); l.target.position.copy(c0); l.castShadow = true; l.shadow.mapSize.set(4096, 4096); l.shadow.bias = -0.0003; l.shadow.normalBias = 0.004; const k = l.shadow.camera; k.left = k.bottom = -R * 1.2; k.right = k.top = R * 1.2; k.far = R * 9 + 4; s.add(l, l.target);
