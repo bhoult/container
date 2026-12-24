@@ -18,7 +18,7 @@ export interface Shot { setting: Setting; cam: Cam; v: string } // how the pictu
 /** What the gallery needs to know about each home without its whole file. */
 export interface Summary {
   id: string; name: string; tagline: string; description: string; order: number; n: number; n20: number; n40: number; area: number; outdoor: number; beds: number; baths: number; sleeps: number; levels: number; size: [number, number, number]; cost: [number, number] | null;
-  boxes: { x: number; y: number; z: number; w: number; d: number; color: string; open: boolean; glass: boolean }[]; decks: [number, number, number, number, number][]; shot: Shot | null;
+  boxes: { x: number; y: number; z: number; w: number; d: number; color: string; open: boolean; glass: boolean }[]; decks: [number, number, number, number, number][]; shot: Shot | null; every?: Record<string, string>; // pictures in other places: 'desert-winter' -> version
 }
 export const W = 2.438, H = 2.896, L20 = 6.058, L40 = 12.192, INSET = 0.1, FLOOR = 0.17;
 /** Glazed passages between containers count as containers in everything but their number. Call once on a file just read. */

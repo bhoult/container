@@ -1,4 +1,32 @@
 {
  "cycle": ["forest summer sun golden", "desert summer sun morning", "creek winter sun morning", "meadow summer sun golden", "lake summer sun dusk", "forest winter cloud dusk", "desert summer sun dusk", "creek summer sun noon", "meadow winter sun golden", "lake summer cloud morning", "forest summer rain dusk", "desert winter sun golden", "lake winter sun morning", "creek summer sun golden"],
- "homes": {}
+ "homes": {
+  "c1-20-nook": "forest winter cloud dusk",
+  "c1-20-perch": "creek summer sun noon",
+  "c1-40-gallery": "desert summer sun morning",
+  "c1-40-longhouse": "forest summer sun morning",
+  "c2-20-ell": "lake summer sun golden",
+  "c2-40-wide": "forest summer rain dusk",
+  "c2-40-20-loft": "creek winter sun morning",
+  "c2-40-dogtrot": "meadow summer sun golden",
+  "c3-20-court": "desert summer sun dusk",
+  "c3-40-20-zigzag": "lake winter sun morning",
+  "c3-40-bridge": "creek summer sun morning",
+  "c3-40-tee": "meadow winter sun golden",
+  "c4-20-hamlet": "lake summer sun dusk",
+  "c4-40-family": "forest summer sun golden",
+  "c4-mixed-ridge": "desert summer sun golden"
+ },
+ "everywhere": {
+  "forest-summer": "sun morning",
+  "forest-winter": "sun golden",
+  "desert-summer": "sun golden",
+  "desert-winter": "sun morning",
+  "creek-summer": "sun morning",
+  "creek-winter": "sun noon",
+  "meadow-summer": "sun golden",
+  "meadow-winter": "sun morning",
+  "lake-summer": "sun morning",
+  "lake-winter": "sun golden"
+ }
 }

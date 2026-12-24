@@ -8,7 +8,7 @@ import { calm, frames, kept } from './dom';
 import { Compare } from './compare';
 import { coverFov, Stage } from './stage';
 import { Gallery } from './gallery';
-import { thumb } from './facts';
+import { thumb, thumbIn } from './facts';
 import { isDark } from './setting';
 import type { Models } from './plan';
 import { ready, type Cam, type Design, type Setting, type Summary } from './summary';
@@ -22,8 +22,6 @@ export class Ui {
   constructor(public app: App) {}
   on(w: What, f: () => void) { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }
   emit(w: What) { this.subs.get(w)?.forEach(f => f()); }
-  /** Listen for as long as an element is on the page. */
-  watch(e: Element, w: What, f: () => void) { let was = false; const off = this.on(w, () => { if (e.isConnected) was = true; else if (was) { off(); return; } f(); }); }
   find(id: string) { return this.list.find(s => s.id === id) ?? null; }
   design(id: string) { let p = this.files.get(id); if (!p) this.files.set(id, p = fetch(`${BASE}designs/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(ready)); return p; }
   models(): Promise<Models> { return this.modelsP ??= fetch(asset('models/index.json')).then(r => r.ok ? r.json() : {}).then((m: Models) => this.modelsNow = m); }
@@ -42,7 +40,7 @@ export class Ui {
 
   /** From a picture into the home. The live view starts at the picture's own camera, place and light. */
   async open(id: string, o: OpenOpts = {}) {
-    const s = this.find(id); if (!s) return; const turn = ++this.turn, app = this.app; const set: Setting = { ...(this.pick ?? s.shot?.setting ?? this.nowSetting()), ...o.setting } as Setting; this.current = s; this.viewer.hide(); const moved = this.stage.show(thumb(s) && ((o.from?.querySelector('img') as HTMLImageElement | null)?.currentSrc || thumb(s)), thumb(s, '-l'), o.from ?? null); this.stage.progress(s, `Opening ${s.name}`); const off = app.ctx.on('loading', f => this.stage.at(f)); document.title = `${s.name}, container`; document.body.dataset.view = 'home'; if (o.push !== false) this.push(this.query(set, o.mode ?? 'tour'));
+    const s = this.find(id); if (!s) return; const turn = ++this.turn, app = this.app; const set: Setting = { ...(this.pick ?? s.shot?.setting ?? this.nowSetting()), ...o.setting } as Setting; this.current = s; this.viewer.hide(); const seen = (o.from?.querySelector('img') as HTMLImageElement | null)?.currentSrc, there = thumbIn(s, set); const moved = this.stage.show(thumb(s) && (seen || there || thumb(s)), there ?? thumb(s, '-l'), o.from ?? null); this.stage.progress(s, `Opening ${s.name}`); const off = app.ctx.on('loading', f => this.stage.at(f)); document.title = `${s.name}, container`; document.body.dataset.view = 'home'; if (o.push !== false) this.push(this.query(set, o.mode ?? 'tour'));
     try {
       const cam = o.at ?? s.shot?.cam ?? null; const pose = cam ? { eye: cam.eye, look: cam.look, fov: o.at ? cam.fov : coverFov(cam) } : {}; await frames(1); const loaded = app.set({ design: id, ...set, mode: 'tour', wire: false, lamps: 'auto', fire: 'auto', ...pose } as any, true); await moved; if (turn !== this.turn) return; app.paused = true; await loaded; if (turn !== this.turn) return;
       if (!cam && app.home) { const p = app.director.heroPose(app.home); await app.set({ eye: p.eye.toArray(), look: p.look.toArray(), fov: p.fov } as any, true); }
@@ -52,7 +50,7 @@ export class Ui {
   }
   /** Back into the picture, and the picture back into its place in the gallery. */
   async close(push = true) {
-    const s = this.current; if (!s) return; const turn = ++this.turn; this.viewer.hide(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); await this.stage.show(thumb(s), null, null); if (turn !== this.turn) return; this.app.paused = true; delete document.body.dataset.live; this.current = null; document.title = 'container'; document.body.dataset.view = 'gallery'; this.gallery.el.inert = false; this.paper(); this.emit('open'); if (push) this.push({}); await frames(1); const to = this.gallery.target(s.id); void this.app.set({ mode: 'gallery', wire: false }); await this.stage.shrink(to); if (turn === this.turn) { this.quiet = true; (to as HTMLElement | null)?.focus({ preventScroll: true }); this.quiet = false; }
+    const s = this.current; if (!s) return; const turn = ++this.turn; this.viewer.hide(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); await this.stage.show(thumbIn(s, this.pick) ?? thumb(s), null, null); if (turn !== this.turn) return; this.app.paused = true; delete document.body.dataset.live; this.current = null; document.title = 'container'; document.body.dataset.view = 'gallery'; this.gallery.el.inert = false; this.paper(); this.emit('open'); if (push) this.push({}); await frames(1); const to = this.gallery.target(s.id); void this.app.set({ mode: 'gallery', wire: false }); await this.stage.shrink(to); if (turn === this.turn) { this.quiet = true; (to as HTMLElement | null)?.focus({ preventScroll: true }); this.quiet = false; }
   }
   /** The home before or after this one, in the gallery's order. */
   step(d: number) { const L = this.gallery.order.length ? this.gallery.order : this.list; const i = L.findIndex(s => s.id === this.current?.id); if (L.length > 1) void this.open(L[(i + d + L.length) % L.length].id); }
