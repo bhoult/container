@@ -28,9 +28,10 @@ const mixN = (a: number, b: number, k: number) => a + (b - a) * k;
 export class Atmosphere implements AtmosphereLike {
   sun = new THREE.DirectionalLight(0xffffff, 1); shadow: SunShadow; dome = new Dome(); private env: EnvMaker; private ends: THREE.WebGLCubeRenderTarget[] = []; private live: THREE.WebGLCubeRenderTarget | null = null;
   private from!: Aim; private to!: Aim; private now!: Aim; private t = 1; private rate = 1 / FADE; private started = false; private dirty = false; private skies: [Sky, Sky] | null = null; private rots = [0, 0]; private level = ''; private used: Sky[] = []; private box = new THREE.Box3(); private done?: () => void; private lo = [0, 0, 0]; private hi = [0, 0, 0];
+  private speck = new THREE.WebGLRenderTarget(1, 1); private blind = new THREE.PerspectiveCamera(1, 1, 0.001, 0.002); // draws nothing but the shadow maps
   conditions: Conditions = { snow: 0, wet: 0, rain: 0, snowfall: 0, wind: 0.3, night: 0, sunDir: new THREE.Vector3(0, 1, 0), sun: new THREE.Color(), light: { sky: Array.from({ length: 6 }, () => new THREE.Color(0.3, 0.3, 0.3)), sunDir: new THREE.Vector3(0, 1, 0), sun: new THREE.Color(), lamps: 0, fire: 0 }, haze: new THREE.Color(0.5, 0.55, 0.6), hazeDensity: 0.0012 };
   constructor(private ctx: Ctx) {
-    const q = LOOK[ctx.quality()]; this.shadow = new SunShadow(q.shadowMap, q.shadowLand); ctx.renderer.initRenderTarget(this.shadow.map!); useSunMap(this.shadow.raw); this.sun.castShadow = true; (this.sun as any).shadow = this.shadow; this.env = new EnvMaker(ctx.renderer);
+    const q = LOOK[ctx.quality()]; this.shadow = new SunShadow(q.shadowMap, q.shadowLand); ctx.renderer.initRenderTarget(this.shadow.map as THREE.WebGLRenderTarget); useSunMap(this.shadow.raw); this.sun.castShadow = true; (this.sun as any).shadow = this.shadow; this.env = new EnvMaker(ctx.renderer);
     ctx.scene.background = null; ctx.scene.fog = new THREE.FogExp2(0x8090a0, 0.001); ctx.scene.add(this.sun, this.sun.target, this.dome);
   }
   private async sky(name: string): Promise<Sky> { try { return await loadSky(name); } catch { return loadSky('clear_noon'); } } // only while images are still being made
@@ -64,7 +65,7 @@ export class Atmosphere implements AtmosphereLike {
     if (this.t < 1) { this.t = Math.min(1, this.t + dt * this.rate); const x = this.t; this.blend(x * x * x * (x * (6 * x - 15) + 10)); moving = true; if (this.t >= 1) { this.done?.(); this.done = undefined; } } dome.u.time.value += dt; dome.visible = !ctx.state.wire;
     const h = ctx.home(); if (h) { const { lo, hi } = h.info; this.box.min.set(lo[0] - 1.2, Math.min(-0.3, lo[1]), lo[2] - 1.2); this.box.max.set(hi[0] + 1.2, hi[1] + 0.6, hi[2] + 1.2); air.set([lo[0], lo[1], lo[2], 1, hi[0], hi[1], hi[2], 0], 16); } else { this.box.min.set(-6, 0, -4); this.box.max.set(6, 4, 4); air[19] = 0; }
     sun.color.copy(c.sun); const m = this.box.getCenter(sun.target.position); sun.position.copy(m).addScaledVector(c.sunDir, 80); this.shadow.aim(c.sunDir, this.box, ctx.camera.position, c.sun.r + c.sun.g + c.sun.b > 1e-4, moving || !dt);
-    if (!dt) { ctx.scene.updateMatrixWorld(); ctx.renderer.shadowMap.render([sun], ctx.scene, ctx.camera); } // settling: the room probes are taken before the first frame is drawn and need shadows
+    if (!dt) { const r = ctx.renderer, old = r.getRenderTarget(); r.setRenderTarget(this.speck); r.render(ctx.scene, this.blind); r.setRenderTarget(old); } // settling: the room probes are taken before the first frame is drawn and need shadows
     return moving;
   }
 }
