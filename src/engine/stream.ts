@@ -13,7 +13,7 @@ interface Part { url: string; meta: Uint8Array; i: Info; /** compressed sizes th
 interface Item { id: WebGLTexture; target: number; layers: number; parts: (Part | null)[]; t: StreamTexture; url: string; /** sharpest level on the GPU; level of the first piece */ level: number; base: number; busy: boolean; failed: boolean; used: number; want: number; near: number; fade: number; set: string }
 
 let gl: WebGL2RenderingContext, renderer: THREE.WebGLRenderer, ktx: KTX2Loader, clock = 0; const all: Item[] = [];
-const opt = { max: 2048, anisotropy: 8, budget: 480, all: false };
+const opt = { max: 2048, anisotropy: 8, budget: 300, all: false };
 /** `max`: largest edge, for textures asked for from now on. `anisotropy`: for all. `budget`: MB on the GPU. `all`: full size at once, for tests and pictures. */
 export function streamSetup(o: Partial<typeof opt>, r?: THREE.WebGLRenderer, k?: KTX2Loader) { if (r) { renderer = r; gl = r.getContext() as WebGL2RenderingContext; } if (k) ktx = k; Object.assign(opt, o); for (const it of all) params(it); }
 
@@ -94,23 +94,28 @@ function look(scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: nu
     if (d < 0) { const g = o.geometry as THREE.BufferGeometry; if (!g.boundingBox) g.computeBoundingBox(); d = o instanceof THREE.InstancedMesh ? 3 : Math.max(0.35, g.boundingBox!.distanceToPoint(eye.copy(pos).applyMatrix4(inv.copy(o.matrixWorld).invert())) * o.matrixWorld.getMaxScaleOnAxis()); }
     const it = t.item; if (!/\/textures\//.test(it.url)) continue; it.near = Math.min(it.near, d); if (it.used >= since) it.want = Math.min(it.want, Math.log2(ref(it).i.w * Math.abs(t.repeat.x) * d / f) + (t.colorSpace === THREE.SRGBColorSpace ? 0 : 0.35)); } });
 }
+/** the size that would do for where it is seen, whatever it has now */ const enough = (it: Item) => Math.max(0, Math.min(it.base, Math.floor(it.want + 0.3)));
 const goal = (it: Item) => Math.max(0, Math.min(it.level, Math.floor(it.want + 0.3)));
 
 // ---- loading the larger sizes
-const uploads: { f: () => void; b: number }[] = []; let running = 0, driven = false, timer = 0, stamp = 0; const fading = new Set<Item>();
+const uploads: { f: () => void; b: number }[] = []; let running = 0, driven = false, timer = 0, stamp = 0, tall = 1080; const fading = new Set<Item>();
 const resident = () => { let n = 0; for (const it of all) n += size(it, it.level); return n; };
 /** Call once per drawn frame. */
 export function streamTick(now: number, scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number) {
-  driven = true; const dt = Math.min(0.1, now - clock); clock = now; for (let left = Math.max(5e6, dt * 2e8); uploads.length && left > 0;) { const u = uploads.shift()!; u.f(); left -= u.b; if (uploads.length && uploads[0].b > left) break; } for (const it of fading) { it.fade -= dt * it.want0! / FADE; if (it.fade <= 0) { it.fade = 0; fading.delete(it); } params(it); }
+  driven = true; tall = height; const dt = Math.min(0.1, now - clock); clock = now; for (let left = Math.max(5e6, dt * 2e8); uploads.length && left > 0;) { const u = uploads.shift()!; u.f(); left -= u.b; if (uploads.length && uploads[0].b > left) break; } for (const it of fading) { it.fade -= dt * it.want0! / FADE; if (it.fade <= 0) { it.fade = 0; fading.delete(it); } params(it); }
   if (!all.length || now - stamp < 0.3) return; stamp = now; for (const it of all) params(it); look(scene, camera, height, now - 1); choose(6, true);
 }
 interface Item { /** levels to fade over */ want0?: number }
 /** Start the most urgent ones. `ahead`: also what is not needed for the present view. */
 function choose(parallel: number, ahead: boolean) {
+  const room = opt.budget * (tall > 1500 ? 1.2 : 1); // a 4K picture needs larger ones
   let have = resident(); for (const it of all) if (it.busy) have += size(it, 0) - size(it, it.level);
   while (running < parallel) {
     let best: Item | null = null, r = 0; for (const it of all) if (!it.busy && !it.failed && it.level > 0) { const g = goal(it), q = g < it.level ? 10 + it.level - it.want : ahead ? 1 / (1 + it.near) : 0; if (q > r) { r = q; best = it; } } if (!best) return; const to = r > 5 ? goal(best) : 0, more = size(best, to) - size(best, best.level);
-    if (have + more > opt.budget) { if (r < 5) return; let old: Item | null = null; for (const it of all) if (!it.busy && it.level < it.base && clock - it.used > 6 && (!old || it.near > old.near)) old = it; if (!old) return; have -= size(old, old.level) - size(old, old.base); void raise(old, old.base); continue; }
+    if (r < 5 && have + more > room * 0.9) return; // loading ahead leaves some room, so that it does not take turns with what is needed
+    if (have + more > room) { // make room: first what has not been on the screen for a while, then what is sharper than its place asks for
+      let old: Item | null = null, to = 0; for (const it of all) if (!it.busy && it.level < it.base && clock - it.used > 6 && (!old || it.near > old.near)) { old = it; to = it.base; }
+      if (!old) { let gain = 0; for (const it of all) if (!it.busy && it !== best && enough(it) > it.level) { const g = size(it, it.level) - size(it, enough(it)); if (g > gain) { gain = g; old = it; to = enough(it); } } } if (!old) return; have -= size(old, old.level) - size(old, to); void raise(old, to); continue; }
     have += more; void raise(best, to);
   }
 }
@@ -134,4 +139,5 @@ export async function streamSharp(ms: number, scene: THREE.Object3D, camera: THR
 }
 /** A page without a frame loop of ours (tools): everything to full size. */
 function alone() { if (!driven && !opt.all) for (const it of all) if (it.level > 0 && !it.busy) void raise(it, 0); }
-export const streamInfo = () => ({ textures: all.length, full: all.filter(i => i.level === 0).length, first: all.filter(i => i.level === i.base && i.base > 0).length, busy: running, uploads: uploads.length, failed: all.filter(i => i.failed).length, MB: Math.round(resident()) });
+export const streamInfo = () => ({ textures: all.length, full: all.filter(i => i.level === 0).length, first: all.filter(i => i.level === i.base && i.base > 0).length, busy: running, uploads: uploads.length, failed: all.filter(i => i.failed).length, MB: Math.round(resident()), /** on the screen in the last second: how many are less sharp than they should be, and what they all need */ short: seen().filter(i => goal(i) < i.level && !i.failed).length, view: Math.round(seen().reduce((n, i) => n + size(i, enough(i)), 0)) });
+const seen = () => all.filter(i => i.used >= clock - 1);

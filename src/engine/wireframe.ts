@@ -91,6 +91,8 @@ void main(){
 
 interface Chunk { key: string; anchor?: THREE.Object3D; source?: THREE.InstancedMesh; veg?: { tag: VegTag; mat: any }; kind: number; leafy?: boolean; parts: Placed[] }
 interface Drawn { lines: THREE.Mesh; fill?: THREE.Mesh; tex: THREE.DataTexture; mat: THREE.ShaderMaterial[]; chunk: Chunk; edges: number }
+/** rows of 24 KB in one go */ const ROWS = 64;
+const frame = () => new Promise<void>(r => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 50); });
 const idle = () => new Promise<void>(r => { const f = (globalThis as any).requestIdleCallback; f ? f(() => r(), { timeout: 60 }) : setTimeout(r, 8); });
 const ONE = new THREE.Matrix4();
 
@@ -145,11 +147,16 @@ export class Wire implements WireLike {
     if (!Object.keys(this.models).length) this.models = await fetch(asset('models/index.json')).then(r => r.json()).catch(() => ({})); const { chunks, geos } = this.gather(); this.worker.postMessage({ t: 'drop', keep: [...geos.keys()] }); for (const id of [...this.sent]) if (!geos.has(id)) this.sent.delete(id); let since = performance.now(); const rest = async () => { if (performance.now() - since > 3) { await idle(); since = performance.now(); } return t === this.token; };
     for (const [id, m] of geos) { if (this.sent.has(id)) continue; const j = geometryJob(id, m.geometry); if (j) { const bufs = [j.pos.buffer, ...(j.index ? [j.index.buffer] : []), ...(j.veg ? [j.veg.buffer] : [])]; this.worker.postMessage(j, bufs as ArrayBuffer[]); } this.sent.add(id); if (!await rest()) return; }
     const old = this.drawn; const fresh: Drawn[] = []; this.edges = 0; let first = true; const eye = this.ctx.camera.position; void eye;
-    for (const c of chunks) { const o = await new Promise<BakeOut>(res => { this.waiting.set(`${t}|${c.key}`, res); this.worker!.postMessage({ t: 'bake', token: t, key: c.key, parts: c.parts }); }); if (t !== this.token) { fresh.forEach(d => this.drop(d)); return; } if (first) { old.forEach(d => this.drop(d)); this.drawn = fresh; first = false; } if (!o.n) continue; const d = this.make(c, o); await this.warm(d); fresh.push(d); this.edges += o.n; if (!await rest()) { fresh.forEach(d => this.drop(d)); this.drawn = []; return; } }
+    for (const c of chunks) { const o = await new Promise<BakeOut>(res => { this.waiting.set(`${t}|${c.key}`, res); this.worker!.postMessage({ t: 'bake', token: t, key: c.key, parts: c.parts }); }); if (t !== this.token) { fresh.forEach(d => this.drop(d)); return; } if (first) { old.forEach(d => this.drop(d)); this.drawn = fresh; first = false; } if (!o.n) continue; const d = this.make(c, o); await this.fill(d.tex, o.edges, rest); await this.warm(d); fresh.push(d); this.edges += o.n; if (!await rest()) { fresh.forEach(d => this.drop(d)); this.drawn = []; return; } }
     if (first) { old.forEach(d => this.drop(d)); this.drawn = fresh; } this.buildMs = performance.now() - t0; this.busy = false;
   }
+  /** The numbers of the lines go to the graphics card a few rows at a time: the land alone has 23 MB, which in one piece would hold up a frame. */
+  private async fill(tex: THREE.Texture, data: Uint16Array, rest: () => Promise<boolean>) {
+    const r = this.ctx.renderer, gl = r.getContext() as WebGL2RenderingContext, st = r.state as any, row = 3072 * 4, h = data.length / row; for (let y = 0; y < h; y += ROWS) {
+      st.bindTexture(gl.TEXTURE_2D, (r.properties.get(tex) as any).__webglTexture); st.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); st.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); st.pixelStorei(gl.UNPACK_ALIGNMENT, 2); const n = Math.min(ROWS, h - y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, 3072, n, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, data, y * row); if (y + n < h) { await frame(); if (!await rest()) return; } } st.unbindTexture();
+  }
   private make(c: Chunk, o: BakeOut): Drawn {
-    const { renderer } = this.ctx; const h = o.edges.length / 12 / 1024; const tex = new THREE.DataTexture(o.edges, 3072, h, THREE.RGBAIntegerFormat, THREE.UnsignedShortType); tex.internalFormat = 'RGBA16UI'; tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.unpackAlignment = 2; tex.needsUpdate = true; tex.onUpdate = () => { (tex as any).image = { data: null, width: 3072, height: h }; tex.onUpdate = null; };
+    const { renderer } = this.ctx; const h = o.edges.length / 12 / 1024; const tex = new THREE.DataTexture(o.edges, 3072, h, THREE.RGBAIntegerFormat, THREE.UnsignedShortType); tex.internalFormat = 'RGBA16UI'; tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.unpackAlignment = 2; tex.needsUpdate = true; tex.source.dataReady = false; // only the memory: see fill()
     const own = { uLo: { value: new THREE.Vector3(...o.lo) }, uSz: { value: new THREE.Vector3(...o.size) } }; const sphere = new THREE.Sphere(new THREE.Vector3(...o.lo).addScaledVector(own.uSz.value, 0.5), own.uSz.value.length() / 2);
     const make = (proto: THREE.ShaderMaterial, uniforms: any, g: THREE.BufferGeometry) => {
       g.boundingSphere = sphere; const m = proto.clone(); m.uniforms = { ...this.u, ...own, ...uniforms }; m.customProgramCacheKey = () => proto.name; const src = c.source; let mesh: THREE.Mesh;
@@ -157,7 +164,7 @@ export class Wire implements WireLike {
     };
     const lg = new THREE.BufferGeometry(); lg.setDrawRange(0, o.n * 6); const isVeg = !!c.veg && c.kind === KIND.plant; const lines = make(isVeg ? this.vegProto : this.lineProto, { tE: { value: tex }, uKind: { value: c.kind }, uLeafy: { value: c.leafy ? 1 : 0 }, ...(isVeg ? { uTime: veg.uTime, uWind: veg.uWind, uVegCam: veg.uVegCam, uBand: { value: c.veg!.mat.fade ?? new THREE.Vector4() } } : {}) }, lg); let fill: THREE.Mesh | undefined;
     if (o.fillIndex.length) { const g = new THREE.BufferGeometry(); g.setAttribute('fp', new THREE.BufferAttribute(o.fill, 4).onUpload(freeArray)); g.setIndex(new THREE.BufferAttribute(o.fillIndex, 1).onUpload(freeArray)); fill = make(this.fillProto, {}, g); }
-    renderer.initTexture(tex); return { lines, fill, tex, mat: [lines.material as THREE.ShaderMaterial, ...(fill ? [fill.material as THREE.ShaderMaterial] : [])], chunk: c, edges: o.n };
+    renderer.initTexture(tex); (tex as any).image = { data: null, width: 3072, height: h }; return { lines, fill, tex, mat: [lines.material as THREE.ShaderMaterial, ...(fill ? [fill.material as THREE.ShaderMaterial] : [])], chunk: c, edges: o.n };
   }
   /** Send a chunk to the graphics card and make sure its shaders are ready, with a drawing nobody sees, so that the switch itself never waits. */
   private async warm(d: Drawn) {

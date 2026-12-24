@@ -19,7 +19,7 @@ export const QUALITY: Record<Quality, QualitySettings> = {
   ultra: { ...LOOK.ultra, maxPixels: 34, vegShadow: 100, vegLod: 1.6, groundCover: 1.4, probe: 256, mirror: 0.75, drops: 1.3, anisotropy: 16, extras: true },
 };
 /** Textures: largest edge and MB of video memory for the large sizes. */
-const TEX: Record<Quality, { max: number; budget: number }> = { low: { max: 1024, budget: 160 }, medium: { max: 1024, budget: 260 }, high: { max: 2048, budget: 480 }, ultra: { max: 4096, budget: 900 } };
+const TEX: Record<Quality, { max: number; budget: number }> = { low: { max: 1024, budget: 160 }, medium: { max: 1024, budget: 260 }, high: { max: 2048, budget: 290 }, ultra: { max: 4096, budget: 900 } };
 export const settings = (ctx: Ctx) => QUALITY[ctx.quality()];
 let holdFor = 0;
 /** Keep the resolution as it is for a while (the switch to lines draws two pictures at once). */
