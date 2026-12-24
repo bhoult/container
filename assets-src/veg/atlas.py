@@ -16,15 +16,18 @@ def dilate(rgb, a, thr=.02):
     c, w = lv[-1]; out = c / np.maximum(w, 1e-6)
     for c, w in reversed(lv[:-1]): up = out.repeat(2, 0).repeat(2, 1); k = np.clip(w / .5, 0, 1); out = np.where(w > 1e-5, c / np.maximum(w, 1e-6), 0) * k + up * (1 - k)
     k = np.clip((a[..., None] - thr) / .3, 0, 1); return rgb * k + out * (1 - k)
-def mips(color, a, nrm, cells, size, minsize=4):
+def sharpen(a, k):
+    """unsharp mask with a 3x3 blur: keeps needle tips and gaps alive in the small levels"""
+    p = np.pad(a, 1, mode='edge'); b = sum(p[1 + i:p.shape[0] - 1 + i, 1 + j:p.shape[1] - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9; return np.clip(a + k * (a - b), 0, 1)
+def mips(color, a, nrm, cells, size, minsize=4, sharp=1.4):
     """levels of (rgb linear, alpha, nrm). Alpha of each cell is scaled so that the share above CUT stays what it was at level 0"""
     L = [(color, a, nrm)]; cov = {k: (a[r] > CUT).mean() for k, r in cells.items()}; s = size
     ca = color * a[..., None]; w = a[..., None] + 1e-3; cw = color * w
     raw = a; n = nrm
     while s > minsize:
-        s //= 2; cw, w = half(cw), half(w); raw = half(raw)[..., 0]; n = half(n * 1.0); al = raw.copy(); f = size // s
+        s //= 2; cw, w = half(cw), half(w); raw = half(raw)[..., 0]; n = half(n * 1.0); al = sharpen(raw, sharp) if s >= 32 else raw.copy(); base = al.copy(); f = size // s
         for k, r in cells.items():
-            rr = tuple(slice(x.start // f, max(x.stop // f, x.start // f + 1)) for x in r); q = raw[rr]
+            rr = tuple(slice(x.start // f, max(x.stop // f, x.start // f + 1)) for x in r); q = base[rr]
             if cov[k] <= 0 or q.size < 4: continue
             lo, hi = .2, 12.
             for _ in range(18):

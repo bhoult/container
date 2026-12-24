@@ -40,15 +40,15 @@ def leafquad(g, base, d, up, L, W, uv, tint, rng, cup=.15, curl=.1):
 # --- conifers
 BARK = V(.078, .056, .041); GREY = V(.17, .155, .135)
 PINE = dict(cols=[(.055, .088, .022), (.075, .112, .028), (.10, .135, .034), (.042, .070, .020)], w=[.35, .35, .15, .15], tip=(1.25, 1.2, 1.0))
-def pine_shoot(g, P, rng, Ln=.165, dens=1500, r=.0035, start=.12):
+def pine_shoot(g, P, rng, Ln=.175, dens=900, r=.0035, start=.12):
     """a shoot of long needles along polyline P: open brush, longer towards the end"""
     LL = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); n = max(24, int(LL * (1 - start) * dens)); s = start + (1 - start) * rng.random(n) ** .8; stem(g, P, np.linspace(r * 1.3, r, len(P)), BARK * 1.1, 5, rng)
     q = np.array([along(P, a) for a in s]); p, t = q[:, 0], q[:, 1]; a = rng.uniform(0, 2 * np.pi, n); X = np.array([basis(k, (0.1, 0.2, 1))[0] for k in t]); Z = np.cross(X, t)
     th = np.radians(lerp(62, 22, smooth(.3, 1, s)) + rng.normal(0, 9, n)); o = X * np.cos(a)[:, None] + Z * np.sin(a)[:, None]; d = t * np.cos(th)[:, None] + o * np.sin(th)[:, None]
     c = pick(rng, n, PINE['cols'], PINE['w']); old = (s < start + .2) & (rng.random(n) < .12); c[old] = V(.16, .10, .04) * rng.uniform(.7, 1.2, (old.sum(), 1))
-    blades(g, p, d, Ln * rng.uniform(.7, 1.15, n), .0024, c * .8, c * V(*PINE['tip']), droop=-t * .10 + V(0, 0, -.12), rng=rng)
+    blades(g, p, d, Ln * rng.uniform(.7, 1.15, n), .0029, c * .8, c * V(*PINE['tip']), droop=-t * .10 + V(0, 0, -.12), rng=rng)
     e, t = along(P, 1); blades(g, np.repeat(e[None], 5, 0), t + rng.normal(0, .12, (5, 3)), .022, .006, V(.20, .15, .08), rng=rng)
-def pine_cluster(rng, L=.42, n=11, spread=1.0, Ln=.165):
+def pine_cluster(rng, L=.42, n=9, spread=1.1, Ln=.175):
     g = G(); P = curve((0, 0, 0), (rng.normal(0, .12), 1, rng.normal(0, .12)), L, 6, wob=.07, rng=rng); stem(g, P, np.linspace(.009, .004, 7), BARK, 6, rng)
     pine_shoot(g, curve(P[-1], norm(P[-1] - P[-2]), .2, 4, wob=.05, rng=rng), rng, Ln, start=.0); a0 = rng.uniform(0, 6.28)
     for i in range(n):
@@ -70,19 +70,19 @@ def dead_branch(rng, L=1.0, n=9, depth=2, r=.008):
             for i in range(n if k == depth else 4): s = rng.uniform(.25, .95); q, t = along(P, s); th = rng.uniform(.5, 1.1) * rng.choice([-1, 1]); go(q, rot(V(0, 0, 1), th) @ t + V(0, 0, rng.normal(0, .3)), L * rng.uniform(.25, .5) * (1.1 - .5 * s), r * .5, k - 1)
     go(V(0, 0, 0), V(0, 1, 0), L, r, depth); return g
 FIR = dict(cols=[(.036, .068, .020), (.048, .086, .024), (.062, .102, .030), (.030, .056, .019)], w=[.35, .35, .15, .15])
-def fir_twig(g, P, rng, Ln=.026, dens=1150, new=.35, flat=.6, cols=FIR, w=.0027):
+def fir_twig(g, P, rng, Ln=.024, dens=950, new=.35, flat=.6, cols=FIR, w=.0025):
     """short stiff needles all around the twig, combed to the sides and upwards; the last part is this year's paler growth"""
     LL = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); n = max(20, int(LL * dens)); s = rng.random(n); stem(g, P, np.linspace(.0032, .0016, len(P)), V(.13, .085, .045), 4, rng)
     q = np.array([along(P, a) for a in s]); p, t = q[:, 0], q[:, 1]; a = rng.uniform(0, 2 * np.pi, n); up = V(0, 0, 1); x = norm(np.cross(t, up)); z = np.cross(x, t); o = x * (np.cos(a) * 1.0)[:, None] + z * (np.sin(a) * flat + .18)[:, None]
     th = np.radians(58 - 26 * smooth(.85, 1, s) + rng.normal(0, 8, n)); d = t * np.cos(th)[:, None] + norm(o) * np.sin(th)[:, None]; c = pick(rng, n, cols['cols'], cols['w']); nw = smooth(1 - new, 1 - new * .4, s)[:, None] * rng.uniform(.4, 1); c = c * (1 - nw) + c * V(1.75, 1.6, 1.25) * nw
     blades(g, p, d, Ln * rng.uniform(.8, 1.15, n) * (1 - .35 * smooth(.9, 1, s)), w, c * .85, c * 1.12, rng=rng, segs=2, taper=(.9, 1, .35))
-def fir_spray(rng, L=1.0, gap=.046, ratio=.46, droop=.0, wob=.03, Ln=.026, sub=True, cols=FIR, dens=1150, w=.0027):
+def fir_spray(rng, L=1.0, gap=.056, ratio=.46, droop=.0, wob=.03, Ln=.026, sub=True, cols=FIR, dens=950, w=.0025):
     g = G(); P = curve((0, 0, 0), (0, 1, 0), L, 10, bend=(rng.normal(0, .1), 0, -.1), wob=wob, rng=rng); stem(g, P, np.linspace(.0065, .002, 11), V(.13, .09, .055), 5, rng); fir_twig(g, P[3:], rng, Ln, cols=cols, dens=dens, w=w); s = .07; side = 1
     while s < .97:
         p, t = along(P, s); th = np.radians(rng.uniform(44, 58)); d = rot(V(0, 0, 1), -side * th) @ t + V(0, 0, rng.normal(-.04, .08)); l = L * ratio * (smooth(-.12, .22, s) * (1.02 - s) ** .8) * rng.uniform(.72, 1.12) + .03
         Q = curve(p, d, l, 6, bend=V(0, .35, -.12 - droop), wob=.035, rng=rng); fir_twig(g, Q, rng, Ln, cols=cols, dens=dens, w=w)
         if sub and l > .16:
-            for u in np.arange(.18, .88, .042 / l): sd = 1 if rng.random() < .5 else -1; qp, qt = along(Q, u); fir_twig(g, curve(qp, rot(V(0, 0, 1), sd * np.radians(48)) @ qt + V(0, 0, rng.normal(0, .1)), l * .36 * (1.05 - u) * rng.uniform(.6, 1.1) + .015, 3, bend=(0, .3, -.1), rng=rng), rng, Ln, cols=cols, dens=dens, w=w)
+            for u in np.arange(.18, .88, .062 / l): sd = 1 if rng.random() < .5 else -1; qp, qt = along(Q, u); fir_twig(g, curve(qp, rot(V(0, 0, 1), sd * np.radians(48)) @ qt + V(0, 0, rng.normal(0, .1)), l * .36 * (1.05 - u) * rng.uniform(.6, 1.1) + .015, 3, bend=(0, .3, -.1), rng=rng), rng, Ln, cols=cols, dens=dens, w=w)
         side = -side; s += gap / L * rng.uniform(.7, 1.15) * .72
     return g
 def fir_curtain(rng, W=1.1, n=22, H=.40, cols=FIR):
@@ -102,8 +102,8 @@ def fir_bough(rng, L=2.6, n=15, cols=FIR, ratio=.5):
 # --- what each atlas holds: name -> dict(size, cells={name: (px x, px y, px w, px h, metres (x0,x1,y0,y1), builder)})
 def pine_atlas():
     c = {}; m = (-.42, .42, -.03, .81)
-    for i in range(4): c[f'side{i}'] = (i * 512, 0, 512, 512, m, lambda i=i: pine_cluster(np.random.default_rng(10 + i), .42, 11 + i % 3))
-    for i in range(2): c[f'front{i}'] = (i * 512, 512, 512, 512, (-.42, .42, -.42, .42), lambda i=i: turned(pine_cluster(np.random.default_rng(20 + i), .30, 13, 1.2), rot(V(1, 0, 0), np.pi / 2), (0, 0, -.2)))
+    for i in range(4): c[f'side{i}'] = (i * 512, 0, 512, 512, m, lambda i=i: pine_cluster(np.random.default_rng(10 + i), .44, 8 + i % 3))
+    for i in range(2): c[f'front{i}'] = (i * 512, 512, 512, 512, (-.42, .42, -.42, .42), lambda i=i: turned(pine_cluster(np.random.default_rng(20 + i), .30, 10, 1.25), rot(V(1, 0, 0), np.pi / 2), (0, 0, -.2)))
     for i in range(3): c[f'bough{i}'] = (i * 512, 1024, 512, 1024, (-.92, .92, -.05, 2.95), lambda i=i: pine_bough(np.random.default_rng(30 + i), 2.2, 19 + i))
     c['dead0'] = (1536, 1024, 512, 1024, (-.5, .5, -.02, 1.98), lambda: dead_branch(np.random.default_rng(41), 1.75, 13, 2, .013)); c['dead1'] = (1024, 512, 512, 512, (-.45, .45, -.02, .88), lambda: dead_branch(np.random.default_rng(43), .8, 10, 2, .008))
     c['tip'] = (1536, 512, 512, 512, (-.42, .42, -.04, .80), lambda: pine_cluster(np.random.default_rng(45), .42, 9, .7)); return dict(size=2048, cells=c)

@@ -57,8 +57,9 @@ const FPARS = /* glsl */`
 ${NOISE}
 uniform float uSnow, uWet; uniform vec4 uCanopy; uniform sampler2D uNrm; uniform vec4 uTint; uniform vec4 uLeaf; // leaf: transmission, normal strength, roughness, gloss of the wet leaf
 varying vec4 vVeg; varying vec3 vVegW; varying vec4 vVegI; float vegAO = 1., vegTrans = 0., vegSnow = 0.; vec3 vegThrough = vec3(0.);
+// cross-fade between levels; must come after every texture lookup that needs derivatives
 void vegFade(){ float g = vIGN(gl_FragCoord.xy); if (g < vVegI.z || g >= vVegI.w) discard; }
-float vegCanopy(float y){ return mix(1., mix(.30, 1., smoothstep(0., 1.05, y / uCanopy.y)), uCanopy.x); }`;
+float vegCanopy(float y){ return mix(1., mix(.42, 1., smoothstep(0., 1.05, y / uCanopy.y)), uCanopy.x); }`;
 // light coming through leaves, and soft wrap: added to three's own direct term (directLight.color already holds the shadow)
 const FLIGHT = /* glsl */`
 #include <lights_physical_pars_fragment>
@@ -73,8 +74,20 @@ const FAO = /* glsl */`
 { float ao = vegAO * vegCanopy(vVegI.y); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix(1., vegAO, .35); reflectedLight.directSpecular *= vegAO; }`;
 // snow: m = how much of this spot is white, from the upward tilt, openness to the sky and noise
 const SNOW = /* glsl */`
-float vegSnowAt(vec3 wn, float sky, float bias){ if (uSnow <= .001) return 0.; float n = vNoise(vVegW.xz * 3.1 + vVegW.y * 1.7) * .6 + vNoise(vVegW.xz * 11. - vVegW.y * 7.) * .4; float a = wn.y * .75 + (sky - .5) * .45 + (n - .5) * .55 + bias; return smoothstep(.62 - uSnow * .55, .80 - uSnow * .5, a) * min(1., uSnow * 2.); }`;
+float vegSnowAt(vec3 wn, float sky, float bias){ if (uSnow <= .001) return 0.; float n = vNoise(vVegW.xz * 3.1 + vVegW.y * 1.7) * .6 + vNoise(vVegW.xz * 11. - vVegW.y * 7.) * .4; float a = wn.y * .75 + (sky - .5) * .45 + (n - .5) * .55 + bias; float lo = 1.02 - uSnow * .64; return smoothstep(lo, lo + .20, a); }`;
 
+// alpha to coverage. Cards: edges one pixel wide around the cut (a plain share of cover would let the background through, because every layer covers the same samples; the mips keep cover instead).
+// Impostors are one layer, so they do use the plain share, which keeps far crowns soft.
+const ACUT = (raw: string) => /* glsl */`
+#ifdef ALPHA_TO_COVERAGE
+{ float fa = max(fwidth(diffuseColor.a), 1e-3), soft = ${raw}; diffuseColor.a = mix(clamp((diffuseColor.a - alphaTest) / fa + .5, 0., 1.), clamp((diffuseColor.a - .1) * 1.5, 0., 1.), soft); if (diffuseColor.a < .06) discard; }
+#else
+if (diffuseColor.a < alphaTest) discard;
+#endif
+vegFade();`;
+
+/** With alpha to coverage the shader's alpha is the cover; keep it out of the picture's own alpha channel, or the page (or a later pass) shines through at every edge. */
+const useA2C = (m: THREE.Material, on: boolean) => { m.alphaToCoverage = on; if (on) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; } };
 type Uni = Record<string, { value: unknown }>;
 interface VegMat extends THREE.MeshStandardMaterial { depth?: THREE.Material; fade: THREE.Vector4 }
 const chain = (m: THREE.Material, key: string, f: (s: THREE.WebGLProgramParametersWithUniforms) => void) => { m.onBeforeCompile = f; m.customProgramCacheKey = () => key; };
@@ -84,24 +97,25 @@ function depthFor(map: THREE.Texture | null, cut: number, moves: boolean, side: 
   chain(d, `vegdepth${moves}${!!map}`, s => { Object.assign(s.uniforms, { uTime: veg.uTime, uWind: veg.uWind }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND}\nattribute vec4 color;`).replace('#include <begin_vertex>', VMOVE); });
   return d;
 }
-export interface LeafOpts { cut?: number; trans?: number; normal?: number; rough?: number; tint?: THREE.Vector4; a2c?: boolean; moves?: boolean }
+export interface LeafOpts { cut?: number; trans?: number; normal?: number; rough?: number; tint?: THREE.Vector4; a2c?: boolean; moves?: boolean; /** cards closer to edge-on than this (cosine) fade out */ edge?: number }
 /** Foliage cards: `map` = colour + alpha, `nrm` = normal xy + ambient occlusion. Vertex normals are bent outwards, so both faces use them as they are. */
 export function leafMaterial(map: THREE.Texture, nrm: THREE.Texture, o: LeafOpts = {}): VegMat {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: o.cut ?? 0.38 }) as VegMat; m.alphaToCoverage = o.a2c ?? true; m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_leaf'; if (o.moves !== false) m.defines = { ...m.defines, VEG_MOVES: '' };
-  const u: Uni = { ...veg, uFade: { value: m.fade }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.22) }, uLeaf: { value: new THREE.Vector4(o.trans ?? 0.55, o.normal ?? 0.9, o.rough ?? 0.62, 0.3) } };
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: o.cut ?? 0.38 }) as VegMat; useA2C(m, o.a2c ?? true); m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_leaf'; if (o.moves !== false) m.defines = { ...m.defines, VEG_MOVES: '' };
+  const u: Uni = { ...veg, uFade: { value: m.fade }, uEdge: { value: o.edge ?? 0.3 }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.22) }, uLeaf: { value: new THREE.Vector4(o.trans ?? 0.55, o.normal ?? 0.9, o.rough ?? 0.62, 0.3) } };
   chain(m, `vegleaf${o.moves !== false}`, s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VPARS).replace('#include <begin_vertex>', VMOVE).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', FPARS + SNOW).replace('#include <lights_physical_pars_fragment>', FLIGHT)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uEdge;\n' + FPARS + SNOW).replace('#include <lights_physical_pars_fragment>', FLIGHT)
       .replace('#include <map_fragment>', /* glsl */`
-        vegFade(); vec4 tx = texture2D(map, vMapUv, -.6); vec3 nx = texture2D(uNrm, vMapUv, -.5).xyz; float hv = vVegI.x, h2 = fract(hv * 7.31 + vVeg.b * .35);
+        vec4 tx = texture2D(map, vMapUv, -1.); vec3 nx = texture2D(uNrm, vMapUv, -.5).xyz; float hv = vVegI.x, h2 = fract(hv * 7.31 + vVeg.b * .35);
         vec3 leafC = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2); diffuseColor = vec4(leafC, tx.a);
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vMapUv), s1 = dFdy(vMapUv); vec3 N0 = normalize(vNormal), gN = normalize(cross(q0, q1)); vec3 Tv = q0 * s1.y - q1 * s0.y, Bv = q1 * s0.x - q0 * s1.x; float tl = inversesqrt(max(max(dot(Tv, Tv), dot(Bv, Bv)), 1e-20)) * sign(s0.x * s1.y - s1.x * s0.y);
         vec2 nd = (nx.xy * 2. - 1.) * uLeaf.y; vec3 vegN = normalize(N0 * sqrt(max(1. - dot(nd, nd), .1)) + (Tv * nd.x + Bv * nd.y) * tl);
-        vec3 wN = inverseTransformDirection(vegN, viewMatrix), wG = inverseTransformDirection(gN, viewMatrix); vegAO = vVeg.r * mix(.45, 1., nx.z); 
-        vegSnow = vegSnowAt(normalize(wN + vec3(0., .35, 0.)), vVeg.a, (nx.z - .5) * .5) * smoothstep(-.35, .15, wG.y); diffuseColor.a = min(1., diffuseColor.a * (1. + vegSnow * .8));`)
+        vec3 wN = inverseTransformDirection(vegN, viewMatrix), wG = inverseTransformDirection(gN, viewMatrix); vegAO = vVeg.r * mix(.55, 1., nx.z); 
+        vegSnow = vegSnowAt(normalize(wN + vec3(0., .35, 0.)), vVeg.a, (nx.z - .5) * .5) * smoothstep(-.35, .15, wG.y); diffuseColor.a = min(1., diffuseColor.a * (1. + vegSnow * .8)) * smoothstep(uEdge * .2, uEdge, abs(dot(gN, normalize(vViewPosition)))); // cards seen edge-on fade out instead of drawing a line`)
       .replace('#include <color_fragment>', /* glsl */`
         diffuseColor.rgb *= mix(1., .72, uWet); vegThrough = diffuseColor.rgb * vec3(1.25, 1.35, .55) * uLeaf.x * (1. - vegSnow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .84, .90), vegSnow); vegThrough += vec3(.35, .40, .48) * vegSnow * .5;`)
+      .replace('#include <alphatest_fragment>', ACUT('0.'))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(uLeaf.z, uLeaf.w, uWet), .75, vegSnow);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(mix(vegN, normalize(vegN + (viewMatrix * vec4(0., 1., 0., 0.)).xyz * .6), vegSnow)); vec3 nonPerturbedNormal = normal;').replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', FAO);
@@ -118,10 +132,10 @@ export function solidMaterial(map: THREE.Texture | null, nrm: THREE.Texture | nu
     s.vertexShader = s.vertexShader.replace('#include <common>', VPARS).replace('#include <begin_vertex>', VMOVE).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', FPARS + SNOW)
       .replace('#include <map_fragment>', /* glsl */`
-        vegFade(); vec4 tx = texture2D(map, vMapUv); vec3 nx = texture2D(uNrm, vMapUv).xyz; diffuseColor.rgb = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, vVegI.x);
+        vec4 tx = texture2D(map, vMapUv); vec3 nx = texture2D(uNrm, vMapUv).xyz; diffuseColor.rgb = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, vVegI.x);
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vMapUv), s1 = dFdy(vMapUv); vec3 N0 = normalize(vNormal); vec3 q1p = cross(q1, N0), q0p = cross(N0, q0); vec3 Tv = q1p * s0.x + q0p * s1.x, Bv = q1p * s0.y + q0p * s1.y; float tl = inversesqrt(max(max(dot(Tv, Tv), dot(Bv, Bv)), 1e-20));
         vec2 nd = (nx.xy * 2. - 1.) * uLeaf.y; vec3 vegN = normalize(N0 * sqrt(max(1. - dot(nd, nd), .05)) + (Tv * nd.x + Bv * nd.y) * tl); vec3 wN = inverseTransformDirection(vegN, viewMatrix); vegAO = vVeg.r * nx.z;
-        vegSnow = vegSnowAt(wN, vVeg.a, uLeaf.w + (nx.z - .8) * .3);`)
+        vegSnow = vegSnowAt(wN, vVeg.a, uLeaf.w + (nx.z - .8) * .3); vegFade();`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(1., .55, uWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .84, .90), vegSnow);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(uLeaf.z, .38, uWet), .75, vegSnow);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(mix(vegN, N0, vegSnow * .7)); vec3 nonPerturbedNormal = normal;').replace('#include <normal_fragment_maps>', '')
@@ -132,7 +146,7 @@ export function solidMaterial(map: THREE.Texture | null, nrm: THREE.Texture | nu
 export interface ImpMeta { w: number; h: number; y: number; az: number; el: number[] }
 /** Far trees: one quad that shows the two nearest of the photographed views, lit with their stored normals. color = albedo + alpha, nrm = object normal + ambient occlusion. */
 export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpMeta, o: LeafOpts = {}): VegMat {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.4 }) as VegMat; m.alphaToCoverage = o.a2c ?? true; m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_imp'; m.defines = { ...m.defines, ROWS: I.el.length, AZ: I.az.toFixed(1) };
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.4 }) as VegMat; useA2C(m, o.a2c ?? true); m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_imp'; m.defines = { ...m.defines, ROWS: I.el.length, AZ: I.az.toFixed(1) };
   const u: Uni = { ...veg, uFade: { value: m.fade }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.22) }, uLeaf: { value: new THREE.Vector4(o.trans ?? 0.55, 1, o.rough ?? 0.62, 0.3) }, uImp: { value: new THREE.Vector3(I.w, I.h, I.y) }, uRows: { value: I.el.map(e => e * Math.PI / 180) } };
   const V = /* glsl */`
     #ifdef USE_INSTANCING
@@ -151,12 +165,13 @@ export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpM
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(vP, 1.); gl_Position = projectionMatrix * mvPosition;').replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(vP, 1.);').replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `${FPARS}${SNOW}\n${HEAD}`).replace('#include <lights_physical_pars_fragment>', FLIGHT)
       .replace('#include <map_fragment>', /* glsl */`
-        vegFade(); float rw = floor(min(vImpF.y, float(ROWS) - 1.001) + step(vIGN(gl_FragCoord.yx + 17.), smoothstep(.15, .85, fract(min(vImpF.y, float(ROWS) - 1.001))))); vec2 ua = vec2(vImpUv.x, (rw + vImpUv.y) / float(ROWS)), ub = vec2(vImpUv.z, ua.y); vec2 gx = dFdx(vec2(vImpUv.x, vImpUv.y / float(ROWS))), gy = dFdy(vec2(vImpUv.x, vImpUv.y / float(ROWS)));
+        float rw = floor(min(vImpF.y, float(ROWS) - 1.001) + step(vIGN(gl_FragCoord.yx + 17.), smoothstep(.15, .85, fract(min(vImpF.y, float(ROWS) - 1.001))))); vec2 ua = vec2(vImpUv.x, (rw + vImpUv.y) / float(ROWS)), ub = vec2(vImpUv.z, ua.y); vec2 gx = dFdx(vec2(vImpUv.x, vImpUv.y / float(ROWS))), gy = dFdy(vec2(vImpUv.x, vImpUv.y / float(ROWS)));
         vec4 ta = textureGrad(map, ua, gx, gy), tb = textureGrad(map, ub, gx, gy), na = textureGrad(uNrm, ua, gx, gy), nb = textureGrad(uNrm, ub, gx, gy); float wb = vImpF.x, wa = 1. - wb; vec4 tx = vec4((ta.rgb * ta.a * wa + tb.rgb * tb.a * wb) / max(ta.a * wa + tb.a * wb, 1e-3), mix(ta.a, tb.a, wb)); vec4 nn = mix(na, nb, clamp(tb.a * wb / max(ta.a * wa + tb.a * wb, 1e-3), 0., 1.));
         float hv = vVegI.x, h2 = fract(hv * 7.31 + .17); diffuseColor = vec4(tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2), tx.a);
         vec3 wN = normalize(vImpR * (nn.xyz * 2. - 1.)); vegAO = nn.a; vegSnow = vegSnowAt(normalize(wN + vec3(0., .35, 0.)), nn.a, 0.);`)
       .replace('#include <color_fragment>', /* glsl */`
         diffuseColor.rgb *= mix(1., .72, uWet); vegThrough = diffuseColor.rgb * vec3(1.25, 1.35, .55) * uLeaf.x * (1. - vegSnow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .84, .90), vegSnow); vegThrough += vec3(.35, .40, .48) * vegSnow * .5;`)
+      .replace('#include <alphatest_fragment>', ACUT('1.'))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(uLeaf.z, uLeaf.w, uWet), .75, vegSnow);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(wN, 0.)).xyz); vec3 nonPerturbedNormal = normal;').replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', FAO);
