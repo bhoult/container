@@ -1,0 +1,54 @@
+{
+ "id": "c2-40-20-loft", "name": "The Lookout", "tagline": "A cedar bedroom upstairs with its own roof deck",
+ "description": "Living room, kitchen, bath and laundry share the long box on the ground, and a straight oak stair leads up to a quiet bedroom in a 20 ft box on top. The stair arrives beside the bed, and the glass wall at the other end opens onto a roof deck as big as the bedroom, for the first coffee and the last light. The washer and dryer sit under the stair, so no room is lost to either.",
+ "sleeps": 2, "order": 220, "cost": [170, 250],
+ "palette": { "shell": "#23292d", "trim": "#121415", "wall": {"set":"plaster","tint":"#efe9de"}, "floor": {"set":"floor_walnut"}, "ceiling": {"set":"plaster","tint":"#f4f1ea"},
+  "item_tints": {
+   "k_": {"a":"#2f373b","b":"#e8e4db","c":"#b98a55"}, "sofa_out": {"b":"#d9cfbd","c":"#b4532f"}, "sofa_": {"a":"#6f6a60","b":"#b4532f","c":"#d9cfbd"}, "armchair_": {"a":"#b4532f","b":"#b4532f","c":"#d9cfbd"},
+   "bed_": {"a":"#d9cfbd","b":"#f4f0e7","c":"#b4532f"}, "cushion_": {"a":"#b4532f","b":"#d9cfbd","c":"#2f373b"}, "vanity_": {"a":"#2f373b"}, "wardrobe_": {"a":"#efe9de","c":"#b98a55"}, "curtain_": {"a":"#e6ddcc"},
+   "lounge_chair_out": {"b":"#d9cfbd"}, "dining_set_out": {"b":"#d9cfbd"}, "towel": {"c":"#b4532f","b":"#d9cfbd"}, "bath_": {"c":"#b4532f"}, "side_table_a": {"a":"#2f373b"}, "nightstand_b": {"a":"#2f373b"}, "adirondack": {"c":"#b4532f"} } },
+ "containers": [
+  {"id":"A","size":40,"x":-6.096,"z":-1.219,"y":0.45,"dir":"x"},
+  {"id":"B","size":20,"x":-6.096,"z":-1.219,"y":3.346,"dir":"x","color":"#23292d","clad":[{"side":"south","set":"cedar_clad"},{"side":"north","set":"cedar_clad"},{"side":"west","set":"cedar_clad"},{"side":"east","set":"cedar_clad"}]} ],
+ "openings": [
+  {"c":"A","side":"south","type":"slider","span":[2.9,5.7],"head":2.25,"panes":3},
+  {"c":"A","side":"south","type":"door","span":[-1.1,-0.2],"head":2.15,"entry":true,"style":"glass","canopy":true},
+  {"c":"A","side":"south","type":"window","span":[0.55,2.35],"sill":0.8,"head":2.15,"panes":2},
+  {"c":"A","side":"east","type":"glass","span":[-0.15,1.0],"head":2.35,"panes":1},
+  {"c":"A","side":"north","type":"window","span":[1.75,2.85],"sill":1.05,"head":1.75,"panes":1},
+  {"c":"A","side":"south","type":"window","span":[-5.35,-4.35],"sill":1.5,"head":2.1},
+  {"c":"B","side":"east","type":"slider","span":[-1.0,1.0],"head":2.25,"panes":2},
+  {"c":"B","side":"south","type":"window","span":[-5.7,-4.1],"sill":0.55,"head":2.1,"panes":2},
+  {"c":"B","side":"west","type":"window","span":[-0.98,-0.5],"sill":0.9,"head":2.1,"panes":1},
+  {"c":"B","side":"north","type":"window","span":[-2.9,-1.1],"sill":0.95,"head":1.75,"panes":2} ],
+ "partitions": [
+  {"c":"A","from":[-3.65,-1.219],"to":[-3.65,1.219],"openings":[{"type":"door","span":[0.15,0.9],"swing":-1,"hinge":"b"}]} ],
+ "rooms": [
+  {"id":"living","name":"Living room","type":"living","c":"A","rect":[2.95,-1.219,6.096,1.219],"accent":{"north":{"set":"walnut"}}},
+  {"id":"kitchen","name":"Kitchen and dining","type":"kitchen","c":"A","rect":[0.0,-1.219,2.95,1.219]},
+  {"id":"hall","name":"Entrance, stair and laundry","type":"hall","c":"A","rect":[-3.65,-1.219,0.0,1.219]},
+  {"id":"bath","name":"Bathroom","type":"bath","c":"A","rect":[-6.096,-1.219,-3.65,1.219],"floor":{"set":"floor_slate"},"wall":{"set":"tile_large","tint":"#e9e3d6"},"accent":{"west":{"set":"tile_zellige","tint":"#b9643f"}}},
+  {"id":"bed","name":"Bedroom","type":"bedroom","c":"B","rect":[-6.096,-1.219,-0.038,1.219],"accent":{"west":{"set":"walnut"}},"ceiling":{"set":"plywood_birch"}},
+  {"id":"roof","name":"Roof deck","type":"roofdeck","c":"B","rect":[-0.038,-1.219,6.096,1.219],"outdoor":true},
+  {"id":"deck","name":"Garden deck","type":"deck","c":"A","rect":[-1.6,1.219,6.096,4.3],"outdoor":true} ],
+ "items": [
+  {"m":"k_fridge_60","p":[0.65,0,-1.119],"on":"kitchen"},{"m":"k_base_oven_60","p":[1.25,0,-1.119],"on":"kitchen"},{"m":"k_base_60","p":[1.85,0,-1.119],"on":"kitchen"},{"m":"k_base_sink_80","p":[2.55,0,-1.119],"on":"kitchen"},{"m":"k_end_panel","p":[2.96,0,-1.119],"on":"kitchen"},
+  {"m":"k_hood_60","p":[1.25,1.55,-1.119],"on":"kitchen"},
+  {"m":"c_kettle","p":[1.72,0.91,-0.85],"r":20,"on":"kitchen"},{"m":"c_boards","p":[1.62,0.91,-1.05],"on":"kitchen"},{"m":"c_utensils","p":[2.0,0.91,-1.0],"on":"kitchen"},{"m":"c_dish_rack","p":[2.18,0.91,-0.8],"on":"kitchen"},{"m":"c_pan","p":[1.12,0.91,-0.72],"r":-30,"on":"kitchen"},
+  {"m":"dining_table_120","p":[1.45,0,0.72],"s":[1.0,1.0,0.88],"on":"kitchen"},{"m":"dining_chair_b","p":[0.62,0,0.72],"r":90,"on":"kitchen"},{"m":"dining_chair_b","p":[2.28,0,0.72],"r":-90,"on":"kitchen"},{"m":"pendant_a","p":[1.45,0,0.72],"on":"kitchen"},{"m":"c_fruit_bowl","p":[1.45,0.74,0.75],"on":"kitchen"},{"m":"plant_small_a","p":[2.25,0.81,1.17],"on":"kitchen"},
+  {"m":"downlight","p":[0.9,0,-0.25],"on":"kitchen"},{"m":"downlight","p":[2.3,0,-0.25],"on":"kitchen"},
+  {"m":"sofa_160","p":[3.98,0,-0.64],"on":"living"},{"m":"rug_160x230","p":[4.3,0,0.2],"r":90,"on":"living"},{"m":"coffee_table_a","p":[3.98,0,0.28],"on":"living"},{"m":"books_stack_a","p":[3.9,0.36,0.3],"r":25,"on":"living"},{"m":"candles","p":[4.12,0.36,0.18],"on":"living"},
+  {"m":"hearth_plate_90","p":[5.5,0,-0.62],"on":"living"},{"m":"stove_small","p":[5.48,0,-0.62],"r":-40,"on":"living"},{"m":"log_basket","p":[4.98,0,-0.86],"on":"living"},{"m":"art_e","p":[3.98,1.15,-1.119],"on":"living"},{"m":"sconce_a","p":[3.2,1.45,-1.119],"on":"living"},{"m":"plant_tall_a","p":[5.62,0,0.76],"on":"living"},{"m":"ceiling_disc","p":[4.4,0,0.1],"on":"living"},
+  {"m":"stair_straight_left","p":[-0.55,0,-0.70],"r":90,"on":"hall"},{"m":"washer","p":[-3.2,0,-1.119],"on":"hall"},{"m":"dryer","p":[-2.58,0,-1.119],"on":"hall"},{"m":"basket_a","p":[-1.95,0,-0.85],"on":"hall"},{"m":"towel_stack","p":[-2.6,0.87,-0.85],"on":"hall"},{"m":"laundry_basket","p":[-3.25,0.87,-0.85],"on":"hall"},
+  {"m":"coat_hooks","p":[-1.9,0.95,1.119],"r":180,"on":"hall"},{"m":"shoe_bench_90","p":[-1.9,0,0.92],"r":180,"on":"hall"},{"m":"bookshelf_80","p":[-3.0,0,0.96],"r":180,"on":"hall"},{"m":"mirror_arch","p":[-0.12,0.2,1.119],"r":180,"on":"kitchen"},{"m":"rug_runner_70x240","p":[-1.9,0,0.35],"r":90,"on":"hall"},{"m":"downlight","p":[-0.6,0,0.4],"on":"hall"},{"m":"downlight","p":[-2.9,0,0.4],"on":"hall"},{"m":"doormat","p":[-0.65,0,0.78],"on":"hall"},
+  {"m":"shower_120x80","p":[-5.996,0,-0.519],"r":90,"on":"bath"},{"m":"vanity_90","p":[-4.5,0,-1.119],"on":"bath"},{"m":"mirror_rect_90","p":[-4.5,1.2,-1.119],"on":"bath"},{"m":"toilet_wall","p":[-5.996,0,0.62],"r":90,"on":"bath"},{"m":"toilet_roll","p":[-5.45,0.65,1.119],"r":180,"on":"bath"},{"m":"towel_rail","p":[-4.4,0.5,1.119],"r":180,"on":"bath"},{"m":"bath_mat","p":[-4.75,0,-0.3],"r":90,"on":"bath"},{"m":"bath_stool","p":[-3.9,0,-0.55],"r":90,"on":"bath"},{"m":"towel_stack","p":[-3.9,0.44,-0.55],"r":90,"on":"bath"},{"m":"plant_small_b","p":[-5.86,1.12,0.5],"on":"bath"},
+  {"m":"bed_platform_queen","p":[-4.93,0,0.3],"r":90,"on":"bed"},{"m":"sconce_b","p":[-5.996,1.2,-0.62],"r":90,"on":"bed"},{"m":"art_f","p":[-5.996,1.3,0.3],"r":90,"on":"bed"},{"m":"wardrobe_150","p":[-2.7,0,1.119],"r":180,"on":"bed"},{"m":"armchair_b","p":[-0.6,0,-0.66],"r":100,"on":"bed"},{"m":"cabinet_low_120","p":[-1.2,0,0.9],"r":180,"on":"bed"},{"m":"table_lamp_b","p":[-1.6,0.75,0.9],"on":"bed"},{"m":"record_player","p":[-1.0,0.75,0.9],"r":180,"on":"bed"},{"m":"art_b","p":[-1.2,1.2,1.119],"r":180,"on":"bed"},
+  {"m":"rug_sheepskin","p":[-3.55,0,0.3],"r":90,"on":"bed"},{"m":"pendant_b","p":[-4.4,0,-0.75],"on":"bed"},{"m":"downlight","p":[-3.2,0,0.1],"on":"bed"},{"m":"downlight","p":[-1.3,0,0.1],"on":"bed"},
+  {"m":"sofa_out_200","p":[2.2,0,-0.72],"on":"roof"},{"m":"coffee_table_out","p":[2.2,0,0.2],"on":"roof"},{"m":"lounge_chair_out","p":[3.95,0,0.2],"r":-80,"on":"roof"},{"m":"planter_long_120","p":[4.9,0,-0.9],"on":"roof"},{"m":"pots_group","p":[0.55,0,-0.75],"on":"roof"},{"m":"lantern_floor","p":[2.45,0.36,0.2],"on":"roof"},{"m":"planter_square","p":[5.75,0,0.85],"on":"roof"},{"m":"string_lights_4m","p":[3.0,2.2,0.0],"on":"roof"},
+  {"m":"dining_set_out_2","p":[2.0,0,3.0],"on":"deck"},{"m":"sun_lounger","p":[4.3,0,2.95],"r":15,"on":"deck"},{"m":"sun_lounger","p":[5.35,0,2.95],"r":15,"on":"deck"},{"m":"planter_square","p":[0.05,0,1.5],"on":"deck"},{"m":"doormat","p":[-0.65,0,1.55],"on":"deck"},{"m":"light_wall_out","p":[-1.3,1.75,1.219],"on":"deck"},{"m":"light_wall_out","p":[2.65,1.75,1.219],"on":"deck"},
+  {"m":"firewood_stack_200","p":[-3.4,0,1.5],"on":"ground"},{"m":"heat_pump","p":[-5.0,0,-1.75],"r":180,"on":"ground"},{"m":"bike","p":[-5.5,0,1.65],"on":"ground"},{"m":"boots_out","p":[-1.35,0,1.6],"on":"deck"} ],
+ "decks": [
+  {"rect":[-1.6,1.219,6.096,4.3],"y":0.6,"boards":"x","steps":["south"]},
+  {"rect":[-0.038,-1.219,6.096,1.219],"y":3.5,"on_roof":true,"boards":"x","rail":["north","east","south"],"rail_style":"cable"} ],
+ "hero": {"eye":[9.2,3.4,10.6],"look":[-0.6,2.6,0.2],"fov":42}
+}
