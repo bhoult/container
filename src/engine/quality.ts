@@ -54,6 +54,8 @@ export class QualityControl {
   }
   /** Pixels per CSS pixel on the canvas: for line widths and other things measured on the screen. */
   get density() { return this.W / this.w; }
+  /** Height of the picture that is drawn, before it is enlarged, in pixels. */
+  get height() { return Math.max(2, Math.round(this.H * this.scale)); }
   /** After a change of the state. */
   apply(post: Post) {
     this.post = post; const q = this.ctx.state.quality; if (q !== 'auto') { if (q !== this.level) this.setLevel(q, 0); else if (this.step) this.setStep(0); } this.hold = this.t + 0.7; this.hist.length = 0; // loading and crossfades say nothing about the steady cost
@@ -63,7 +65,7 @@ export class QualityControl {
   private setStep(s: number) { this.step = s; this.scale = STEPS[s]; this.hist.length = 0; this.hold = this.t + 0.25; this.size(); }
   /** Start of every frame. */
   tick(dt: number, post: Post) {
-    this.t += dt; this.post = post; streamTick(performance.now() / 1000); if (holdFor > 0) { this.hold = Math.max(this.hold, this.t + holdFor); this.hist.length = 0; holdFor = 0; } if ((devicePixelRatio || 1) !== this.dpr) this.size(); const now = performance.now(), gap = now - this.lastRaf; this.lastRaf = now; if (gap > 1 && gap < 200) { this.gaps.push(gap); if (this.gaps.length > 40) this.gaps.shift(); }
+    this.t += dt; this.post = post; streamTick(performance.now() / 1000, this.ctx.scene, this.ctx.camera, this.height); if (holdFor > 0) { this.hold = Math.max(this.hold, this.t + holdFor); this.hist.length = 0; holdFor = 0; } if ((devicePixelRatio || 1) !== this.dpr) this.size(); const now = performance.now(), gap = now - this.lastRaf; this.lastRaf = now; if (gap > 1 && gap < 200) { this.gaps.push(gap); if (this.gaps.length > 40) this.gaps.shift(); }
     if (this.manual) return; if (this.timer.ok) { for (const x of this.timer.poll()) if (x.ms > 0 && x.ms < 500) this.sample(x.ms); this.timer.next(); this.timer.begin('frame'); queueMicrotask(() => { if (!this.manual) this.timer.end(); }); } else if (gap > 1 && gap < 200) this.sample(gap);
   }
   private sample(ms: number) {

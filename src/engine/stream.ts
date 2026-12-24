@@ -1,20 +1,21 @@
 // Textures that appear at once and get sharp afterwards. A .ktx2 file holds its smallest sizes first, so its first 50 to 90 KB are a complete picture of 256 or 512 pixels.
-// Only those are fetched for a new scene (HTTP range request), about 12 MB for a home with its place instead of 90. The large sizes follow while the scene is on the screen:
-// first for what is being drawn, then for the rest, one level per frame, until the memory budget is full; what has not been drawn for longest goes back to its small size.
+// Only those are fetched for a new scene (HTTP range request). From the distance of everything that uses a texture we know how sharp it has to be: what the first view needs is loaded before
+// it is shown, the rest follows, nearest first, so that the next rooms are ready before the camera gets there. A size that arrives while its texture is on the screen is faded in.
+// All sizes together stay within a memory budget; what has not been drawn for some time goes back to its first size when room is needed.
 // A server that knows no ranges sends the whole file: then everything is there at once.
 import * as THREE from 'three';
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
-const HEAD = 88 * 1024, HEAD_SMALL = 56 * 1024; // colour (reaches 512 pixels); normals and the rest (256)
-interface Info { w: number; h: number; levels: number; scheme: number; end: number[] }
-interface Part { url: string; b: Uint8Array; whole: boolean; i: Info; from: number; top: number; mips: THREE.CompressedTextureMipmap[]; fmt: number; tex: THREE.CompressedTexture }
-interface Item { id: WebGLTexture; target: number; layers: number; parts: (Part | null)[]; from: number; full: boolean; busy: boolean; used: number; bytes: number; t: StreamTexture; set: string; failed: boolean }
+const HEAD = 88 * 1024, HEAD_SMALL = 56 * 1024; // first piece: colour (reaches 512 pixels), normals and the rest (256)
+const FADE = 0.8; // seconds
+interface Info { w: number; h: number; levels: number; scheme: number; /** level 0 is this level of the file */ first: number; off: number[]; len: number[]; global: number; meta: number }
+interface Part { url: string; meta: Uint8Array; i: Info; /** compressed sizes that are here, by level */ data: Map<number, Uint8Array>; /** smallest number in `data` */ have: number; fmt: number }
+interface Item { id: WebGLTexture; target: number; layers: number; parts: (Part | null)[]; t: StreamTexture; url: string; /** sharpest level on the GPU; level of the first piece */ level: number; base: number; busy: boolean; failed: boolean; used: number; want: number; near: number; fade: number; set: string }
 
 let gl: WebGL2RenderingContext, renderer: THREE.WebGLRenderer, ktx: KTX2Loader, clock = 0; const all: Item[] = [];
-const opt = { max: 4096, anisotropy: 8, budget: 500, all: false };
-export type StreamOptions = Partial<typeof opt>;
-/** `max`: largest edge to load, for textures asked for from now on. `anisotropy`: for all. `budget`: MB for the large sizes. `all`: no second step, for tests and pictures. */
-export function streamSetup(o: StreamOptions, r?: THREE.WebGLRenderer, k?: KTX2Loader) { if (r) { renderer = r; gl = r.getContext() as WebGL2RenderingContext; } if (k) ktx = k; Object.assign(opt, o); for (const it of all) params(it); }
+const opt = { max: 2048, anisotropy: 8, budget: 480, all: false };
+/** `max`: largest edge, for textures asked for from now on. `anisotropy`: for all. `budget`: MB on the GPU. `all`: full size at once, for tests and pictures. */
+export function streamSetup(o: Partial<typeof opt>, r?: THREE.WebGLRenderer, k?: KTX2Loader) { if (r) { renderer = r; gl = r.getContext() as WebGL2RenderingContext; } if (k) ktx = k; Object.assign(opt, o); for (const it of all) params(it); }
 
 /** Drawn by three like any other texture; the memory behind it is ours, and reading it tells us that it is being drawn. */
 class StreamTexture extends THREE.Texture {
@@ -23,81 +24,114 @@ class StreamTexture extends THREE.Texture {
   override copy(s: this) { super.copy(s); this.item = s.item; return this; }
 }
 
+// ---- files
 const u32 = (d: DataView, o: number) => d.getUint32(o, true), u64 = (d: DataView, o: number) => Number(d.getBigUint64(o, true));
 function info(b: Uint8Array): Info | null {
   if (b.length < 200 || b[1] !== 0x4b || b[5] !== 0x32) return null; const d = new DataView(b.buffer, b.byteOffset, b.length), levels = u32(d, 40), scheme = u32(d, 44); if (u32(d, 32) > 1 || u32(d, 36) !== 1 || !levels || scheme > 2 || b.length < 80 + levels * 24) return null;
-  const global = u64(d, 64) + u64(d, 72); return { w: u32(d, 20), h: u32(d, 24), levels, scheme, end: Array.from({ length: levels }, (_, i) => Math.max(global, u64(d, 80 + i * 24) + u64(d, 88 + i * 24))) };
+  const off: number[] = [], len: number[] = []; for (let i = 0; i < levels; i++) { off.push(u64(d, 80 + i * 24)); len.push(u64(d, 88 + i * 24)); if (i && off[i] >= off[i - 1]) return null; } return { w: u32(d, 20), h: u32(d, 24), levels, scheme, first: 0, off, len, global: u64(d, 64), meta: off[levels - 1] };
 }
-/** A valid file with the levels from..to-1 of the given one. The data stay where they are; only the header, the level index and (for Basis LZ) the list of slices change. */
-function cut(b: Uint8Array, i: Info, from: number, to: number): ArrayBuffer {
-  const o = b.slice(0, Math.max(...i.end.slice(from, to))), d = new DataView(o.buffer), n = to - from, drop = i.levels - n; d.setUint32(20, Math.max(1, i.w >> from), true); d.setUint32(24, Math.max(1, i.h >> from), true); d.setUint32(40, n, true); o.set(b.slice(80 + from * 24, 80 + to * 24), 80);
-  if (i.scheme === 1 && drop) { const s = u64(d, 64), at = s + 20 * drop, head = b.slice(s, s + 20), list = b.slice(s + 20 + from * 20, s + 20 + to * 20); d.setBigUint64(72, BigInt(u64(d, 72) - 20 * drop), true); d.setBigUint64(64, BigInt(at), true); o.set(head, at); o.set(list, at + 20); }
-  return o.buffer as ArrayBuffer;
+/** The same file without its n largest levels. */
+const trim = (i: Info, n: number): Info => ({ ...i, w: Math.max(1, i.w >> n), h: Math.max(1, i.h >> n), levels: i.levels - n, first: i.first + n, off: i.off.slice(n), len: i.len.slice(n) });
+/** A valid file with the levels from `from` down to the smallest. */
+function pack(p: Part, from: number): ArrayBuffer {
+  const { i, meta } = p, n = i.levels - from, drop = i.first + from, pad = (x: number) => i.scheme ? x : x + 15 & ~15; let size = pad(meta.length); for (let l = i.levels - 1; l >= from; l--) size += pad(i.len[l]); const o = new Uint8Array(size), d = new DataView(o.buffer), m = new DataView(meta.buffer, meta.byteOffset, meta.length); o.set(meta);
+  d.setUint32(20, Math.max(1, i.w >> from), true); d.setUint32(24, Math.max(1, i.h >> from), true); d.setUint32(40, n, true); let at = pad(meta.length);
+  for (let l = i.levels - 1; l >= from; l--) { const e = 80 + (l - from) * 24; d.setBigUint64(e, BigInt(at), true); d.setBigUint64(e + 8, BigInt(i.len[l]), true); d.setBigUint64(e + 16, m.getBigUint64(80 + (i.first + l) * 24 + 16, true), true); o.set(p.data.get(l)!, at); at += pad(i.len[l]); }
+  if (i.scheme === 1 && drop) { const s = i.global, to = s + 20 * drop; o.set(meta.slice(s, s + 20), to); /* the list of slices for the levels we keep stands in its place already */ d.setBigUint64(64, BigInt(to), true); d.setBigUint64(72, BigInt(u64(m, 72) - 20 * drop), true); } return o.buffer;
 }
 const parse = (b: ArrayBuffer) => new Promise<THREE.CompressedTexture>((ok, no) => ktx.parse(b, ok as any, no as any));
-async function bytes(url: string, from: number, to?: number, priority: RequestPriority = 'auto'): Promise<{ b: Uint8Array; part: boolean }> { const r = await fetch(url, { headers: from || to ? { Range: `bytes=${from}-${to ? to - 1 : ''}` } : {}, priority } as RequestInit); if (!r.ok) throw new Error(`${url}: ${r.status}`); return { b: new Uint8Array(await r.arrayBuffer()), part: r.status === 206 }; }
+async function bytes(url: string, from: number, to?: number, priority: RequestPriority = 'auto'): Promise<{ b: Uint8Array; part: boolean }> { const r = await fetch(url, { headers: from || to ? { Range: `bytes=${from}-${to ? to - 1 : ''}` } : {}, priority } as RequestInit); if (!r.ok) throw new Error(String(r.status)); return { b: new Uint8Array(await r.arrayBuffer()), part: r.status === 206 }; }
+function keep(p: Part, b: Uint8Array, start: number) { for (let l = p.have - 1; l >= 0; l--) { const a = p.i.off[l] - start; if (a < 0 || a + p.i.len[l] > b.length) break; p.data.set(l, b.slice(a, a + p.i.len[l])); p.have = l; } }
 
 /** three's constants for compressed formats are the GL ones for linear data; these are the sRGB twins. */
 const SRGB: Record<number, number> = { 0x8e8c: 0x8e8d, 0x83f0: 0x8c4c, 0x83f1: 0x8c4d, 0x83f2: 0x8c4e, 0x83f3: 0x8c4f, 0x9274: 0x9275, 0x9278: 0x9279, 0x93b0: 0x93d0 };
-const PLAIN = new Set([0x8dbd, 0x9272, 0x9270]);
-/** Header and all levels that fit into the first bytes. null: a kind of file that this path does not know (use the ordinary loader). */
-async function open(url: string, small: boolean): Promise<Part | null> {
-  let { b, part } = await bytes(url, 0, opt.all ? undefined : small ? HEAD_SMALL : HEAD); const i = info(b); if (!i) return null; const edge = Math.max(i.w, i.h); let top = 0; while (edge >> top > opt.max && top < i.levels - 1) top++;
-  let from = top; if (part) { while (from < i.levels - 1 && i.end[from] > b.length) from++; if (i.end[from] > b.length || edge >> from < 64) { b = (await bytes(url, 0)).b; part = false; from = top; } }
-  const tex = await parse(cut(b, i, from, i.levels)), f = tex.format as number; const fmt = tex.colorSpace === THREE.SRGBColorSpace ? SRGB[f] : SRGB[f] || PLAIN.has(f) ? f : 0; if (!fmt || !tex.isCompressedTexture) return null;
-  return { url, b, whole: !part, i, from, top, mips: tex.mipmaps as THREE.CompressedTextureMipmap[], fmt, tex };
+const PLAIN = new Set([0x8dbd, 0x9272, 0x9270]), HALF = new Set([0x83f0, 0x83f1, 0x8c4c, 0x8c4d, 0x9274, 0x9275, 0x9270]);
+interface Opened { p: Part; tex: THREE.CompressedTexture }
+/** First piece of a file. null: a kind of file that this path does not know (use the ordinary loader). */
+async function open(url: string, fine: boolean): Promise<Opened | null> {
+  let { b, part } = await bytes(url, 0, opt.all ? undefined : fine ? HEAD : HEAD_SMALL); let i = info(b); if (!i) return null; if (part && (i.off[i.levels - 1] + i.len[i.levels - 1] > b.length || i.levels < 3)) { b = (await bytes(url, 0)).b; part = false; }
+  let n = 0; while (Math.max(i.w, i.h) >> n > opt.max && n < i.levels - 1) n++; if (n) i = trim(i, n); const p: Part = { url, meta: b.slice(0, i.meta), i, data: new Map(), have: i.levels, fmt: 0 }; keep(p, b, 0); if (p.have === i.levels) return null;
+  const tex = await parse(pack(p, p.have)), f = tex.format as number; p.fmt = tex.colorSpace === THREE.SRGBColorSpace ? SRGB[f] : SRGB[f] || PLAIN.has(f) ? f : 0; return p.fmt && tex.isCompressedTexture ? { p, tex } : null;
 }
 
+// ---- memory
 const bind = (it: Item, id = it.id) => renderer.state.bindTexture(it.target, id);
 function params(it: Item) {
-  const t = it.t, key = `${t.wrapS} ${t.wrapT} ${Math.min(t.anisotropy === 8 ? opt.anisotropy : t.anisotropy, opt.anisotropy)}`; if (it.set === key) return; it.set = key; const T = it.target, w = (x: number) => x === THREE.ClampToEdgeWrapping ? gl.CLAMP_TO_EDGE : x === THREE.MirroredRepeatWrapping ? gl.MIRRORED_REPEAT : gl.REPEAT;
-  bind(it); gl.texParameteri(T, gl.TEXTURE_WRAP_S, w(t.wrapS)); gl.texParameteri(T, gl.TEXTURE_WRAP_T, w(t.wrapT)); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(T, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, Number(key.split(' ')[2])));
+  const t = it.t, an = Math.max(1, Math.min(t.anisotropy === 8 ? opt.anisotropy : t.anisotropy, opt.anisotropy)), lod = Math.max(0, it.fade), key = `${t.wrapS} ${t.wrapT} ${an} ${lod}`; if (it.set === key) return; it.set = key; const T = it.target, w = (x: number) => x === THREE.ClampToEdgeWrapping ? gl.CLAMP_TO_EDGE : x === THREE.MirroredRepeatWrapping ? gl.MIRRORED_REPEAT : gl.REPEAT;
+  bind(it); gl.texParameteri(T, gl.TEXTURE_WRAP_S, w(t.wrapS)); gl.texParameteri(T, gl.TEXTURE_WRAP_T, w(t.wrapT)); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameterf(T, gl.TEXTURE_MIN_LOD, lod); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(T, x.TEXTURE_MAX_ANISOTROPY_EXT, an);
 }
+const ref = (it: Item) => it.parts.find(p => p)!;
 /** New GL memory for the levels from `from` down to the smallest. */
-function storage(it: Item, p: Part, from: number) { const id = gl.createTexture()!; bind(it, id); const n = p.i.levels - from, w = Math.max(1, p.i.w >> from), h = Math.max(1, p.i.h >> from); if (it.layers) gl.texStorage3D(it.target, n, p.fmt, w, h, it.layers); else gl.texStorage2D(it.target, n, p.fmt, w, h); return id; }
-function put(it: Item, id: WebGLTexture, base: number, p: Part, z: number, level: number, m: THREE.CompressedTextureMipmap) { bind(it, id); const d = m.data as Uint8Array<ArrayBuffer>; if (it.layers) gl.compressedTexSubImage3D(it.target, level - base, 0, 0, z, m.width, m.height, 1, p.fmt, d); else gl.compressedTexSubImage2D(it.target, level - base, 0, 0, m.width, m.height, p.fmt, d); }
-/** The small version (also what a texture returns to when memory is short). */
-function small(it: Item) { const ref = it.parts.find(p => p)!; const id = storage(it, ref, it.from); it.parts.forEach((p, z) => p?.mips.forEach((m, k) => { const l = p.from + k; if (l >= it.from) put(it, id, it.from, p, z, l, m); })); const old = it.id; it.id = id; it.set = ''; params(it); if (old) gl.deleteTexture(old); }
-function make(parts: (Part | null)[], layers: number): StreamTexture {
-  const list = parts.filter(p => p) as Part[], ref = list[0], t = new StreamTexture(); const it: Item = { id: null as any, target: layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, layers, parts, from: Math.max(...list.map(p => p.from)), full: false, busy: false, used: -1, bytes: 0, t, set: '', failed: false }; t.item = it; it.full = list.every(p => p.from === p.top);
-  t.format = ref.tex.format as any; t.type = ref.tex.type; t.colorSpace = ref.tex.colorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.generateMipmaps = false; (t as any).source.data = { width: ref.i.w >> ref.top, height: ref.i.h >> ref.top, depth: layers || 1 }; if (layers) (t as any).isDataArrayTexture = true;
-  small(it); if (it.full) for (const p of list) p.mips = []; for (const m of ref.mips) it.bytes += (m.data as Uint8Array).byteLength; it.bytes = size(it); all.push(it); return t;
+function storage(it: Item, from: number) { const id = gl.createTexture()!, p = ref(it), n = p.i.levels - from, w = Math.max(1, p.i.w >> from), h = Math.max(1, p.i.h >> from); bind(it, id); if (it.layers) gl.texStorage3D(it.target, n, p.fmt, w, h, it.layers); else gl.texStorage2D(it.target, n, p.fmt, w, h); return id; }
+function put(it: Item, id: WebGLTexture, l: number, z: number, m: THREE.CompressedTextureMipmap) { bind(it, id); const d = m.data as Uint8Array<ArrayBuffer>, f = ref(it).fmt; if (it.layers) gl.compressedTexSubImage3D(it.target, l, 0, 0, z, m.width, m.height, 1, f, d); else gl.compressedTexSubImage2D(it.target, l, 0, 0, m.width, m.height, f, d); }
+/** MB with the levels from l on: these formats take a fixed number of bytes for 4 x 4 pixels. */
+const size = (it: Item, l: number) => { const p = ref(it); return (p.i.w >> l) * (p.i.h >> l) * (HALF.has(p.fmt) ? 0.5 : 1) * 4 / 3 * (it.layers || 1) / 1e6; };
+function make(list: (Opened | null)[], layers: number, url: string): StreamTexture {
+  const good = list.filter(o => o) as Opened[], { p, tex } = good[0], t = new StreamTexture(), level = Math.max(...good.map(o => o.p.have)); const it: Item = { id: null as any, target: layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, layers, parts: list.map(o => o && o.p), t, url, level, base: level, busy: false, failed: false, used: -1, want: 0, near: 1e3, fade: 0, set: '' }; t.item = it;
+  t.format = tex.format as any; t.type = tex.type; t.colorSpace = tex.colorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.generateMipmaps = false; (t as any).source.data = { width: p.i.w, height: p.i.h, depth: layers || 1 }; if (layers) (t as any).isDataArrayTexture = true;
+  it.id = storage(it, level); list.forEach((o, z) => o?.tex.mipmaps!.forEach((m, k) => { const l = o.p.have + k - level; if (l >= 0) put(it, it.id, l, z, m as THREE.CompressedTextureMipmap); })); params(it); if (level === 0) for (const o of good) o.p.data.clear(); all.push(it); if (!timer) timer = window.setTimeout(alone, 3000); return t;
 }
-/** Bytes on the GPU with all levels: these formats take a fixed number of bytes for 4 x 4 pixels. */
-function size(it: Item) { const p = it.parts.find(p => p)!, per = [0x83f0, 0x83f1, 0x8c4c, 0x8c4d, 0x9274, 0x9275, 0x9270].includes(p.fmt) ? 0.5 : 1; return (p.i.w >> p.top) * (p.i.h >> p.top) * per * 4 / 3 * (it.layers || 1); }
 
 const cache = new Map<string, Promise<THREE.Texture | null>>();
-/** One texture. Resolves as soon as it can be drawn. null: not a file for this path. `fine` marks files whose first piece should be larger (colour). */
-export function streamTexture(url: string, fine: boolean): Promise<THREE.Texture | null> { let p = cache.get(url); if (!p) cache.set(url, p = open(url, !fine).then(h => h && make([h], 0))); return p; }
-/** Files of the same size and encoding as the layers of one array texture. `ok` tells which layers have a picture. null: none has. */
+/** One texture. Resolves as soon as it can be drawn. null: not a file for this path. `fine`: a larger first piece (colour). */
+export function streamTexture(url: string, fine: boolean): Promise<THREE.Texture | null> { let p = cache.get(url); if (!p) cache.set(url, p = open(url, fine).then(o => o && make([o], 0, url))); return p; }
+/** Files of the same encoding as the layers of one array texture; larger ones are cut to the size of the smallest. `ok` tells which layers have a picture. null: none has. */
 export async function streamArray(urls: (string | null)[], fine: boolean): Promise<{ tex: THREE.Texture; ok: boolean[] } | null> {
-  const hs = await Promise.all(urls.map(u => u ? open(u, !fine).catch(() => null) : null)), good = hs.filter(h => h) as Part[]; if (!good.length) return null; const w = Math.min(...good.map(h => h.i.w >> h.top)); for (const h of good) while (h.i.w >> h.top > w) h.top++;
-  const ref = good[0]; const parts = hs.map(h => h && h.fmt === ref.fmt && h.i.w === ref.i.w && h.i.h === ref.i.h && h.i.levels === ref.i.levels ? h : null); return { tex: make(parts, urls.length), ok: parts.map(p => !!p) };
+  const list = await Promise.all(urls.map(u => u ? open(u, fine).catch(() => null) : null)), good = list.filter(o => o) as Opened[]; if (!good.length) return null; const w = Math.min(...good.map(o => o.p.i.w)), r = good[0].p;
+  const fit = list.map(o => { if (!o || o.p.fmt !== r.fmt || o.p.i.w !== o.p.i.h) return null; const n = Math.log2(o.p.i.w / w); if (n % 1) return null; if (n) { const p = o.p; p.i = trim(p.i, n); const have = Math.max(0, p.have - n), cutAway = n - (p.have - have); p.data = new Map([...p.data].filter(([l]) => l >= n).map(([l, b]) => [l - n, b])); p.have = have; o.tex.mipmaps!.splice(0, Math.max(0, cutAway)); } return o; }); const levels = fit.find(o => o)!.p.i.levels; const ok = fit.map(o => !!o && o.p.i.levels === levels);
+  return { tex: make(fit.map((o, k) => ok[k] ? o : null), urls.length, urls.find(u => u)!), ok };
 }
 
-// ---- the large sizes
-const uploads: (() => void)[] = []; let running = 0, driven = false; const waiting: (() => void)[] = [];
-const resident = () => { let n = 0; for (const it of all) if (it.full || it.busy) n += it.bytes; return n / 1e6; };
+// ---- which size is needed
+const lists = new WeakMap<THREE.Material, { v: number; t: StreamTexture[] }>(); const eye = new THREE.Vector3(), inv = new THREE.Matrix4(), frustum = new THREE.Frustum();
+function texturesOf(m: THREE.Material) { let e = lists.get(m); if (!e || e.v !== m.version) { const s = m as THREE.MeshStandardMaterial; e = { v: m.version, t: [s.map, s.normalMap, s.roughnessMap].filter(t => t instanceof StreamTexture) as StreamTexture[] }; lists.set(m, e); } return e.t; }
+/** For every texture: distance of the nearest thing that has it, and the level that this distance needs if it is on the screen now. `height`: of the picture in pixels. */
+function look(scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number, since: number, guess = false) {
+  const f = height * camera.projectionMatrix.elements[5] / 2; /* pixels per metre at 1 m */ const pos = eye.setFromMatrixPosition(camera.matrixWorld).clone();
+  if (guess) { frustum.setFromProjectionMatrix(inv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const it of all) if (it.layers) it.used = since; scene.traverseVisible(o => { if (!(o instanceof THREE.Mesh)) return; const ts = (Array.isArray(o.material) ? o.material : [o.material]).flatMap(texturesOf); if (ts.length && (!o.frustumCulled || frustum.intersectsObject(o))) for (const t of ts) t.item.used = since; }); }
+  for (const it of all) { it.near = 1e3; const drawn = it.used >= since; if (it.layers) { it.near = 2; it.want = drawn ? Math.log2(ref(it).i.w / 2.5 * Math.max(1.2, pos.y * 1.3) / f) : 99; } else it.want = !drawn || /\/textures\//.test(it.url) ? 99 : /\/imp_/.test(it.url) ? 0 : 1; if (it.want < 99 && !it.layers) it.near = 5; }
+  scene.traverseVisible(o => { if (!(o instanceof THREE.Mesh)) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; let d = -1; for (const m of ms) for (const t of texturesOf(m)) {
+    if (d < 0) { const g = o.geometry as THREE.BufferGeometry; if (!g.boundingBox) g.computeBoundingBox(); d = o instanceof THREE.InstancedMesh ? 3 : Math.max(0.35, g.boundingBox!.distanceToPoint(eye.copy(pos).applyMatrix4(inv.copy(o.matrixWorld).invert())) * o.matrixWorld.getMaxScaleOnAxis()); }
+    const it = t.item; if (!/\/textures\//.test(it.url)) continue; it.near = Math.min(it.near, d); if (it.used >= since) it.want = Math.min(it.want, Math.log2(ref(it).i.w * Math.abs(t.repeat.x) * d / f) + (t.colorSpace === THREE.SRGBColorSpace ? 0 : 0.35)); } });
+}
+const goal = (it: Item) => Math.max(0, Math.min(it.level, Math.floor(it.want + 0.3)));
+
+// ---- loading the larger sizes
+const uploads: (() => void)[] = []; let running = 0, driven = false, timer = 0, stamp = 0; const fading = new Set<Item>();
+const resident = () => { let n = 0; for (const it of all) n += size(it, it.level); return n; };
 /** Call once per drawn frame. */
-export function streamTick(now: number) {
-  driven = true; const last = clock; clock = now; uploads.shift()?.(); if (!all.length || Math.floor(now * 4) === Math.floor(last * 4)) return; // the rest four times a second
-  for (const it of all) params(it); let have = resident();
-  while (running < 3) {
-    let best: Item | null = null, r = -1; for (const it of all) if (!it.full && !it.busy && !it.failed) { const q = it.used < 0 ? 0 : now - it.used < 1 ? 3 + (it.layers ? 1 : 0) : 1; if (q > r) { r = q; best = it; } } if (!best || (!uploads.length && !best)) break;
-    if (have + best.bytes / 1e6 > opt.budget) { if (r < 3) break; let old: Item | null = null; for (const it of all) if (it.full && !it.busy && it.from > (it.parts.find(p => p)!.top) && now - it.used > 6 && (!old || it.used < old.used)) old = it; if (!old) break; small(old); old.full = false; have -= old.bytes / 1e6; continue; }
-    have += best.bytes / 1e6; void full(best);
+export function streamTick(now: number, scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number) {
+  driven = true; const dt = Math.min(0.1, now - clock); clock = now; uploads.shift()?.(); for (const it of fading) { it.fade -= dt * it.want0! / FADE; if (it.fade <= 0) { it.fade = 0; fading.delete(it); } params(it); }
+  if (!all.length || now - stamp < 0.3) return; stamp = now; for (const it of all) params(it); look(scene, camera, height, now - 1); choose(6, true);
+}
+interface Item { /** levels to fade over */ want0?: number }
+/** Start the most urgent ones. `ahead`: also what is not needed for the present view. */
+function choose(parallel: number, ahead: boolean) {
+  let have = resident(); for (const it of all) if (it.busy) have += size(it, 0) - size(it, it.level);
+  while (running < parallel) {
+    let best: Item | null = null, r = 0; for (const it of all) if (!it.busy && !it.failed && it.level > 0) { const g = goal(it), q = g < it.level ? 10 + it.level - it.want : ahead ? 1 / (1 + it.near) : 0; if (q > r) { r = q; best = it; } } if (!best) return; const to = r > 5 ? goal(best) : 0, more = size(best, to) - size(best, best.level);
+    if (have + more > opt.budget) { if (r < 5) return; let old: Item | null = null; for (const it of all) if (!it.busy && it.level < it.base && clock - it.used > 6 && (!old || it.near > old.near)) old = it; if (!old) return; have -= size(old, old.level) - size(old, old.base); void raise(old, old.base); continue; }
+    have += more; void raise(best, to);
   }
 }
-async function full(it: Item) {
+async function raise(it: Item, to: number) {
   it.busy = true; running++; try {
-    const ref = it.parts.find(p => p)!, base = ref.top; const got = await Promise.all(it.parts.map(async p => { if (!p) return null; let b = p.b; if (!p.whole) { const r = await bytes(p.url, b.length, undefined, 'low'); if (r.part) { b = new Uint8Array(p.b.length + r.b.length); b.set(p.b); b.set(r.b, p.b.length); } else b = r.b; } return p.from > p.top ? (await parse(cut(b, p.i, p.top, p.from))).mipmaps as THREE.CompressedTextureMipmap[] : []; }));
-    await new Promise<void>((ok, no) => { let id: WebGLTexture; const step = (f: () => void) => uploads.push(() => { try { f(); } catch (e) { no(e); } });
-      step(() => { id = storage(it, ref, base); it.parts.forEach((p, z) => p?.mips.forEach((m, k) => put(it, id, base, p, z, p.from + k, m))); });
-      for (let l = ref.i.levels; l >= base; l--) it.parts.forEach((p, z) => { const m = got[z]?.[l - (p?.top ?? 0)]; if (p && m && l < p.from) step(() => put(it, id, base, p, z, l, m)); });
-      step(() => { const old = it.id; it.id = id; it.set = ''; params(it); gl.deleteTexture(old); it.full = true; ok(); }); if (!driven) drive(); });
-  } catch (e) { it.failed = true; } finally { it.busy = false; running--; if (!left()) waiting.splice(0).forEach(f => f()); }
+    const got = await Promise.all(it.parts.map(async p => { if (!p) return null; if (p.have > to) { const a = p.i.off[p.have - 1]; const r = await bytes(p.url, a, p.i.off[to] + p.i.len[to], it.want < it.level ? 'auto' : 'low'); keep(p, r.b, r.part ? a : 0); if (p.have > to) throw new Error('short'); } return (await parse(pack(p, to))).mipmaps as THREE.CompressedTextureMipmap[]; }));
+    await new Promise<void>((ok, no) => { let id: WebGLTexture; const step = (f: () => void) => { const g = () => { try { f(); } catch (e) { no(e); } }; if (driven) uploads.push(g); else g(); }; const n = ref(it).i.levels - to;
+      step(() => { id = storage(it, to); for (let l = n - 1; l >= Math.min(2, n - 1); l--) got.forEach((m, z) => m && put(it, id, l, z, m[l])); }); for (let l = Math.min(1, n - 2); l >= 0; l--) got.forEach((m, z) => { if (m) step(() => put(it, id, l, z, m[l])); });
+      step(() => { const old = it.id, up = it.level - to; it.id = id; it.level = to; it.set = ''; it.fade = 0; if (up > 0 && it.used >= clock - 0.5 && !hurry) { it.fade = it.want0 = up; fading.add(it); } else fading.delete(it); params(it); gl.deleteTexture(old); ok(); }); });
+    for (const p of it.parts) if (p) { for (const l of p.data.keys()) if (l < it.base && (to === 0 || to === it.base)) p.data.delete(l); p.have = Math.min(...p.data.keys()); }
+  } catch { it.failed = true; /* it stays at the size that it has */ } finally { it.busy = false; running--; }
 }
-function drive() { const f = () => { if (driven) return; uploads.shift()?.(); if (uploads.length) requestAnimationFrame(f); }; requestAnimationFrame(f); }
-/** How many textures still wait for their large sizes (those that fit in the budget). */
-export const left = () => running + uploads.length;
-export const streamInfo = () => ({ textures: all.length, full: all.filter(i => i.full).length, busy: running, uploads: uploads.length, MB: Math.round(resident()) });
+let hurry = false;
+/** Nothing has been drawn yet, but the camera stands: start loading what lies in its view (while the shaders compile). */
+export function streamAhead(scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number) { if (!all.length || opt.all) return; driven = true; clock = performance.now() / 1000; camera.updateMatrixWorld(); look(scene, camera, height, clock, true); choose(8, false); }
+/** Load what the present view needs, at most `ms`. `draw` draws one frame (it shows which textures are on the screen). Used before a new home is shown and before a picture is saved. */
+export async function streamSharp(ms: number, scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number, draw: () => void): Promise<boolean> {
+  if (!all.length || opt.all) return true; driven = true; const end = performance.now() + ms; clock = performance.now() / 1000; const t = clock; draw(); hurry = true; try {
+    for (;;) { look(scene, camera, height, t); const todo = all.filter(it => !it.failed && goal(it) < it.level); if (!todo.length) return true; if (performance.now() > end) return false; choose(12, false); await new Promise(r => setTimeout(r, 8)); const u = performance.now(); while (uploads.length && performance.now() - u < 12) uploads.shift()!(); }
+  } finally { hurry = false; stamp = 0; }
+}
+/** A page without a frame loop of ours (tools): everything to full size. */
+function alone() { if (!driven && !opt.all) for (const it of all) if (it.level > 0 && !it.busy) void raise(it, 0); }
+export const streamInfo = () => ({ textures: all.length, full: all.filter(i => i.level === 0).length, first: all.filter(i => i.level === i.base && i.base > 0).length, busy: running, uploads: uploads.length, failed: all.filter(i => i.failed).length, MB: Math.round(resident()) });
