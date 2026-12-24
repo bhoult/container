@@ -127,12 +127,19 @@ export class Home {
 
   /** The room a point is in, -1 outside. */
   roomAt(p: THREE.Vector3, margin = 0) { return this.rooms.findIndex(r => !r.outdoor && p.x > r.lo.x - margin && p.x < r.hi.x + margin && p.z > r.lo.z - margin && p.z < r.hi.z + margin && p.y > r.lo.y - 0.3 && p.y < r.hi.y + 0.3); }
+  /** The room somebody stands in, -1 outside. The boxes of the rooms end at the inner faces of the walls, so an opening between two rooms belongs to neither: whoever stands there is in the nearer one, not outdoors. */
+  private standing(p: THREE.Vector3) {
+    const high = (r: RoomLight) => p.y > r.lo.y - 0.3 && p.y < r.hi.y + 0.3, off = (r: RoomLight) => Math.max(r.lo.x - p.x, p.x - r.hi.x, r.lo.z - p.z, p.z - r.hi.z); let at = this.roomAt(p), near = 0.15; if (at >= 0 || this.rooms.some(r => r.outdoor && high(r) && off(r) < 0)) return at;
+    this.rooms.forEach((r, i) => { const d = off(r); if (!r.outdoor && high(r) && d < near) { near = d; at = i; } }); return at;
+  }
+  /** The camera has jumped: nobody walked there, so whatever follows the room slowly is there at once. */
+  snap() { this.fresh = true; }
   /** Every frame: doors open for whoever comes near, lamps and fires follow the light, the view through the windows is balanced with the room. */
   update(dt: number, camera: THREE.Camera, c: Conditions) {
     const p = camera.position; let moved = false, breeze = 0;
     this.info.movers.forEach((m, i) => { const v = this.movers[i]; const d = Math.hypot(p.x - m.center[0], p.z - m.center[2]); v.target = this.held.get(i) ?? (m.auto && Math.abs(p.y - m.center[1]) < 1.6 && d < 1.9 ? 1 : m.rest); if (Math.abs(v.t - v.target) > 0.001) { v.t += (v.target - v.t) * (1 - Math.exp(-dt * 3.2)); moved = true; } if (m.outside) breeze = Math.max(breeze, v.t); }); if (moved) { this.poseMovers(); this.shadowVersion++; }
     // inside or out
-    const at = this.roomAt(p), ease = 1 - Math.exp(-dt * 2.5); shared.indoor.value += ((at >= 0 ? 1 : 0) - shared.indoor.value) * (this.fresh ? 1 : ease); shared.sky.value = this.ctx?.scene.environment ?? shared.sky.value;
+    const at = this.standing(p), ease = 1 - Math.exp(-dt * 2.5); shared.indoor.value += ((at >= 0 ? 1 : 0) - shared.indoor.value) * (this.fresh ? 1 : ease); shared.sky.value = this.ctx?.scene.environment ?? shared.sky.value;
     const L = c.light, lum = (q: THREE.Color) => 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b; const view = (lum(L.sky[1]) + lum(L.sky[2]) + lum(L.sky[3]) + lum(L.sky[4])) / 8 + lum(L.sky[5]) / 2, room = at >= 0 ? this.rooms[at].probeLum.value * 0.6 / Math.PI : view; for (let i = this.fresh ? 40 : 1; i > 0; i--) this.veil.update(room, view, shared.indoor.value); { const lit = this.rooms.filter(r => !r.outdoor), mean = lit.reduce((q, r) => q + r.probeLum.value, 0) / Math.max(1, lit.length) * 0.6 / Math.PI, t = Math.min(1, Math.max(0, (c.light.lamps - 0.6) / 0.4)); this.veil.shine(mean, view, t, shared.indoor.value); }
     // fire: burns up slowly; flames are as bright as a camera set for the room would like them
     this.fireAim = L.fire; this.fire.on.value += (this.fireAim - this.fire.on.value) * (this.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); shared.flicker.value = flicker(shared.time.value); const g = Math.min(1.2, Math.max(0.03, room * 9)); this.fire.glow.value += (g - this.fire.glow.value) * (this.fresh ? 1 : ease); for (const f of this.fires) if (f.mesh) f.mesh.visible = this.fire.on.value > 0.004;
