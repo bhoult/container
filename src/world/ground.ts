@@ -1,7 +1,7 @@
 // The ground's material: up to eight library sets blended by a biome's rule, without visible repeats, plus snow, wetness, puddles and the shade of the trees.
 // Everything is mapped by world position, so any mesh lying on the land can use it. Built on groundMaterial (engine/lighting.ts), which adds the house's contact shadow and lamplight.
 import * as THREE from 'three';
-import { asset } from '../engine-assets';
+import { asset, loadKTX2 } from '../engine-assets';
 import { streamArray } from '../engine/stream';
 import { groundMaterial } from '../engine/lighting';
 import { libSet } from '../engine/library';
