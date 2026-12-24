@@ -37,7 +37,7 @@ def sun_of(a):
     """Direction of the brightest small spot (centroid of what is above a third of the peak near it)."""
     H, W = a.shape[:2]; L = lum(a); L = L * (np.arange(H)[:, None] < H * .53); D = dirs(H, W); y, x = np.unravel_index(L.argmax(), L.shape); w = np.where((D @ D[y, x] > np.cos(np.radians(3))) & (L > L.max() / 3), L, 0) * omega(H, W); d = (D * w[..., None]).sum((0, 1)); return d / np.linalg.norm(d)
 def resize(a, h, w):
-    f = lambda c: np.asarray(Image.fromarray(np.ascontiguousarray(c, F), 'F').resize((w, h), Image.BOX if w < a.shape[1] and a.shape[1] % w == 0 else Image.LANCZOS)); return np.stack([f(a[..., k]) for k in range(3)], -1)
+    f = lambda c: np.asarray(Image.fromarray(np.ascontiguousarray(c, F), 'F').resize((w, h), Image.BOX if a.shape[1] % w == 0 else Image.BILINEAR)); return np.stack([f(a[..., k]) for k in range(3)], -1)
 def bspline(env, H, W):
     """What the shader sees: the small image through a cubic B-spline, at every pixel of an H x W picture (longitude wraps)."""
     h, w = env.shape[:2]
@@ -54,15 +54,15 @@ SKY = {
  # name: source, sky irradiance on level ground (no sun), sun illuminance facing it, sun colour, then grading: lift (raises the sun a little), sat, tint, cap
  'clear_morning': dict(src='table_mountain_1_puresky', sky=.62, sun=2.9, color=[1, .86, .68], lift=.88),
  'clear_noon': dict(src='kloofendal_48d_partly_cloudy_puresky', sky=1.0, sun=4.5, color=[1, .955, .89]),
- 'clear_golden': dict(src='table_mountain_2_puresky', sky=.32, sun=1.2, color=[1, .66, .36], tint=[1.05, 1, .93]),
- 'clear_dusk': dict(src='rosendal_park_sunset_puresky', sky=.05, sun=0, color=[1, .6, .4]),
- 'clear_night': dict(src='kloppenheim_02_puresky', sky=.0022, sun=.0030, color=[.80, .90, 1], tint=[.62, .84, 1.30], range=4),
+ 'clear_golden': dict(src='table_mountain_2_puresky', sky=.32, sun=1.2, color=[1, .66, .36], tint=[1.13, 1, .80]),
+ 'clear_dusk': dict(src='rosendal_park_sunset_puresky', sky=.05, sun=0, color=[1, .6, .4], sat=1.35, exp=13.),
+ 'clear_night': dict(src='kloppenheim_02_puresky', sky=.0022, sun=.0030, color=[.80, .90, 1], tint=[.62, .84, 1.30], range=4, exp=85.),
  'overcast_day': dict(src='overcast_soil_puresky', sky=.60, sun=0, color=[1, 1, 1], tint=[.97, 1, 1.05]),
  'overcast_dusk': dict(src='kloofendal_overcast_puresky', sky=.032, sun=0, color=[1, .8, .7], tint=[.70, .88, 1.28]),
  'overcast_night': dict(src='mud_road_puresky', sky=.0022, sun=0, color=[1, 1, 1], tint=[.58, .84, 1.35]),
  'winter_noon': dict(src='qwantani_late_afternoon_puresky', sky=.62, sun=2.5, color=[1, .90, .76], tint=[.96, 1, 1.05], sat=.92),
 }
-def make(name, src, sky, sun, color, lift=None, sat=1., tint=(1, 1, 1), range=2.5, res='8k', cap=None):
+def make(name, src, sky, sun, color, lift=None, sat=1., tint=(1, 1, 1), range=2.5, res='8k', exp=None):
     a = read_hdr(fetch(src, res)); H, W = a.shape[:2]; h, w = 256, 512
     if lift:                                                                      # el' = 90 (el/90)^lift: moves the sun up by a few degrees, unnoticeable in clouds
         el = (.5 - (np.arange(H // 2) + .5) / H) * 180; y = (.5 - 90 * (el / 90) ** (1 / lift) / 180) * H - .5; i = np.clip(np.floor(y).astype(int), 0, H - 2); t = (y - i)[:, None, None].astype(F); a = np.concatenate([a[i] * (1 - t) + a[i + 1] * t, a[H // 2:]])
@@ -84,11 +84,11 @@ def make(name, src, sky, sun, color, lift=None, sat=1., tint=(1, 1, 1), range=2.
     write_hdr(out / 'env.hdr', env); env = read_hdr(out / 'env.hdr')
     # --- background detail: log2(picture / smooth picture) of the upper half; flat sky is exactly mid grey, so 8 bits do not band
     BW, BH = 6144, 1536; full = resize(a[:H // 2], BH, BW); full = np.maximum(full, 0); smth = bspline(env, 2 * BH, BW)[:BH]; q = np.log2(np.maximum(full, 1e-9) / np.maximum(smth, 1e-9)); el2 = (1 - (np.arange(BH) + .5) / BH) * 90; q *= smooth(0, 1.5, el2)[:, None, None]
-    g8 = np.clip(128 + q / range * 127, 0, 255); Image.fromarray((g8 + .5).astype(np.uint8)).save(out / 'bg.webp', quality=88, method=6)
+    g8 = np.clip(128 + np.maximum(q, -2) / range * 127, 0, 255); Image.fromarray((g8 + .5).astype(np.uint8)).save(out / 'bg.webp', quality=94, method=6)
     irr = lambda n: [float(v) for v in (env * (np.clip(D2 @ np.asarray(n, F), 0, 1) * om2 * (D2[..., 1] > 0 if n[1] == 0 else 1))[..., None]).sum((0, 1))]
     tot = sky + sun * d[1]; r5 = lambda v: [r5(x) for x in v] if isinstance(v, (list, np.ndarray)) else float(f'{v:.5g}')
     meta = dict(name=name, source=src, sun=dict(dir=r5(d.tolist()), elevation_deg=r5(float(el)), azimuth_deg=r5(float(np.degrees(np.arctan2(d[0], -d[2])) % 360)), color=color, lux_rel=sun), sky_sh=r5(sh9(env, om2)), irr=dict(up=r5(irr([0, 1, 0])), north=r5(irr([0, 0, -1])), east=r5(irr([1, 0, 0])), south=r5(irr([0, 0, 1])), west=r5(irr([-1, 0, 0])), down=r5(irr([0, -1, 0]))),
-        horizon=r5([float(v) for v in env[124:128].mean((0, 1))]), exposure_hint=r5(float(.95 * np.pi / 4.35 * (4.35 / tot) ** (.88 if tot > .1 else .88 - .05 * np.log10(.1 / tot)))), bg_scale=1.0, bg_range=range, sun_measured=r5(S * k * fix))
+        horizon=r5([float(v) for v in env[124:128].mean((0, 1))]), exposure_hint=exp or r5(float(1.1 * np.pi / 4.35 * (4.35 / tot) ** (.88 if tot > .1 else .88 - .05 * np.log10(.1 / tot)))), bg_scale=1.0, bg_range=range, sun_measured=r5(S * k * fix))
     (out / 'meta.json').write_text(json.dumps(meta, indent=1) + '\n'); mc = (a * (ca > np.cos(np.radians(.35)))[..., None]).sum((0, 1)); print(f"{name:15s} el {el:5.1f} az {meta['sun']['azimuth_deg']:6.1f}  sun measured {S * k * fix:.3g} set {sun}  disc colour {np.round(mc / mc.max(), 2)}  up {np.round(meta['irr']['up'], 3)}  exp {meta['exposure_hint']}  bg {(out / 'bg.webp').stat().st_size // 1024} KB env {(out / 'env.hdr').stat().st_size // 1024} KB  clipped {float((abs(q) > range).mean()):.5f}", flush=True)
 if __name__ == '__main__':
     for n in sys.argv[1:] or SKY: make(n, **SKY[n])

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Make the shared tileable PBR sets (BRIEF.md "Shared texture sets") in public/assets/textures/.
   tools/run.sh cpu 4G python3 -I tools/make-textures.py [set ...]      no names = all; then: node tools/index-assets.mjs
+  ... --measure      only measure avg again from every packed colour map (make also does it for each set it writes)
 Photo sources (Poly Haven, ambientCG; both CC0) are fetched on demand to assets-src/cache/ and graded to a target colour; tiles, rugs,
 planks and paint are composed here so that sizes are true. Conventions: every map is flipped vertically before encoding, because KTX2
 textures are uploaded without flipY; so image "up" is +V and an OpenGL normal map (green = +V) lights correctly with normalScale.y > 0.
@@ -84,14 +85,21 @@ def grade(c, target, flatten=.7, sig=.12, con=1., sat=1.):
     """Same picture, mean colour = target (hex or linear rgb); flatten divides out blobs wider than sig of the tile so that repeats do not show."""
     t = hexl(target) if isinstance(target, str) else np.asarray(target, F); N = c.shape[0]; L = lum(c) + 1e-4
     if flatten: c = c * ((L.mean() / np.maximum(blur(L, sig * N), 1e-4)) ** flatten)[..., None]
-    q = c / np.maximum(c.mean((0, 1)), 1e-4); ql = (q @ LW)[..., None]; q = np.maximum(ql + (q - ql) * sat, 1e-3) ** con
-    for _ in range(3): q = np.minimum(q / q.mean((0, 1)), .97 / np.maximum(t, 1e-3))
+    q = c / np.maximum(c.mean((0, 1), dtype=np.float64), 1e-4).astype(F); ql = (q @ LW)[..., None]; q = np.maximum(ql + (q - ql) * sat, 1e-3) ** con
+    for _ in range(3): q = np.minimum(q / q.mean((0, 1), dtype=np.float64).astype(F), .97 / np.maximum(t, 1e-3))
     return (q * t).astype(F)
 def rmap(r, mean, k=1., lo=.04): return np.clip(mean + (r - r.mean()) * k, lo, 1).astype(F)
 NEUTRAL = '#cccccc'                                                              # 0.80 sRGB, the mean of every tintable set
 
 # ---------- output
-def save(name, size_m, c=None, n=None, r=.5, ao=None, m=0., N=None, tint=False, enc=None, ormN=None, nN=None, **extra):
+def measure(f):
+    """Linear mean per channel of a packed sRGB colour map, decoded from its full-size level. The app divides tints by it, so it must be exact."""
+    with tempfile.TemporaryDirectory(dir=CACHE) as t: subprocess.run([str(TOKTX.with_name('ktx')), 'extract', '--transcode', 'rgba8', '--level', '0', str(f), t + '/m.png'], check=True); return [round(float(x), 4) for x in s2l(np.asarray(Image.open(t + '/m.png').convert('RGB'), F) / 255).mean((0, 1), dtype=np.float64)]
+def remeasure():
+    for f in sorted(OUT.glob('*/set.json')):
+        i = json.loads(f.read_text()); m = f.parent / 'color.ktx2'; a = measure(m) if m.exists() else [round(float(x), 4) for x in hexl(i['color'])]
+        if a != i['avg']: print(f.parent.name, i['avg'], '->', a, flush=True); i['avg'] = a; f.write_text(json.dumps(i) + '\n')
+def save(name, size_m, c=None, n=None, r=.5, ao=None, m=0., N=None, tint=False, enc=None, ormN=None, nN=None, ormE=False, **extra):
     d = OUT / name; d.mkdir(parents=True, exist_ok=True); info = dict(size_m=size_m, tintable=tint)
     for f in d.glob('*.ktx2'): f.unlink()
     with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
@@ -101,12 +109,12 @@ def save(name, size_m, c=None, n=None, r=.5, ao=None, m=0., N=None, tint=False, 
             if kind == 'n': args += ['--normalize']
             args += ['--encode', 'uastc', '--uastc_quality', '1', '--uastc_rdo_l', {'n': '2.0', 'c': '0.75', 'd': '2.0'}[kind], '--zcmp', '18'] if uastc else ['--encode', 'etc1s', '--clevel', '2', '--qlevel', '220']
             subprocess.run([str(TOKTX), *args, str(d / f'.{k}.ktx2'), p], check=True, stdout=subprocess.DEVNULL); os.replace(d / f'.{k}.ktx2', d / f'{k}.ktx2')
-        if c is not None: put('color', l2s(c), 'c', enc == 'u'); info['avg'] = [round(float(x), 4) for x in c.mean((0, 1))]
+        if c is not None: put('color', l2s(c), 'c', enc == 'u'); info['avg'] = measure(d / 'color.ktx2')
         if n is not None: put('normal', (nrm(resize(n, nN, nN)) if nN and nN != n.shape[0] else n) * .5 + .5, 'n', True)
         R = r if isinstance(r, np.ndarray) else None; M = m if isinstance(m, np.ndarray) else None
         if R is not None or ao is not None or M is not None:
             q = (R if R is not None else ao if ao is not None else M).shape[0]; f = lambda x, v: x if x is not None else np.full((q, q), v, F)
-            o = np.stack([f(ao, 1), f(R, r if R is None else 0), f(M, m if M is None else 0)], -1); w = ormN or min(q, 1024); put('orm', np.clip(resize(o.astype(F), w, w), 0, 1), 'd', True)
+            o = np.stack([f(ao, 1), f(R, r if R is None else 0), f(M, m if M is None else 0)], -1); w = ormN or min(q, 1024); put('orm', np.clip(resize(o.astype(F), w, w), 0, 1), 'd', not ormE)
     info['rough'] = round(float(np.mean(r)), 3); info['metal'] = round(float(np.mean(m)), 3); info.update(extra)
     if 'avg' not in info: info['avg'] = [round(float(x), 4) for x in hexl(info['color'])]
     (d / 'set.json').write_text(json.dumps(info) + '\n'); kb = sum(f.stat().st_size for f in d.iterdir()) // 1024
@@ -126,7 +134,7 @@ def photo(name, src, size, target, rough, N=2048, rot=False, nk=1., rk=1., flatt
 # ---------- composers
 def planks(N, size, rows, srcs, lengths=(1.1, 2.0), gap=.0012, bevel=.0015, depth=.0012, tone=.10, hue=.03, seed=1, joints=True, gapcol=.25, tilt=.15, nk=1.):
     """Boards laid along U, each cut from a random place in one of the source boards. srcs: [(Src, metres per source tile)], already graded alike."""
-    r = np.random.default_rng(seed); px = size / N; H = N // rows; c = np.zeros((N, N, 3), F); n = np.zeros((N, N, 3), F); ro = np.zeros((N, N), F); ao = np.zeros((N, N), F); dist = np.full((N, N), 1., F); pid = np.zeros((N, N), np.int32)
+    assert N % rows == 0; r = np.random.default_rng(seed); px = size / N; H = N // rows; c = np.zeros((N, N, 3), F); n = np.zeros((N, N, 3), F); ro = np.zeros((N, N), F); ao = np.zeros((N, N), F); dist = np.full((N, N), 1., F); pid = np.zeros((N, N), np.int32)
     S = []
     for s, m in srcs: S.append(s.to(max(64, round(m / px))))
     k = 0; last = 0.
@@ -177,5 +185,6 @@ def cells(N, n, seed, jitter=.95):
     return f1, f2, id_
 exec((ROOT / 'assets-src/surfaces/recipes.py').read_text(), globals())
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--measure']: remeasure(); sys.exit()
     names = sys.argv[1:] or list(SETS); CACHE.mkdir(parents=True, exist_ok=True)
     for n in names: SETS[n]()
