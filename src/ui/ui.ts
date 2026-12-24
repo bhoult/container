@@ -57,6 +57,7 @@ export class Ui {
   step(d: number) { const L = this.gallery.order.length ? this.gallery.order : this.list; const i = L.findIndex(s => s.id === this.current?.id); if (L.length > 1) void this.open(L[(i + d + L.length) % L.length].id); }
   /** Fetch and unpack a home's files while the pointer rests on its picture, so that opening it is quick. */
   prefetch(id: string) {
+    const s = this.find(id); if (s && !(navigator as any).connection?.saveData) this.app.expect({ design: id, ...(this.pick ?? s.shot?.setting ?? this.nowSetting()) } as Parameters<App['expect']>[0]);
     if (this.fetched.has(id) || (navigator as any).connection?.saveData) return; this.fetched.add(id); const l = plate(this.find(id)!, this.pick)?.large; if (l) new Image().src = l; const low = { priority: 'low' } as RequestInit;
     void Promise.all([this.design(id), this.models()]).then(async ([d, m]) => {
       const names = [...new Set((d.items ?? []).map(i => i.m))].filter(n => m[n]); const sets = new Set(['steel_painted', 'paint_satin', 'plaster', 'steel_black']); const walk = (v: unknown) => { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if ((k === 'set' || k === 'soffit' || k === 'skirt') && typeof x === 'string') sets.add(x); else walk(x); } }; walk({ ...d, items: null }); for (const n of names) for (const x of m[n].materials ?? []) if (x.startsWith('lib_')) sets.add(x.slice(4).split(/[@.]/)[0]); if (d.decks?.length) sets.add('wood_deck');
