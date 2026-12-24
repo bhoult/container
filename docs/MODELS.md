@@ -2,7 +2,7 @@
 
 The names being made. `public/assets/models/index.json` says what exists already, with sizes (`size` = x, y, z), `anchor`, tint slots and lights. A design may use a planned name before it exists: it is skipped with a warning until then.
 
-**Kitchen** (`_wood` variant of every cabinet module: oak fronts; tints a fronts, b worktop, c handles): k_base_60 k_base_door_60 k_base_30 k_base_sink_80 k_base_oven_60 k_base_dishwasher_60 k_base_washer_60 k_corner_90 k_wall_60 k_wall_90 k_wall_open_60 k_wall_open_90 k_hood_60 k_tall_pantry_60 k_tall_oven_60 k_fridge_60 k_fridge_90 k_island_180 k_island_120 k_peninsula_120 k_end_panel k_compact_180 k_compact_120. On worktops (height 0.91): c_kettle c_toaster c_coffee c_microwave c_knife_block c_utensils c_boards c_fruit_bowl c_jars c_dish_rack c_plates c_mugs c_cookbook c_pan c_wine c_bread
+**Kitchen** (`_wood` variant of every cabinet module: oak fronts; tints a fronts, b worktop, c handles): k_base_60 k_base_door_60 k_base_30 k_base_sink_80 k_base_oven_60 k_base_dishwasher_60 k_base_washer_60 k_corner_90 k_wall_60 k_wall_90 k_wall_open_60 k_wall_open_90 k_hood_60 k_tall_pantry_60 k_tall_oven_60 k_fridge_60 k_fridge_90 k_island_180 k_island_120 k_peninsula_120 k_end_panel k_end_panel_left k_fridge_60_panel k_compact_180 k_compact_120. On worktops (height 0.91): c_kettle c_toaster c_coffee c_microwave c_knife_block c_utensils c_boards c_fruit_bowl c_jars c_dish_rack c_plates c_mugs c_cookbook c_pan c_pot c_plants c_wine c_bread
 **Laundry**: washer dryer washer_dryer_stack laundry_counter_130 laundry_cabinet_70 utility_sink_60 drying_rack_wall laundry_basket ironing_board
 **Bathroom**: toilet_wall toilet_floor vanity_60 vanity_90 vanity_120 basin_corner_40 shower_80x80 shower_120x80 shower_90x90 shower_screen_100 shower_fittings bath_170 bath_freestanding_160 mirror_round_60 mirror_rect_60 mirror_rect_90 mirror_cabinet_60 towel_rail towel_hooks towel_stack toilet_roll toilet_brush bath_mat bath_stool bath_plant_shelf composting_toilet sauna_bench_180 sauna_heater
 **Fire**: stove_small stove_tall stove_wide fireplace_linear_120 fireplace_stone_140 fireplace_hanging hearth_plate_90 flue_1m flue_cowl log_basket log_rack_indoor fire_tools
@@ -25,3 +25,13 @@ The names being made. `public/assets/models/index.json` says what exists already
 - `string_pole` gives no light itself: hang `string_lights_4m` from its hook (2.52 m high).
 - `car_suv` is for the background, 10 m or more from the house and the tour; nearer, use `car_covered` or no car. `green_wall_120` and gravel look plain from close by: keep them away from doors and terraces where the camera passes.
 - `chopping_block`, `firewood_stack_200` and `dining_set_out_2` are heavy to load: one of each at most.
+
+## Placing kitchens, bathrooms and stairs
+- Wall units hang at 1.40 m, the hood at 1.55, `drying_rack_wall` at 1.35 (`place_y` in the sidecar). `c_pan` and `c_pot` on the hob stand at 0.916.
+- `k_corner_90` is an L in 0.90 x 0.90 with the room's corner at (-0.45, 0): runs continue at x = +0.45 facing +Z, and at z = 0.90 turned by +90. For a right-hand corner turn it by -90.
+- `k_end_panel` closes the right end of a run, `k_end_panel_left` the left one. Islands and the peninsula have their origin in the middle and seats on +Z; the peninsula's -X end goes to the wall.
+- `k_fridge_60` is steel; `k_fridge_60_panel` (painted) and `k_fridge_60_wood` are built in. Hood and taps take the colour of the handles (tint c).
+- Showers bring their own tiled panels on the back and the -X wall. The fittings are black steel. Tints: a front of `vanity_60`, b tiles and second towel, c towels.
+- `stair_straight_left` and `_right` name the side of the balustrade going up; the other side goes against a wall. `ladder_loft` and `stair_alt` do not meet the code.
+- Wall pieces of the decor set carry `mount`, a suggested height, in their sidecar. `easel_or_telescope` is a telescope.
+- Heavy to load or draw, one of each at most: `laundry_counter_130`, `wardrobe_open_120`, `k_wall_open_90`, `sofa_l_240`.
