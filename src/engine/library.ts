@@ -1,0 +1,43 @@
+// The shared material library. Models and generated house geometry name their materials; this file turns names into real PBR materials.
+//   lib_<set>[@slot]   tileable set in assets/textures/<set>/ (UVs are in metres); @a, @b, @c take a tint from the placement or the design's palette
+//   emit_* glass_* mirror_* fire_* screen_* water_*   special behaviour, see BRIEF.md; anything else keeps the model's own material (also @slot tintable)
+import * as THREE from 'three';
+import { asset, loadKTX2 } from '../engine-assets';
+
+export interface TexSet { name: string; size_m: number; tintable?: boolean; avg: [number, number, number]; rough: number; metal: number; normalScale?: number; maps: { color?: boolean; normal?: boolean; orm?: boolean }; sheen?: number; clearcoat?: number; color?: string }
+export type Tints = Record<string, string>;
+let index: Record<string, TexSet> = {};
+export async function loadLibrary() { index = await fetch(asset('textures/index.json')).then(r => r.ok ? r.json() : {}).catch(() => ({})); return index; }
+export const libSet = (n: string): TexSet | undefined => index[n];
+
+const cache = new Map<string, THREE.MeshPhysicalMaterial>(); const missing = new Set<string>();
+export function parseMatName(name: string) { const [kind, slot] = name.replace(/\.\d+$/, '').split('@'); return { kind, slot }; }
+
+/** A material of the library by set name, with a tint (sRGB hex). Shared: do not modify the result, clone it. */
+export function libMaterial(set: string, tint?: string): THREE.MeshPhysicalMaterial {
+  const key = `${set}|${tint || ''}`; let m = cache.get(key); if (m) return m;
+  const s = index[set]; m = new THREE.MeshPhysicalMaterial({ name: `lib_${set}`, roughness: 0.7, metalness: 0 }); cache.set(key, m);
+  if (!s) { if (!missing.has(set)) { missing.add(set); console.warn(`library: no texture set "${set}"`); } m.color.set(tint || '#b0a898'); return m; }
+  const col = tint ? new THREE.Color(tint) : s.color ? new THREE.Color(s.color) : new THREE.Color(1, 1, 1);
+  if (!s.maps.color && !tint && !s.color) col.setRGB(...s.avg); m.color.copy(col);
+  m.roughness = s.maps.orm ? 1 : s.rough; m.metalness = s.maps.orm ? 1 : s.metal; if (s.normalScale) m.normalScale.setScalar(s.normalScale);
+  if (s.sheen) { m.sheen = s.sheen; m.sheenRoughness = 0.6; m.sheenColor.copy(col).lerp(new THREE.Color(1, 1, 1), 0.5); } if (s.clearcoat) { m.clearcoat = s.clearcoat; m.clearcoatRoughness = 0.15; }
+  const mat = m; const put = (file: string, f: (t: THREE.Texture) => void) => { pending.push(loadKTX2(`textures/${set}/${file}.ktx2`).then(t0 => { let t = t0; if (s.size_m !== 1) { t = t0.clone(); t.repeat.setScalar(1 / s.size_m); t.needsUpdate = true; } f(t); mat.needsUpdate = true; })); };
+  if (s.maps.color) put('color', t => { mat.map = t; }); if (s.maps.normal) put('normal', t => { mat.normalMap = t; });
+  if (s.maps.orm) put('orm', t => { mat.roughnessMap = mat.metalnessMap = t; });
+  return m;
+}
+const pending: Promise<unknown>[] = [];
+/** Resolves when every texture asked for so far has arrived. */
+export async function libraryReady() { while (pending.length) await Promise.all(pending.splice(0)); }
+
+/** Swap the named materials of a loaded model for library ones, applying tints per slot. Works in place on a clone of the model. */
+export function applyLibrary(root: THREE.Object3D, tints: Tints = {}) {
+  root.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) return; const one = (m0: THREE.Material) => {
+      const { kind, slot } = parseMatName(m0.name); const tint = slot ? tints[slot] : undefined;
+      if (kind.startsWith('lib_')) return libMaterial(kind.slice(4), tint);
+      if (tint) { const c = m0.clone() as THREE.MeshStandardMaterial; c.color?.set(tint); return c; } return m0;
+    }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+}

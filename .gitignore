@@ -1,0 +1,11 @@
+node_modules
+target
+dist
+.vite
+shots
+assets-src/cache
+src/wasm/*
+!src/wasm/README.md
+public/assets
+*.blend1
+__pycache__
