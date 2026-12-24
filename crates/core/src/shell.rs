@@ -1,6 +1,7 @@
 //! The steel box: corner posts, rails with fork pockets, corrugated sheet, tube frames round cut openings, roof, floor members, cladding, skirts; and the slim frame of glazed links.
 use crate::{house::*, mesh::*, spec::*};
 use glam::{Vec2, Vec3};
+use std::f32::consts::FRAC_PI_2;
 
 pub const POST_L: f32 = 0.17; // corner post along the length
 const POST_W: f32 = 0.12; // and across the width
@@ -24,6 +25,13 @@ fn wave(a0: f32, a1: f32, pitch: f32, prof: [f32; 4], depth: f32, bend: f32) -> 
     let mut out = vec![(k[0].0, k[0].1, nrm(k[0], k[1]))];
     for w in k.windows(3) { let (n0, n1) = (nrm(w[0], w[1]), nrm(w[1], w[2])); let cut = |p: (f32, f32), q: (f32, f32)| { let d = Vec2::new(q.0 - p.0, q.1 - p.1); let l = d.length(); let d = d * (bend.min(l * 0.4) / l.max(1e-6)); (p.0 + d.x, p.1 + d.y) }; let (a, b) = (cut(w[1], w[0]), cut(w[1], w[2])); out.push((a.0, a.1, n0)); out.push((b.0, b.1, n1)); }
     let m = k.len(); out.push((k[m - 1].0, k[m - 1].1, nrm(k[m - 2], k[m - 1]))); out
+}
+/// How open each point of a profile lies to the sky, 1 on the crests, less on the slopes and in the grooves: the share of light from all sides that the sheet itself does not keep away, counted twice, because the
+/// dust of years sits in the grooves too. `sg` = -1 for the sheet seen from behind.
+fn open(pts: &[(f32, f32, Vec2)], sg: f32) -> Vec<f32> {
+    pts.iter().enumerate().map(|(i, &(x, d, n))| { let t = (n.x * sg).atan2(n.y); let (mut a, mut b) = (t - FRAC_PI_2, t + FRAC_PI_2);
+        for &(x1, d1, _) in &pts[i.saturating_sub(12)..(i + 13).min(pts.len())] { let dx = x1 - x; if dx.abs() < 1e-5 { continue; } let e = dx.atan2((d - d1) * sg); if dx > 0.0 { b = b.min(e); } else { a = a.max(e); } }
+        (((b - t).sin() - (a - t).sin()) / 2.0).powi(2).clamp(0.5, 1.0) }).collect()
 }
 /// Where the outer faces of a side wall's corrugation have their middle.
 pub fn crests(r0: f32, r1: f32) -> Vec<f32> { let (a0, a1) = (r0 + POST_L, r1 - POST_L); let n = ((a1 - a0) / 0.278).floor(); let s = a0 + ((a1 - a0) - n * 0.278) / 2.0; (0..=n as i32).map(|i| s + i as f32 * 0.278).collect() }
@@ -68,11 +76,11 @@ impl Gen<'_> {
                 for (l, w) in if c.open_air { vec![(l, w)] } else { vec![(l, thin(w, si == 0)), (thin(l, ei == 0), w)] } { let (lo, hi) = if c.dir == Dir::X { (Vec3::new(c.x + l[0], y0 + 0.116, c.z + w[0]), Vec3::new(c.x + l[1], y1 - 0.116, c.z + w[1])) } else { (Vec3::new(c.x + w[0], y0 + 0.116, c.z + l[0]), Vec3::new(c.x + w[1], y1 - 0.116, c.z + l[1])) }; self.b.block(&k, lo, hi, 0.012, Some(id)); } } }
         self.roof_sheet(ci, &k, al); self.underside(ci); if c.open_air { self.bare_box(ci, &k, al); }
     }
-    /// A corrugated sheet on a side, cut round `holes`; `d0` = depth of its outer face. Seen from outside, or from the room (`out` = false).
+    /// A corrugated sheet on a side, cut round `holes`; `d0` = depth of its outer face. Seen from outside, or from the room (`out` = false). Its normals are shorter in the grooves: their length is the share of sky light (engine/lighting.ts).
     pub fn sheet(&mut self, f: &Frame, k: &Key, id: usize, pts: &[(f32, f32, Vec2)], y: [f32; 2], d0: f32, holes: &[[f32; 4]], out: bool) {
-        let mut len = 0.0f32; let sg = if out { 1.0 } else { -1.0 };
-        for w in pts.windows(2) { let ((p, dp, np), (q, dq, nq)) = (w[0], w[1]); if q - p < 1e-5 { continue; } let dl = ((q - p).powi(2) + (dq - dp).powi(2)).sqrt(); let n = |v: Vec2| (f.a * v.x + f.n * v.y) * sg;
-            for r in cut([p, y[0], q, y[1]], holes) { let (ta, tb) = ((r[0] - p) / (q - p), (r[2] - p) / (q - p)); let at = |t: f32, x: f32, h: f32| f.at(x, h, d0 + dp + (dq - dp) * t); let (na, nb) = (n(np.lerp(nq, ta)).normalize(), n(np.lerp(nq, tb)).normalize()); let (ua, ub) = (len + dl * ta, len + dl * tb);
+        let mut len = 0.0f32; let sg = if out { 1.0 } else { -1.0 }; let sky = open(pts, sg);
+        for (w, o) in pts.windows(2).zip(sky.windows(2)) { let ((p, dp, np), (q, dq, nq)) = (w[0], w[1]); if q - p < 1e-5 { continue; } let dl = ((q - p).powi(2) + (dq - dp).powi(2)).sqrt(); let n = |v: Vec2| (f.a * v.x + f.n * v.y) * sg;
+            for r in cut([p, y[0], q, y[1]], holes) { let (ta, tb) = ((r[0] - p) / (q - p), (r[2] - p) / (q - p)); let at = |t: f32, x: f32, h: f32| f.at(x, h, d0 + dp + (dq - dp) * t); let (na, nb) = (n(np.lerp(nq, ta)).normalize() * (o[0] + (o[1] - o[0]) * ta), n(np.lerp(nq, tb)).normalize() * (o[0] + (o[1] - o[0]) * tb)); let (ua, ub) = (len + dl * ta, len + dl * tb);
                 self.b.quad_n(k, [at(ta, r[0], r[1]), at(tb, r[2], r[1]), at(tb, r[2], r[3]), at(ta, r[0], r[3])], [na, nb, nb, na], [Vec2::new(ua, r[1]), Vec2::new(ub, r[1]), Vec2::new(ub, r[3]), Vec2::new(ua, r[3])], na + nb, Some(id)); } len += dl; }
     }
     /// The inside of an open-air box's wall: the same sheet seen from the other side.

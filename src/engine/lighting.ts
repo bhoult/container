@@ -23,6 +23,9 @@ let view = 0;
 export function lightView(v: 0 | 1 | 2) { view = v; for (const m of cache.values()) m.needsUpdate = true; }
 const pars = /* glsl */`
 varying vec3 vWp; varying vec2 vLm; varying vec3 vWn;
+#if LIGHT_MODE == 1
+varying float vGroove;
+#endif
 uniform sampler2D uLm, uLmFire; uniform float uFlicker, uProbeLum, uProbeAt;
 uniform highp sampler3D uVolR, uVolG, uVolB; uniform vec3 uVolLo, uVolSize, uVolGrid, uBoxLo, uBoxHi, uProbePos;
 #if LIGHT_MODE == 0 || LIGHT_MODE == 2
@@ -58,7 +61,7 @@ const maps = /* glsl */`
     #endif
     specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
   #elif LIGHT_MODE == 1
-    vec4 lmT = texture2D( uLm, vLm ); ambientE = SKY_E( geometryNormal ) * lmT.a + lmT.rgb; specOcc = lmT.a;
+    vec4 lmT = texture2D( uLm, vLm ); lmT *= vGroove; ambientE = SKY_E( geometryNormal ) * lmT.a + lmT.rgb; specOcc = lmT.a;
   #elif LIGHT_MODE == 4
     vec4 lmT = houseGround( vWp.xz ); ambientE = SKY_E( geometryNormal ) * lmT.a + lmT.rgb; specOcc = lmT.a;
   #elif LIGHT_MODE == 2
@@ -156,7 +159,7 @@ export function patch(m: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uLm: shared.lm, uLmFire: shared.lmFire, uFlicker: shared.flicker, uTime: shared.time, uWet: shared.wet, uSnow: shared.snow, uProbeLum: room?.probeLum ?? { value: 1 }, uProbeAt: room?.probeAt ?? { value: 1 }, uVolR: room?.vol[0] ?? { value: blank() }, uVolG: room?.vol[1] ?? { value: blank() }, uVolB: room?.vol[2] ?? { value: blank() }, uVolLo: { value: room?.volLo ?? new THREE.Vector3() }, uVolSize: { value: room?.volSize ?? new THREE.Vector3(1, 1, 1) }, uVolGrid: { value: room?.volGrid ?? new THREE.Vector3(1, 1, 1) }, uBoxLo: { value: room?.boxLo ?? new THREE.Vector3() }, uBoxHi: { value: room?.boxHi ?? new THREE.Vector3() }, uProbePos: { value: room?.probePos ?? new THREE.Vector3() }, uSkyEnv: shared.sky, uSpotP: room?.spotP ?? none.P, uSpotD: room?.spotD ?? none.D, uSpotI: room?.spotI ?? none.I, uFireN: room?.fireN ?? { value: 0 } });
     const d = `#define LIGHT_MODE ${mode}\n#define SPOTS ${SPOTS}\n${room?.outdoor ? '#define ROOM_OPEN\n' : ''}${through ? `#define THROUGH ${through.toFixed(2)}\n` : ''}${pane ? '#define PANE\nuniform samplerCube uSkyEnv;\n' : ''}`;
-    s.vertexShader = d + s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec2 vLm; varying vec3 vWn;\n#if LIGHT_MODE < 2\nattribute vec2 lmuv;\n#endif')
+    s.vertexShader = d + s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec2 vLm; varying vec3 vWn;\n#if LIGHT_MODE < 2\nattribute vec2 lmuv;\n#endif\n#if LIGHT_MODE == 1\nvarying float vGroove;\n#endif')
       .replace('#include <fog_vertex>', /* glsl */`#include <fog_vertex>
         vec4 wp4 = vec4( transformed, 1.0 ); vec3 wn3 = objectNormal;
         #ifdef USE_INSTANCING
@@ -165,6 +168,9 @@ export function patch(m: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
         vWp = ( modelMatrix * wp4 ).xyz; vWn = mat3( modelMatrix ) * wn3;
         #if LIGHT_MODE < 2
           vLm = lmuv;
+        #endif
+        #if LIGHT_MODE == 1
+          vGroove = length( normal ); vGroove = vGroove < 0.1 ? 1.0 : min( vGroove, 1.0 ); // the steel's normals are shorter in its grooves (shell.rs): less sky there
         #endif`);
     s.fragmentShader = d + s.fragmentShader.replace('#include <common>', '#include <common>\n' + pars).replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>\n' + roomRadiance).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = min( diffuseColor.rgb, vec3( 0.9 ) );').replace('#include <lights_fragment_maps>', maps);
     extra?.(s); if (wx) surface.apply!(s, mode, m);

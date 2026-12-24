@@ -22,6 +22,7 @@ export const GRADE: Record<string, { low: RGB; top: RGB; near: RGB; sun?: RGB; l
   clear_morning: { low: [1.1, 1.02, 0.92], top: [0.94, 1, 1.1], near: [1.18, 1.04, 0.86], sun: [1, 0.84, 0.64], lux: 3.3 },
   clear_golden: { low: [1.2, 0.93, 0.74], top: [0.8, 0.94, 1.32], near: [1.38, 0.99, 0.68], sun: [1, 0.58, 0.29], lux: 1.9 },
   clear_dusk: { low: [1.1, 0.96, 0.92], top: [0.8, 0.88, 1.06], near: [1.25, 1, 0.8] },
+  overcast_day: { low: [0.9, 0.9, 0.91], top: [0.9, 0.9, 0.9], near: [1.6, 1.56, 1.5] }, // the cloud is brighter where the sun stands behind it: without that, steel walls look like plaster
   clear_night: { low: [0.29, 0.35, 0.43], top: [0.17, 0.22, 0.35], near: [1, 1, 1] },
   overcast_night: { low: [0.35, 0.39, 0.49], top: [0.31, 0.38, 0.52], near: [1, 1, 1] },
   winter_noon: { low: [1.03, 1, 0.96], top: [0.8, 0.92, 1.1], near: [1.08, 1.02, 0.92], sun: [1, 0.88, 0.7], lux: 2.7 },
