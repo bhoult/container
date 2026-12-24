@@ -71,6 +71,14 @@ fn stairs(n: &Nav) {
     println!("{} lived-in rooms seen from a poor place", bad.len());
 }
 
+/// All along the way, not only at the stops: how much of the picture is a lamp, a plant or other loose thing nearer than 0.6 m.
+#[test] fn nothing_fills_the_picture() {
+    let mut bad = vec![]; let one = std::env::var("NAV_ONLY").ok(); for (id, json) in designs() { if one.as_ref().is_some_and(|o| *o != id) { continue; } let Ok(n) = build(&json) else { continue }; let t = n.tour(); let mut runs: Vec<(f32, f32, f32, String)> = vec![]; let mut s = 0.0;
+        while s < t.mv.duration() { let v = t.mv.at(s); let (share, what) = n.in_the_way(&v); if share > 0.12 { match runs.last_mut() { Some(r) if s - r.1 < 0.35 => { r.1 = s; if share > r.2 { r.2 = share; r.3 = what; } } _ => runs.push((s, s, share, what)) } } s += 0.1; }
+        for r in runs { println!("   close {id}: {:.1} to {:.1} s, {:.0} % {}", r.0, r.1, r.2 * 100.0, r.3); let loose = ["lamp", "pendant", "plant", "tree", "vase", "chair", "curtain"].iter().any(|k| r.3.contains(k)); /* pictures and stairs in a narrow hall one cannot help passing */ if r.2 > 0.25 && loose { bad.push(format!("{id} at {:.1} s: {} fills {:.0} %", r.0, r.3, r.2 * 100.0)); } } }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// The same with a file of real views (design id: eye, look, fov): NAV_HEROES=file.
 #[test] fn hero_views_of_a_place() {
     let Ok(f) = std::env::var("NAV_HEROES") else { return }; let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(f).unwrap()).unwrap(); let mut bad = vec![];
