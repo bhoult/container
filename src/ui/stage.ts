@@ -33,8 +33,11 @@ export class Stage {
   freeze(view: HTMLCanvasElement, draw: () => void) { draw(); const k = Math.min(1, 1920 / view.width); this.still.width = view.width * k; this.still.height = view.height * k; this.still.getContext('2d')!.drawImage(view, 0, 0, this.still.width, this.still.height); this.still.hidden = false; this.clip.style.visibility = 'hidden'; this.el.classList.add('under'); this.el.hidden = false; }
   /** Give way to the live view. */
   async lift(ms = 900) { this.quiet(); await frames(2); await this.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm() ? 200 : ms, easing: 'cubic-bezier(.4,0,.3,1)' }).finished.catch(() => {}); this.el.hidden = true; this.still.hidden = true; this.clip.style.visibility = ''; this.el.classList.remove('under'); }
-  /** Quiet sign of progress: the home's containers fill in one after the other. It shows only when loading takes a moment. */
-  progress(s: Summary | null, label: string) { this.quiet(); this.timer = window.setTimeout(() => { this.sign.replaceChildren(...(s ? [svg(axo(s, 0.42, 'rem', 'fillup'))] : []), h('span', null, label)); this.sign.classList.add('on'); }, 850); this.at(0); }
-  at(f: number) { this.sign.style.setProperty('--f', f.toFixed(3)); }
+  /** Quiet sign of progress: the home's containers fill in one after the other, a line runs along the foot, and a few words say what is happening. It shows only when loading takes a moment. */
+  progress(s: Summary | null, label: string, place: string) { this.quiet(); this.f = 0; this.place = place; this.word.textContent = this.now(); this.timer = window.setTimeout(() => { this.sign.replaceChildren(...(s ? [svg(axo(s, 0.42, 'rem', 'fillup'))] : []), h('p', null, h('b', null, label), this.word), h('i', { class: 'line', 'aria-hidden': 'true' })); this.sign.classList.add('on'); }, 850); this.at(0); }
+  private f = 0; private place = ''; private word = h('span');
+  private now() { return this.f < 0.18 ? 'Fetching walls and furniture' : this.f < 0.86 ? `Preparing the ${this.place}` : 'Setting the light'; }
+  /** Never backwards. The line's own slow transition carries it over the moments in which nothing is reported. */
+  at(f: number) { this.f = f ? Math.max(this.f, f) : 0; this.sign.style.setProperty('--f', this.f.toFixed(3)); const w = this.now(); if (this.word.textContent !== w) this.word.textContent = w; }
   quiet() { clearTimeout(this.timer); this.sign.classList.remove('on'); }
 }
