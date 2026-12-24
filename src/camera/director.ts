@@ -8,7 +8,7 @@ import { Walker } from '../wasm/core.js';
 import { Controls, type Wish } from './controls';
 import { circle, fitFov, flat, look, pose, smooth, Track, wrap, type Pose } from './track';
 
-const EYE = 1.55, D = Math.PI / 180, IN_FOV = 62, OUT_FOV = 50, FAR = 110, HIGH = 45, CLEAR = 0.35;
+const EYE = 1.55, D = Math.PI / 180, IN_FOV = 62, OUT_FOV = 50, OUT = 42, FAR = 110, HIGH = 45, CLEAR = 0.35;
 interface Leaf { mover: number; hinge: [number, number, number]; edge: [number, number, number]; turn: number; side: number }
 interface World extends WorldLike { waterAt?(x: number, z: number): number; obstacles?(): Float32Array }
 type Free = 'walk' | 'orbit' | 'fly';
@@ -27,10 +27,13 @@ export class Director implements DirectorLike {
   get progress() { return this.duration ? this.time / this.duration : 0; }
   set progress(p: number) { this.seek(p); }
   /** The camera of the thumbnail and of the tour's first frame, for the window as it is. */
-  heroPose(home: Home) { const q = home.design.hero; const c = home.info; const eye = q ? new THREE.Vector3(...(q.eye as [number, number, number])) : new THREE.Vector3(c.hi[0] + 5, 2.4, c.hi[2] + 7); const at = q ? new THREE.Vector3(...(q.look as [number, number, number])) : new THREE.Vector3((c.lo[0] + c.hi[0]) / 2, 1.6, (c.lo[2] + c.hi[2]) / 2); return { eye, look: at, fov: fitFov(q?.fov ?? 42, this.ctx.camera.aspect) }; }
+  /** The view a home is shown from: the place's own, else the design's. `fov` is upright for a 16:10 picture. */
+  private view(home: Home) { const q = (this.land as { hero?(h: Home): { eye: number[]; look: number[]; fov?: number } | null } | null)?.hero?.(home) ?? home.design.hero, c = home.info; const V = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]); return q ? { eye: V(q.eye), look: V(q.look), fov: q.fov ?? OUT } : { eye: new THREE.Vector3(c.hi[0] + 5, 2.4, c.hi[2] + 7), look: new THREE.Vector3((c.lo[0] + c.hi[0]) / 2, 1.6, (c.lo[2] + c.hi[2]) / 2), fov: OUT }; }
+  heroPose(home: Home) { const v = this.view(home); return { ...v, fov: fitFov(v.fov, this.ctx.camera.aspect) }; }
   setHome(home: Home | null, world: WorldLike | null) {
     const same = home === this.home && !!home; this.home = home; this.land = world as World | null; const gen = ++this.gen; if (!home) { this.tour = undefined; this.stops = []; this.duration = 0; this.ready = Promise.resolve(); return; }
-    if (!same) { const h = this.heroPose(home); this.hero = look(h.eye, h.look, home.design.hero?.fov ?? 42); this.tour = undefined; this.stops = []; this.doors = []; this.leaves = []; this.duration = 0; this.time = 0; this.rate = 0; this.stopAt = -1; this.trip = undefined; this.walker?.free(); this.walker = undefined; if (this.ctx.state.mode === 'tour' || this.ctx.state.mode === 'gallery') { this.who = 'tour'; this.playing = true; } else this.who = 'tour'; this.rest.k = 0; }
+    const h = this.view(home); this.hero = look(h.eye, h.look, h.fov); // the place may have a view of its own
+    if (!same) { this.tour = undefined; this.stops = []; this.doors = []; this.leaves = []; this.duration = 0; this.time = 0; this.rate = 0; this.stopAt = -1; this.trip = undefined; this.walker?.free(); this.walker = undefined; if (this.ctx.state.mode === 'tour' || this.ctx.state.mode === 'gallery') { this.who = 'tour'; this.playing = true; } else this.who = 'tour'; this.rest.k = 0; }
     this.ready = this.plan(home, gen).catch(e => { console.error('camera:', e); }).then(() => gen === this.gen ? undefined : this.ready); // another home came meanwhile: wait for that one
   }
   play() { if (this.who === 'free') { this.back(); return; } this.playing = true; if (this.trip && this.trip.then !== 'tour') this.back(); this.tell('tour'); }
@@ -52,12 +55,12 @@ export class Director implements DirectorLike {
   /** See to it that the worker holds this home; false if that failed. */
   private async hold(home: Home): Promise<boolean> { if (this.held === home) return true; const proxies = await home.proxies(); if (this.home !== home) return false; const r = await this.call({ type: 'load', ...home.source, proxies }); if (r.error || this.home !== home) return false; this.held = home; if (!this.walker) { await wasmReady(); if (this.home !== home) return false; this.walker = new Walker(r.tris, r.kinds); this.leaves = r.leaves.map((l: Leaf) => ({ ...l, side: 0 })); for (const l of this.leaves) home.hold(l.mover, 0); } return true; }
   private async plan(home: Home, gen: number) {
-    const things = this.land?.obstacles?.() ?? new Float32Array(0), half = 60, n = 121; let r: any = null;
+    const things = this.land?.obstacles?.() ?? new Float32Array(0), half = 60, n = 121, v = this.view(home); let r: any = null;
     // a second try with a fresh worker; if that fails too there is still a turn round the house
-    for (let k = 0; k < 2 && !r; k++) { if (!await this.hold(home)) { if (gen !== this.gen) return; continue; } if (gen !== this.gen) return; const heights = new Float32Array(n * n); if (this.land) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = this.low((i / (n - 1) * 2 - 1) * half, (j / (n - 1) * 2 - 1) * half); const crash = this.breakPlans > 0; if (crash) this.breakPlans--; const q = await this.call({ type: 'tour', half, heights, things: things.slice(), crash }, [heights.buffer]); if (gen !== this.gen) return; if (!q.error && q.keys?.length) r = q; }
+    for (let k = 0; k < 2 && !r; k++) { if (!await this.hold(home)) { if (gen !== this.gen) return; continue; } if (gen !== this.gen) return; const heights = new Float32Array(n * n); if (this.land) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = this.low((i / (n - 1) * 2 - 1) * half, (j / (n - 1) * 2 - 1) * half); const crash = this.breakPlans > 0; if (crash) this.breakPlans--; const q = await this.call({ type: 'tour', half, heights, things: things.slice(), hero: new Float32Array([...v.eye.toArray(), ...v.look.toArray(), v.fov]), crash }, [heights.buffer]); if (gen !== this.gen) return; if (!q.error && q.keys?.length) r = q; }
     this.walker?.things(things); let track: Track; const before = this.stops, dur = this.duration; let stops: TourStop[];
     if (r) { track = new Track(r.keys); stops = r.info.stops.map((s: any) => ({ label: s.label, t: track.duration ? s.time / track.duration : 0, ...(s.room ? { room: s.room } : {}) })); this.notes = r.info.notes; this.doors = r.info.doors; }
-    else { const h = this.heroPose(home); track = circle(this.hero, h.look, home.info.lo, home.info.hi, (x, z) => this.low(x, z)); stops = [{ label: 'Outside', t: 0 }]; this.doors = []; this.notes = ['planning failed: only a turn round the house']; }
+    else { track = circle(this.hero, v.look, home.info.lo, home.info.hi, (x, z) => this.low(x, z)); stops = [{ label: 'Outside', t: 0 }]; this.doors = []; this.notes = ['planning failed: only a turn round the house']; }
     for (const w of this.notes) console.info('tour:', w);
     // the setting changed under a running tour: stay at the same place in it
     if (this.tour && dur && this.time > 0) { const p = this.time / dur; let i = 0; while (i + 1 < before.length && before[i + 1].t <= p) i++; const a = before[i].t, b = before[i + 1]?.t ?? 1, c = stops[Math.min(i, stops.length - 1)].t, d = stops[i + 1]?.t ?? 1; if (this.who === 'tour') this.keep(); this.time = (c + (d - c) * (p - a) / Math.max(1e-6, b - a)) * track.duration; }

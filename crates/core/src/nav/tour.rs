@@ -23,10 +23,23 @@ pub struct StopAt { pub label: String, pub room: Option<String>, pub time: f32 }
 #[derive(Clone, Default)]
 pub struct Tour { pub mv: Move, pub stops: Vec<StopAt>, pub doors: Vec<(usize, f32, f32, f32)>, pub notes: Vec<String>, pub clear: f32 } // doors: which leaf stands open from when to when, and to which side
 
-pub struct Nav { pub h: House, pub s: Solid, pub m: Map, pub g: Ground, pub gates: Vec<Gate>, pub spots: Vec<Vec<Spot>>, pub leaves: Vec<Leaf>, worth: Vec<f32> }
+pub struct Nav { pub h: House, pub s: Solid, pub m: Map, pub g: Ground, pub gates: Vec<Gate>, pub spots: Vec<Vec<Spot>>, pub leaves: Vec<Leaf>, worth: Vec<f32>, pub view: Option<(Vec3, Vec3, f32)> } // view: the hero view (eye, look, field of view) of the place, instead of the design's
 type Pano = Vec<[Seen; EL.len()]>;
 
 /// How much a thing deserves to be seen.
+/// What a picture of a room has to show, and how much it matters: the washing machine of a laundry, the whole bed of a bedroom.
+fn must(kind: &str, m: &str) -> f32 {
+    let is = |l: &[&str]| l.iter().any(|p| m.starts_with(p)); match kind {
+        "laundry" | "utility" => if is(&["washer", "dryer", "k_base_washer"]) { 1.8 } else if is(&["utility_sink", "laundry_c"]) { 1.2 } else if is(&["vanity", "basin"]) { 1.0 } else if is(&["toilet", "mudroom", "shoe_bench", "coat_hooks"]) { 0.5 } else { 0.0 },
+        "bath" => if is(&["vanity", "basin"]) { 1.6 } else if is(&["shower_1", "shower_8", "shower_9", "bath_170", "bath_free"]) { 1.4 } else if is(&["toilet_w", "composting", "mirror_"]) { 0.6 } else { 0.0 },
+        "bedroom" | "kids" => if is(&["bed_", "bunk", "murphy", "daybed"]) { 2.0 } else if is(&["desk", "bath_free"]) { 0.8 } else if is(&["nightstand", "window_seat"]) { 0.4 } else { 0.0 },
+        "kitchen" => if is(&["k_base_sink", "k_base_oven", "k_compact"]) { 1.5 } else if is(&["k_island"]) { 1.0 } else if is(&["k_hood", "k_base", "k_fridge", "dining_table"]) { 0.4 } else { 0.0 },
+        "living" | "studio" => if is(&["fireplace", "stove_"]) { 1.8 } else if is(&["sofa_1", "sofa_2", "sofa_l"]) { 1.6 } else if is(&["bed_", "murphy", "daybed", "window_seat"]) { 1.2 } else if is(&["k_base_sink", "k_base_oven", "k_compact", "k_island", "dining_table", "coffee_table"]) { 0.5 } else { 0.0 },
+        "dining" => if is(&["dining_table", "table_fold"]) { 2.0 } else if is(&["dining_chair", "pendant"]) { 0.3 } else { 0.0 },
+        "office" => if is(&["desk"]) { 2.0 } else if is(&["bookshelf", "office_chair", "daybed", "sofa_"]) { 0.6 } else { 0.0 },
+        "sauna" => if is(&["sauna_bench"]) { 1.5 } else if is(&["sauna_heater"]) { 1.2 } else { 0.0 },
+        "entry" => if is(&["coat_hooks", "mudroom", "shoe_bench", "console", "bench"]) { 1.2 } else if is(&["mirror_", "shoe_rack"]) { 0.5 } else { 0.0 }, _ => 0.0 }
+}
 /// A leaf folded back against the wall beside its doorway, as a multiple of its normal opening.
 const BACK: f32 = 1.9;
 const SWING: f32 = 3.2; // how fast home.ts moves a leaf, per second
@@ -34,11 +47,13 @@ fn worth(m: &str) -> f32 {
     let t: [(&[&str], f32); 9] = [(&["bed_", "bunk", "murphy", "daybed"], 3.0), (&["stove_", "fireplace"], 3.0), (&["sofa_", "bath_170", "bath_free", "shower_8", "shower_1", "shower_9", "k_island", "sauna_b", "desk_setup"], 2.2), (&["dining_table", "vanity", "desk_", "bookshelf", "window_seat", "stair_", "washer"], 1.6), (&["k_", "armchair", "lounge", "wardrobe", "toilet", "console", "tv_", "crib", "art_", "mirror"], 1.0), (&["plant", "dining_chair", "coffee", "rug", "pendant", "guitar", "record", "firepit", "hot_tub"], 0.7), (&["downlight", "iso_", "pier", "vent", "flue", "led_"], 0.0), (&["c_", "books", "vase", "throw", "cushion"], 0.4), (&[""], 0.5)];
     t.iter().find(|(p, _)| p.iter().any(|p| m.starts_with(p))).map_or(0.5, |t| t.1)
 }
+/// Whether a point, given from the eye, lies in the picture, with a little margin.
+fn framed(v: Vec3, yaw: f32, pitch: f32, fov: f32) -> bool { let (s, c) = yaw.sin_cos(); let (x, z) = (v.x * c - v.z * s, -(v.x * s + v.z * c)); let (sp, cp) = pitch.sin_cos(); let (y, z) = (v.y * cp - z * sp, z * cp + v.y * sp); let h = (fov * 0.5 * D).tan(); z > 0.05 && y.abs() < z * h * 0.98 && x.abs() < z * h * REF * 0.97 }
 fn near01(d: f32, a: f32, b: f32) -> f32 { ((d - a) / (b - a)).clamp(0.0, 1.0) }
 
 impl Nav {
     pub fn new(h: House, s: Solid) -> Nav {
-        let m = Map::new(&h, &s); let worth = h.items.iter().map(|i| worth(&i.m)).collect(); let mut n = Nav { h, s, m, g: Ground::default(), gates: vec![], spots: vec![], leaves: vec![], worth };
+        let m = Map::new(&h, &s); let worth = h.items.iter().map(|i| worth(&i.m)).collect(); let mut n = Nav { h, s, m, g: Ground::default(), gates: vec![], spots: vec![], leaves: vec![], worth, view: None };
         n.leaves = Leaf::all(&n.h); for i in 0..n.m.len() as u32 { let p = n.m.at(i) + Vec3::Y; let g = n.leaves.iter().map(|l| l.gap(p, 1.0)).fold(9.0, f32::min); if g < 0.27 { n.m.extra[i as usize] += if g < 0.06 { 60.0 } else { 2.5 }; } } // rather walk round an open door than through its leaf
         n.gates = n.find_gates(); n.spots = (0..n.h.rooms.len()).map(|r| if n.h.rooms[r].outdoor && n.h.rooms[r].lo[1] < 2.4 { vec![] } else { n.best_spots(r) }).collect(); n
     }
@@ -68,36 +83,56 @@ impl Nav {
     /// How far the view goes each way, 0 to 1: the way to look in a passage. A window counts as far.
     fn far(&self, p: &Pano) -> Vec<f32> { (0..AZ as i32).map(|a| { let (mut x, mut w) = (0.0, 0.0); for j in -3i32..=3 { let k = 1.0 - 0.2 * j.abs() as f32; for e in 2..=4 { let q = &p[(a + j).rem_euclid(AZ as i32) as usize][e]; x += k * if q.glass || q.sky { 1.0 } else { near01(q.t, 1.0, 8.0) }; w += k; } } x / w }).collect() }
     fn passage(&self, room: usize) -> bool { matches!(self.h.rooms[room].kind.as_str(), "hall" | "closet") }
+    /// Pieces that a picture of the room has to show, each with its weight and points spread over it.
+    fn pieces(&self, room: usize) -> Vec<(usize, f32, Vec<Vec3>)> {
+        let kind = self.h.rooms[room].kind.as_str(); let mut out = vec![]; for (i, it) in self.h.items.iter().enumerate() { if it.room != room as i32 { continue; } let w = must(kind, &it.m); if w == 0.0 { continue; }
+            let all: Vec<Vec3> = self.s.owner.iter().zip(&self.s.tris).filter(|(o, _)| **o == i as i32).flat_map(|(_, t)| [t[0], t[1], t[2], (t[0] + t[1] + t[2]) / 3.0]).collect(); if all.is_empty() { continue; } let all: Vec<Vec3> = all.iter().copied().step_by(all.len().div_ceil(500)).collect();
+            let mut pts = vec![all[0]]; let mut d: Vec<f32> = all.iter().map(|p| p.distance_squared(all[0])).collect(); while pts.len() < 26 { let (k, m) = d.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map(|(k, m)| (k, *m)).unwrap(); if m < 0.0016 { break; } pts.push(all[k]); for (d, p) in d.iter_mut().zip(&all) { *d = d.min(p.distance_squared(all[k])); } } out.push((i, w, pts)); } out
+    }
+    /// Which points of a piece can be seen from here, as seen from the eye. Doors nearby stand open.
+    fn clear_points(&self, eye: Vec3, item: usize, pts: &[Vec3]) -> Vec<Vec3> {
+        let doors: Vec<(Vec3, Vec3)> = self.leaves.iter().filter(|l| l.hinge.distance(eye) < 1.7).map(|l| (l.hinge, l.hinge + glam::Quat::from_rotation_y(l.turn) * (l.edge - l.hinge))).collect();
+        let cut = |a: Vec3, b: Vec3, c: Vec3, d: Vec3| { let o = |p: Vec3, q: Vec3, r: Vec3| (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x); o(a, b, c) * o(a, b, d) < 0.0 && o(c, d, a) * o(c, d, b) < 0.0 };
+        pts.iter().filter_map(|&p| { let v = p - eye; let l = v.length(); if l < 0.05 { return None; } let q = self.s.look(eye, v / l, l + 0.02); ((q.owner == item as i32 || q.t > l - 0.06) && !doors.iter().any(|&(a, b)| cut(eye, p, a, b))).then_some(v) }).collect()
+    }
+    /// How much of each piece a picture shows, 0 to 1.
+    pub fn shown(&self, room: usize, p: &Pose) -> Vec<(String, f32, f32)> { self.pieces(room).iter().map(|(i, w, pts)| { let v = self.clear_points(p.p, *i, pts); (self.h.items[*i].m.clone(), *w, v.iter().filter(|v| framed(**v, p.yaw, p.pitch, p.fov)).count() as f32 / pts.len() as f32) }).collect() }
     /// One or two places that show a room best: much of it, its main pieces, light from a window, nothing in front of the lens.
     fn best_spots(&self, room: usize) -> Vec<Spot> {
         let r = &self.h.rooms[room]; let (w, l) = (r.hi[0] - r.lo[0], r.hi[2] - r.lo[2]); let area = w * l;
         if r.outdoor { let mut c: Vec<u32> = (0..self.m.len() as u32).filter(|&i| { let p = self.m.at(i); self.m.ok[i as usize] && self.m.clear[i as usize] > 0.26 && p.x > r.lo[0] && p.x < r.hi[0] && p.z > r.lo[2] && p.z < r.hi[2] && (p.y - r.lo[1]).abs() < 0.3 }).collect(); let step = c.len().div_ceil(70).max(1); c = c.into_iter().step_by(step).collect(); if c.is_empty() { return vec![]; } return self.pick(room, c, false); }
         let mut c = self.m.spots(room, 0.25, 0.24); if c.len() < 6 { c = self.m.spots(room, 0.10, 0.17); } if c.is_empty() { c = self.m.spots(room, 0.05, super::map::SLIM); }
         let small = c.is_empty() || area < 1.8; if small { let e = 1.1; c.extend((0..self.m.len() as u32).step_by(7).filter(|&i| { let p = self.m.at(i); self.m.ok[i as usize] && self.m.clear[i as usize] > 0.2 && self.m.room[i as usize] >= 0 && p.x > r.lo[0] - e && p.x < r.hi[0] + e && p.z > r.lo[2] - e && p.z < r.hi[2] + e && (p.y - r.lo[1]).abs() < 0.3 })); }
+        // the doorway and a step back from it, for rooms too small to stand off from things
+        if !small && area < 9.0 && !self.passage(room) { let e = 1.25; let ring: Vec<u32> = (0..self.m.len() as u32).filter(|&i| { let p = self.m.at(i); let (dx, dz) = ((r.lo[0] - p.x).max(p.x - r.hi[0]), (r.lo[2] - p.z).max(p.z - r.hi[2])); let d = dx.max(dz); self.m.ok[i as usize] && self.m.clear[i as usize] > 0.2 && d > -0.05 && d < e && (p.y - r.lo[1]).abs() < 0.3 && indoors(&self.h, p + Vec3::Y * EYE, 0.0) }).collect(); let step = ring.len().div_ceil(50).max(1); let n = c.len().div_ceil(70).max(1); c = c.into_iter().step_by(n).chain(ring.into_iter().step_by(step)).collect(); }
         self.pick(room, c, small)
     }
     fn pick(&self, room: usize, c: Vec<u32>, small: bool) -> Vec<Spot> {
         let r = &self.h.rooms[room]; let area = (r.hi[0] - r.lo[0]) * (r.hi[2] - r.lo[2]); let mid = Vec3::new((r.lo[0] + r.hi[0]) / 2.0, r.lo[1], (r.lo[2] + r.hi[2]) / 2.0);
-        let mut seen: Vec<(u32, Pano)> = vec![]; let step = c.len().div_ceil(70).max(1); for &i in c.iter().step_by(step) { seen.push((i, self.pano(self.m.at(i) + Vec3::Y * EYE))); }
+        let mut seen: Vec<(u32, Pano)> = vec![]; let step = if small || r.outdoor { c.len().div_ceil(70).max(1) } else { c.len().div_ceil(130).max(1) }; for &i in c.iter().step_by(step) { seen.push((i, self.pano(self.m.at(i) + Vec3::Y * EYE))); }
+        let pieces = if r.outdoor { vec![] } else { self.pieces(room) }; let all: f32 = pieces.iter().map(|p| p.1).sum::<f32>().max(0.1); let mut had = vec![0f32; pieces.len()];
+        let views: Vec<Vec<Vec<Vec3>>> = seen.iter().map(|s| { let eye = self.m.at(s.0) + Vec3::Y * EYE; pieces.iter().map(|(i, _, pts)| self.clear_points(eye, *i, pts)).collect() }).collect(); let tilts: &[f32] = if area < 9.0 && !pieces.is_empty() { &[0.0, -4.0, -7.0] } else { &[0.0] };
         let long: Vec<Vec<f32>> = if self.passage(room) { seen.iter().map(|s| self.far(&s.1)).collect() } else { vec![] }; let mut got = vec![0f32; self.h.items.len()]; let mut out: Vec<Spot> = vec![]; let inside = |p: Vec3| p.x > r.lo[0] - 0.12 && p.x < r.hi[0] + 0.12 && p.z > r.lo[2] - 0.12 && p.z < r.hi[2] + 0.12;
-        for round in 0..2 { let mut best: Option<Spot> = None; let mut kept = vec![];
-            for (n, (node, pano)) in seen.iter().enumerate() { let p = self.m.at(*node); let eye = p + Vec3::Y * EYE; if round == 1 && out[0].node != *node && p.distance(self.m.at(out[0].node)) < 1.3 { continue; } let edge = 0.5 * (0.35 - self.m.clear[*node as usize]).max(0.0) * 4.0 + if small { 0.0 } else { let d = (p.x - r.lo[0]).min(r.hi[0] - p.x).min(p.z - r.lo[2]).min(r.hi[2] - p.z); (0.3 - d).max(0.0) * 6.0 } + if self.leaves.iter().any(|l| l.gap(eye, 1.0) < 0.4) { 2.0 } else { 0.0 };
+        for round in 0..2 { let mut best: Option<Spot> = None; let mut kept = vec![]; let mut show = vec![];
+            for (n, (node, pano)) in seen.iter().enumerate() { let p = self.m.at(*node); let eye = p + Vec3::Y * EYE; if round == 1 && out[0].node != *node && p.distance(self.m.at(out[0].node)) < 1.3 { continue; } let edge = 0.5 * (0.35 - self.m.clear[*node as usize]).max(0.0) * 4.0 + if small { 0.0 } else { let d = (p.x - r.lo[0]).min(r.hi[0] - p.x).min(p.z - r.lo[2]).min(r.hi[2] - p.z); if pieces.is_empty() { (0.3 - d).max(0.0) * 6.0 } else { (-d).max(0.0) * 0.3 } } + if self.leaves.iter().any(|l| l.gap(eye, 1.0) < 0.4) { 2.0 } else { 0.0 };
                 for y in 0..AZ / 2 { let a = y as i32 * 2; let mut hits: Vec<(i32, f32)> = vec![]; let (mut depth, mut win, mut close, mut sum) = (0.0, 0.0, 0.0, 0.0);
                     for j in -7i32..=7 { let az = (a + j).rem_euclid(AZ as i32) as usize; let k = 1.0 - 0.5 * (j as f32 / 7.0).abs(); for (e, q) in pano[az].iter().enumerate() { let k = k * [0.15, 1.0, 1.0, 1.0, 1.0, 0.8][e]; sum += k; if q.t < 0.75 { close += k * (1.0 - q.t / 0.75).sqrt(); continue; } let end = eye + forward(az as f32 / AZ as f32 * TAU, EL[e] * D) * q.t.min(30.0); if q.glass { win += k; } if !q.glass && inside(end) { depth += k * q.t.min(5.0); }
                         if q.owner >= 0 { let it = &self.h.items[q.owner as usize]; let k = if it.room == room as i32 { k } else { 0.2 * k }; match hits.iter_mut().find(|h| h.0 == q.owner) { Some(h) => h.1 += k, None => hits.push((q.owner, k)) } } } }
                     let mut score = 1.1 * depth / sum + 2.4 * (win / sum).min(0.4) - 7.0 * close / sum - edge; for &(i, k) in &hits { let full = self.worth[i as usize] * (1.0 - (-k / 3.0).exp()); score += (full - got[i as usize] * 0.95).max(0.0) * if round == 0 { 1.0 } else { 1.0 }; }
                     if let Some(l) = long.get(n) { score = 0.4 * score + 3.0 * l[a as usize]; }
                     if small { let q = Vec3::new(mid.x - p.x, 0.0, mid.z - p.z); let off = wrap(angles(q).0 - a as f32 / AZ as f32 * TAU).abs(); score += 3.0 * off.cos() - 0.5 * q.length(); }
-                    if best.is_none_or(|b| score > b.score) { best = Some(Spot { room, node: *node, yaw: a as f32 / AZ as f32 * TAU, pitch: 0.0, fov: IN_FOV, score, hold: 0.0 }); kept = hits; } } }
-            let Some(mut b) = best else { break }; if round == 1 && (b.score < 1.7 || b.score < 0.42 * out[0].score) { break; } for (i, k) in kept { got[i as usize] = got[i as usize].max(self.worth[i as usize] * (1.0 - (-k / 3.0).exp())); }
+                    // the pieces that make the room what it is count most, and whole ones more than halves
+                    let yaw = a as f32 / AZ as f32 * TAU; let base = if pieces.is_empty() { score } else { 0.5 * score }; for &tilt in tilts { let part: Vec<f32> = pieces.iter().zip(&views[n]).map(|((_, _, pts), v)| (v.iter().filter(|v| framed(**v, yaw, tilt * D, IN_FOV)).count() as f32 / pts.len() as f32).powf(1.5)).collect(); let gain: f32 = part.iter().zip(&had).zip(&pieces).map(|((f, h), p)| p.1 * (f - h).max(0.0)).sum::<f32>() / all; let score = base + 7.0 * gain + 0.11 * tilt;
+                        if best.is_none_or(|b| score > b.score) { best = Some(Spot { room, node: *node, yaw, pitch: tilt * D, fov: IN_FOV, score, hold: 0.0 }); kept = hits.clone(); show = part; } } } }
+            let Some(mut b) = best else { break }; if round == 1 && (b.score < 1.7 || b.score < 0.42 * out[0].score) { break; } for (h, f) in had.iter_mut().zip(&show) { *h = h.max(*f); } for (i, k) in kept { got[i as usize] = got[i as usize].max(self.worth[i as usize] * (1.0 - (-k / 3.0).exp())); }
             let pano = &seen.iter().find(|s| s.0 == b.node).unwrap().1; // level, so that walls and window frames stand upright; only where one cannot step back far enough to see the floor a little down
-            b.pitch = if area < 5.0 { self.outlook(pano).1[(b.yaw / TAU * AZ as f32).round() as usize % AZ].clamp(-4.0 * D, 0.0) } else { 0.0 }; out.push(b); if area < 7.0 || small || r.outdoor { break; } }
+            if pieces.is_empty() { b.pitch = if area < 5.0 { self.outlook(pano).1[(b.yaw / TAU * AZ as f32).round() as usize % AZ].clamp(-4.0 * D, 0.0) } else { 0.0 }; } out.push(b); if area < 7.0 || small || r.outdoor { break; } }
         // the author's own viewpoints come first
         let own: Vec<Spot> = self.h.design.tour.inside.iter().filter(|t| t.room.as_deref() == Some(&r.id)).filter_map(|t| { let f = Vec3::new(t.eye[0], r.lo[1], t.eye[2]); let node = self.m.find(f, 0.6, 0.2)?; let q = Pose::look(f + Vec3::Y * EYE, Vec3::new(t.look[0], r.lo[1] + t.look[1], t.look[2]), 0.0); Some(Spot { room, node, yaw: q.yaw, pitch: q.pitch.clamp(-0.4, 0.3), fov: t.fov.unwrap_or(IN_FOV), score: 99.0, hold: t.hold }) }).collect();
         if own.is_empty() { out } else { own }
     }
-    pub fn hero(&self) -> Pose { match &self.h.design.hero { Some(q) => Pose::look(q.eye.into(), q.look.into(), q.fov.unwrap_or(OUT_FOV)), None => { let c = (self.h.lo + self.h.hi) * 0.5; let r = (self.h.hi - self.h.lo).length() * 0.5; Pose::look(c + Vec3::new(r * 0.75 + 4.0, 2.4 - c.y, r * 0.75 + 5.5), Vec3::new(c.x, 1.6, c.z), OUT_FOV) } } }
-    fn hero_look(&self) -> Vec3 { self.h.design.hero.as_ref().map_or_else(|| { let c = (self.h.lo + self.h.hi) * 0.5; Vec3::new(c.x, 1.6, c.z) }, |q| q.look.into()) }
+    pub fn hero(&self) -> Pose { if let Some((e, l, f)) = self.view { return Pose::look(e, l, f); } match &self.h.design.hero { Some(q) => Pose::look(q.eye.into(), q.look.into(), q.fov.unwrap_or(OUT_FOV)), None => { let c = (self.h.lo + self.h.hi) * 0.5; let r = (self.h.hi - self.h.lo).length() * 0.5; Pose::look(c + Vec3::new(r * 0.75 + 4.0, 2.4 - c.y, r * 0.75 + 5.5), Vec3::new(c.x, 1.6, c.z), OUT_FOV) } } }
+    fn hero_look(&self) -> Vec3 { if let Some(v) = self.view { return v.1; } self.h.design.hero.as_ref().map_or_else(|| { let c = (self.h.lo + self.h.hi) * 0.5; Vec3::new(c.x, 1.6, c.z) }, |q| q.look.into()) }
 
     /// The walk from a gate out to the open: places to stand from the gate outwards, towards the side that is quickest to reach from `eye`.
     fn walk_out(&self, gate: &Gate, eye: Vec3) -> Vec<Vec3> {
@@ -130,6 +165,11 @@ impl Nav {
         (out.iter().map(|&i| all[i]).collect(), exit, fs)
     }
 
+    /// Where a flight from a far hero view (across a creek) joins the arc round the house: straight ahead, ten metres off. A near one is on the arc already.
+    fn join(&self, from: Vec3) -> Vec3 {
+        let (mut lo, mut hi) = (Vec3::MAX, Vec3::MIN); for c in &self.h.design.containers { lo = lo.min(Vec3::new(c.x, c.y, c.z)); hi = hi.max(Vec3::new(c.x1(), c.y + H, c.z1())); } let q = Vec3::new(from.x.clamp(lo.x, hi.x), from.y, from.z.clamp(lo.z, hi.z)); let d = q.distance(from); if d < 14.0 { return from; }
+        let mid = (lo + hi) * 0.5; let to = Vec3::new(mid.x - from.x, 0.0, mid.z - from.z).normalize_or(Vec3::NEG_Z); let mut p = from; let off = |p: Vec3| Vec3::new(p.x.clamp(lo.x, hi.x) - p.x, 0.0, p.z.clamp(lo.z, hi.z) - p.z).length(); while off(p) > 10.0 && p.distance(from) < 60.0 { p += to * 0.25; } p.y = from.y.max(2.4).max(self.g.at(p.x, p.z) + 1.6); p
+    }
     /// The drone's arc: from the hero view along an oval round the house, past the sides with most glass, ending in front of the door.
     fn arc(&self, from: Vec3, gate: &Gate, side: Vec3) -> Vec<Vec3> {
         let d = &self.h.design; let (mut lo, mut hi) = (Vec3::MAX, Vec3::MIN); for c in &d.containers { lo = lo.min(Vec3::new(c.x, c.y, c.z)); hi = hi.max(Vec3::new(c.x1(), c.y + H, c.z1())); } let c = (lo + hi) * 0.5; let e = (hi - lo) * 0.5;
@@ -151,16 +191,19 @@ impl Nav {
     /// Where to look along a walk: a second dynamic programme over directions, weighing what there is to see against turning and looking away from where one goes.
     /// `keep`: directions to hold at some points (index, yaw, pitch). Returns yaw (unwrapped) and pitch for every point.
     fn gaze(&self, pts: &[Pt], keep: &[(usize, f32, f32)], first: f32, last: Option<f32>) -> Vec<(f32, f32)> {
-        let gap = 5usize; let idx: Vec<usize> = (0..pts.len()).step_by(gap).chain((pts.len() % gap != 1).then_some(pts.len() - 1)).collect(); let n = idx.len(); let q = AZ; let mut own = vec![vec![0f32; q]; n]; let mut tilt = vec![vec![0f32; q]; n]; let mut dts = vec![0.25f32; n];
-        for (k, &i) in idx.iter().enumerate() { let p = pts[i].p; let pano = self.pano(p); let (mut v, _) = self.outlook(&pano); if self.m.find(Vec3::new(p.x, pts[i].y, p.z), 0.4, 0.0).map(|c| self.m.room[c as usize]).is_some_and(|r| r >= 0 && self.passage(r as usize)) { for (v, f) in v.iter_mut().zip(self.far(&pano)) { *v = 0.3 * *v + 0.6 * f; } } let ahead = pts[(i + 26).min(pts.len() - 1)].p; let mut dir = ahead - p; if dir.length() < 0.5 && i + 26 >= pts.len() { dir = p - pts[i.saturating_sub(20)].p; } let slope = (dir.y / dir.x.hypot(dir.z).max(0.3)).clamp(-0.9, 0.9); let go = angles(dir).0; let tight = 1.0 - near01(self.m.room_for(Vec3::new(p.x, pts[i].y, p.z)).map_or(0.9, |r| r.0), 0.36, 0.5); let hold = keep.iter().map(|h| (1.0 - (h.0 as f32 - i as f32).abs() * 0.05 / 0.55).max(0.0)).fold(0.0, f32::max); let dt = gap as f32 * 0.05 / (0.8 - 0.5 * hold); dts[k] = dt;
+        // a viewpoint's direction holds for 42 cm to either side, less when the next viewpoint is near: then one turns on the spot
+        let reach: Vec<f32> = keep.iter().enumerate().map(|(i, h)| keep.iter().enumerate().filter(|(j, o)| *j != i && o.0 != h.0).map(|(_, o)| (o.0 as f32 - h.0 as f32).abs() * 0.05 * 0.45).fold(0.42, f32::min).max(0.05)).collect();
+        let mut idx: Vec<usize> = (0..pts.len()).step_by(5).chain([pts.len() - 1]).chain(keep.iter().map(|h| h.0)).chain(keep.iter().zip(&reach).filter(|(_, r)| **r < 0.4).flat_map(|(h, _)| (h.0.saturating_sub(6)..=h.0 + 6).filter(|i| *i < pts.len()))).collect(); idx.sort(); idx.dedup(); let n = idx.len(); let q = AZ; let mut own = vec![vec![0f32; q]; n]; let mut tilt = vec![vec![0f32; q]; n]; let mut dts = vec![0.25f32; n];
+        for (k, &i) in idx.iter().enumerate() { let p = pts[i].p; let pano = self.pano(p); let (mut v, _) = self.outlook(&pano); if self.m.find(Vec3::new(p.x, pts[i].y, p.z), 0.4, 0.0).map(|c| self.m.room[c as usize]).is_some_and(|r| r >= 0 && self.passage(r as usize)) { for (v, f) in v.iter_mut().zip(self.far(&pano)) { *v = 0.3 * *v + 0.6 * f; } } let ahead = pts[(i + 26).min(pts.len() - 1)].p; let mut dir = ahead - p; if dir.length() < 0.5 && i + 26 >= pts.len() { dir = p - pts[i.saturating_sub(20)].p; } let slope = (dir.y / dir.x.hypot(dir.z).max(0.3)).clamp(-0.9, 0.9); let go = angles(dir).0; let tight = 1.0 - near01(self.m.room_for(Vec3::new(p.x, pts[i].y, p.z)).map_or(0.9, |r| r.0), 0.36, 0.5); let hold = keep.iter().map(|h| (1.0 - (h.0 as f32 - i as f32).abs() * 0.05 / 0.55).max(0.0)).fold(0.0, f32::max); let step = (idx[(k + 1).min(n - 1)] - idx[k.saturating_sub(1)]) as f32 * 0.025; let dt = step.max(0.025) / (0.8 - 0.5 * hold); dts[k] = dt;
             for a in 0..q { let yaw = a as f32 / q as f32 * TAU; let off = wrap(yaw - go).abs(); let away = near01(off, 0.5, PI).powf(1.3); own[k][a] = dt * (-3.0 * v[a] + (1.1 + 2.2 * tight) * away * (1.0 - 0.75 * hold)); tilt[k][a] = slope.atan() * 0.55 * (1.0 - near01(off, 0.6, 2.2) * 2.0); } }
-        for h in keep { for (k, &i) in idx.iter().enumerate() { let near = (h.0 as f32 - i as f32).abs() * 0.05; if near < 0.42 { let w = 1.0 - near / 0.42; for a in 0..q { let off = wrap(a as f32 / q as f32 * TAU - h.1) / (22.0 * D); own[k][a] += dts[k] * 2.2 * w * (off * off).min(20.0); tilt[k][a] += (h.2 - tilt[k][a]) * smooth01(w * 1.5); } } } }
+        for (h, reach) in keep.iter().zip(&reach) { for (k, &i) in idx.iter().enumerate() { let near = (h.0 as f32 - i as f32).abs() * 0.05; if near < *reach { let w = 1.0 - near / reach; for a in 0..q { let off = wrap(a as f32 / q as f32 * TAU - h.1) / (22.0 * D); own[k][a] += (dts[k] * 2.2 * w + if i == h.0 { 4.0 } else { 0.0 }) * (off * off).min(20.0); tilt[k][a] += (h.2 - tilt[k][a]) * smooth01(w * 1.5); } } } }
         let bin = |y: f32| (y.rem_euclid(TAU) / TAU * q as f32).round() as usize % q; let step = TAU / q as f32; let mut cost = vec![vec![f32::MAX; q]; n]; let mut prev = vec![vec![0i32; q]; n]; cost[0][bin(first)] = 0.0;
-        for k in 1..n { let dt = (dts[k] + dts[k - 1]) * 0.5; for a in 0..q { for d in -7i32..=7 { let f = (a as i32 - d).rem_euclid(q as i32) as usize; if cost[k - 1][f] == f32::MAX { continue; } let turn = d as f32 * step; let t = cost[k - 1][f] + own[k][a] + 1.5 * turn * turn / dt; if t < cost[k][a] { cost[k][a] = t; prev[k][a] = d; } } } }
+        let spin: Vec<bool> = idx.iter().map(|&i| keep.iter().zip(&reach).any(|(h, r)| *r < 0.4 && (h.0 as f32 - i as f32).abs() * 0.05 < r / 0.45 + 0.1)).collect(); // where one may turn on the spot
+        for k in 1..n { let dt = (dts[k] + dts[k - 1]) * 0.5; let most = if spin[k] { 30 } else { 7i32 }; for a in 0..q { for d in -most..=most { let f = (a as i32 - d).rem_euclid(q as i32) as usize; if cost[k - 1][f] == f32::MAX { continue; } let turn = d as f32 * step; let t = cost[k - 1][f] + own[k][a] + 1.5 * turn * turn / if spin[k] { dt.max(turn.abs() / 0.55) } else { dt }; if t < cost[k][a] { cost[k][a] = t; prev[k][a] = d; } } } }
         let mut a = match last { Some(y) => (0..q).min_by(|&i, &j| { let c = |i: usize| cost[n - 1][i] + 3.0 * wrap(i as f32 * step - y).powi(2); c(i).total_cmp(&c(j)) }).unwrap(), None => (0..q).min_by(|&i, &j| cost[n - 1][i].total_cmp(&cost[n - 1][j])).unwrap() }; let mut ys = vec![(0i32, 0f32); n]; for k in (0..n).rev() { ys[k] = (prev[k][a], tilt[k][a]); a = (a as i32 - prev[k][a]).rem_euclid(q as i32) as usize; }
         let mut yaw = first; let mut at = vec![]; for (k, y) in ys.iter().enumerate() { if k > 0 { yaw += y.0 as f32 * step; } at.push((yaw, y.1.clamp(-24.0 * D, 14.0 * D))); }
         let mut out = vec![(0.0, 0.0); pts.len()]; for k in 0..n - 1 { let (i, j) = (idx[k], idx[k + 1]); for (z, o) in out[i..=j].iter_mut().enumerate() { let t = z as f32 / (j - i) as f32; *o = (at[k].0 + (at[k + 1].0 - at[k].0) * t, at[k].1 + (at[k + 1].1 - at[k].1) * t); } } if n == 1 { out[0] = at[0]; }
-        for h in keep { let have = out[h.0].0; let miss = wrap(h.1 - have).clamp(-0.5, 0.5); for i in h.0.saturating_sub(24)..(h.0 + 25).min(out.len()) { let w = smooth01(1.0 - (i as f32 - h.0 as f32).abs() / 24.0); out[i].0 += miss * w; } } out
+        for (h, reach) in keep.iter().zip(&reach) { let have = out[h.0].0; let miss = wrap(h.1 - have).clamp(-0.5, 0.5); let r = ((24.0 * reach / 0.42) as usize).max(1); for i in h.0.saturating_sub(r)..(h.0 + r + 1).min(out.len()) { let w = smooth01(1.0 - (i as f32 - h.0 as f32).abs() / (r as f32 + 0.01)); out[i].0 += miss * w; } } out
     }
 
     pub fn tour(&self) -> Tour {
@@ -184,16 +227,16 @@ impl Nav {
         let (mut spots, exit, flows) = (plan.0.clone(), plan.1, &plan.2); let gone: Vec<usize> = vec![];
         // ---- the way: air, floor, air
         let mut v: Vec<Pt> = vec![]; let steps = self.walk_out(gate, hero.p); let far = steps.iter().position(|p| p.distance(gate.mid) > 5.5).unwrap_or(steps.len() - 1);
-        let mut arc = if self.h.design.tour.approach.is_empty() { self.arc(hero.p, gate, steps[far]) } else { std::iter::once(hero.p).chain(self.h.design.tour.approach.iter().map(|s| Vec3::from(s.eye))).collect() }; let eye = |p: Vec3| p + Vec3::Y * EYE;
+        let mut arc = if self.h.design.tour.approach.is_empty() { let j = self.join(hero.p); let mut v = self.arc(j, gate, steps[far]); if j != hero.p { v.insert(0, hero.p); } v } else { std::iter::once(hero.p).chain(self.h.design.tour.approach.iter().map(|s| Vec3::from(s.eye))).collect() }; let eye = |p: Vec3| p + Vec3::Y * EYE;
         // come down to where one would walk up: as near to the door as the air is open
         let land = |from: Vec3, w: &[Vec3]| (0..w.len()).step_by(4).find(|&i| w[i].distance(w[0]) > 2.2 && !indoors(&self.h, eye(w[i]), 0.2) && self.s.open_way(eye(w[i]) + Vec3::Y * 0.1, from, 0.4)).unwrap_or(w.len() - 1);
         while arc.len() > 2 && arc.last().unwrap().distance(eye(steps[0])) < 5.0 { arc.pop(); } let fly = |v: &mut Vec<Pt>, a: Vec3, b: Vec3, pin: f32| { if let Some(r) = air(&self.h, &self.s, &self.g, a, b) { for p in &r[1..r.len() - 1] { v.push(Pt::air(*p, 0.02)); } } v.push(Pt::air(b, pin)); };
         v.push(Pt::air(arc[0], 0.0)); for w in arc.windows(2) { fly(&mut v, w[0], w[1], 0.05); } let end = *arc.last().unwrap(); let k = land(end, &steps); fly(&mut v, end, eye(steps[k]), 0.02); for p in steps[..k].iter().rev() { v.push(Pt::floor(*p)); }
         let n_in = 1000i16; let start = v.len(); let mut walk: Vec<Pt> = vec![]; let mut leg = |f: &Flow, to: u32, tag: i16, pin: f32| { for p in self.m.way(f, to) { walk.push(Pt::floor(p)); } if let Some(l) = walk.last_mut() { l.tag = tag; l.pin = pin; } };
-        leg(&self.m.flow(gate.out, &[gate.inn]), gate.inn, -1, 0.0); for (i, s) in spots.iter().enumerate() { leg(&flows[i], s.node, i as i16, 0.12); } let last = flows.last().unwrap(); let gate_out = exit.map(|e| self.gates[e].clone()); if let Some(g) = &gate_out { leg(last, g.inn, -1, 0.0); leg(&self.m.flow(g.inn, &[g.out]), g.out, n_in + 1, 0.0); }
+        leg(&self.m.flow(gate.out, &[gate.inn]), gate.inn, -1, 0.0); for (i, s) in spots.iter().enumerate() { let r = &self.h.rooms[s.room]; let p = self.m.at(s.node); let tight = (r.hi[0] - r.lo[0]) * (r.hi[2] - r.lo[2]) < 9.0 || p.x < r.lo[0] || p.x > r.hi[0] || p.z < r.lo[2] || p.z > r.hi[2]; leg(&flows[i], s.node, i as i16, if tight { 2.0 } else { 0.12 }); } let last = flows.last().unwrap(); let gate_out = exit.map(|e| self.gates[e].clone()); if let Some(g) = &gate_out { leg(last, g.inn, -1, 0.0); leg(&self.m.flow(g.inn, &[g.out]), g.out, n_in + 1, 0.0); }
         // a room that one leaves the way one came: go right up to the viewpoint and back
         for i in 0..walk.len() { if walk[i].tag >= 0 && walk[i].tag < n_in { let (a, b) = (walk[i.saturating_sub(16)].p, walk[(i + 17).min(walk.len() - 1)].p); if a.distance(b) < 0.7 { walk[i].pin = 2.0; } } } v.extend(walk); v[start].tag = n_in;
-        if let Some(g) = &gate_out { let steps = self.walk_out(g, hero.p); let k = land(hero.p, &steps); for p in &steps[..=k] { v.push(Pt::floor(*p)); } let a = eye(steps[k]); let up = a.lerp(hero.p, 0.5) + Vec3::Y * 0.9; let mut via = vec![]; if self.h.design.tour.finale.is_empty() { if a.distance(hero.p) > 5.0 && self.s.free(up, 0.8) && !indoors(&self.h, up, 0.6) { via.push(up); } } else { via.extend(self.h.design.tour.finale.iter().map(|s| Vec3::from(s.eye))); } via.push(hero.p); let mut a = a; for q in via { fly(&mut v, a, q, 0.02); a = q; } }
+        if let Some(g) = &gate_out { let steps = self.walk_out(g, hero.p); let k = land(hero.p, &steps); for p in &steps[..=k] { v.push(Pt::floor(*p)); } let a = eye(steps[k]); let up = a.lerp(hero.p, 0.5) + Vec3::Y * 0.9; let mut via = vec![]; if self.h.design.tour.finale.is_empty() { let j = self.join(hero.p); if j != hero.p { via.push(j); } else if a.distance(hero.p) > 5.0 && self.s.free(up, 0.8) && !indoors(&self.h, up, 0.6) { via.push(up); } } else { via.extend(self.h.design.tour.finale.iter().map(|s| Vec3::from(s.eye))); } via.push(hero.p); let mut a = a; for q in via { fly(&mut v, a, q, 0.02); a = q; } }
         let raw = spaced(&v, 0.12); let mut v = raw.clone(); band(&mut v, &self.s, &self.m, &self.g, &[], 140);
         // a viewpoint that smoothing would pull out of its room, or far off, stays where it was chosen
         let mut firm = raw; let mut again = false; for (q, w) in firm.iter_mut().zip(&v) { if q.tag >= 0 && q.tag < n_in && q.pin < 1.0 { let r = &self.h.rooms[spots[q.tag as usize].room]; if w.p.distance(w.home) > 0.55 || w.p.x < r.lo[0] + 0.12 || w.p.x > r.hi[0] - 0.12 || w.p.z < r.lo[2] + 0.12 || w.p.z > r.hi[2] - 0.12 { q.pin = 2.0; again = true; } } } if again { v = firm; band(&mut v, &self.s, &self.m, &self.g, &[], 140); }
@@ -212,7 +255,8 @@ impl Nav {
         if gate_out.is_some() { let e = b.last_mut().unwrap(); e.p = hero.p; e.yaw += wrap(hero.yaw - e.yaw); e.pitch = hero.pitch; e.fov = hero.fov; }
         let (mut mv, t) = timed(&b, &Limits { turn: if thin { 39.0 } else { 34.0 } * D, tilt: 18.0 * D, accel: 0.55, bend: 0.7 }); let (clear, _) = repair(&mut mv, &self.s, &self.g, 40);
         // ---- the list of stops
-        let mut stops = vec![StopAt { label: "Outside".into(), room: None, time: 0.0 }]; let mut had = std::collections::HashSet::new(); spots.iter_mut().zip(&at).enumerate().for_each(|(k, (s, &i))| { if !gone.contains(&k) && had.insert(s.room) { let r = &self.h.rooms[s.room]; stops.push(StopAt { label: r.name.clone(), room: Some(r.id.clone()), time: t[i] }); } });
+        let nodes: Vec<(usize, u32)> = spots.iter().map(|s| (s.room, s.node)).collect(); let lone = |r: usize| !nodes.iter().any(|n| n.0 == r && n.1 == self.spots[r][0].node); // a chapter stops at the best viewpoint of its room
+        let mut stops = vec![StopAt { label: "Outside".into(), room: None, time: 0.0 }]; let mut had = std::collections::HashSet::new(); spots.iter_mut().zip(&at).enumerate().for_each(|(k, (s, &i))| { if !gone.contains(&k) && (s.node == self.spots[s.room][0].node || lone(s.room)) && had.insert(s.room) { let r = &self.h.rooms[s.room]; stops.push(StopAt { label: r.name.clone(), room: Some(r.id.clone()), time: t[i] }); } });
         if gate_out.is_some() { let p = v[v1].p; let name = self.h.rooms.iter().find(|r| r.outdoor && p.x > r.lo[0] - 0.3 && p.x < r.hi[0] + 0.3 && p.z > r.lo[2] - 0.3 && p.z < r.hi[2] + 0.3 && (p.y - EYE - r.lo[1]).abs() < 0.5); stops.push(StopAt { label: name.map_or("Back outside".into(), |r| r.name.clone()), room: name.map(|r| r.id.clone()), time: t[(v1 + 10).min(t.len() - 1)] }); }
         let doors = self.doors(&mv, &ajar); Tour { mv, stops, doors, notes: notes.to_vec(), clear }
     }
