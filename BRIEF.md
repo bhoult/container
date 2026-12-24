@@ -84,6 +84,7 @@ Need something from another area? Message its owner (`SendMessage`, addresses in
 - Set `DESIGNS="id1 id2"` to bake only those; `BAKE_SPP=512` for cleaner light when judging.
 - Frame budget at 1920x1080 on this machine (RTX 5080): the whole frame under 7 ms at `high`, so that ordinary computers manage with lower settings. Measure with `--fps`.
 - Nothing may print errors or warnings in the console in normal use.
+- `index.html` shows no interface to the screenshot tool (it checks `navigator.webdriver`); add `?ui` to get it, and drive it with `tools/ui-session.mjs`.
 
 ## Found on the way
 - **Draw again, a moment later, what is drawn once.** The graphics driver sometimes drops draws of a new material, without an error; which parts are missing (or flat in the background's colour) changes from run to run. Measured on single models, 8 page loads each: one pass or several passes in the same frame gave 2 to 4 different pictures; two passes at least 100 ms apart always the same one. `compileAsync` beforehand does not help. On the screen later frames repair it. Anything rendered a single time and kept (reflection probes, shelter map, cached shadow maps, thumbnails, impostors) must be rendered once more at least 100 ms later.
