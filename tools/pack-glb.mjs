@@ -5,6 +5,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
 import { dedup, prune, weld, simplify, resample, join as joinPrims, flatten, textureCompress, meshopt, getBounds, unweld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { buildProxy, writeProxy } from './proxy.mjs';
 import sharp from 'sharp';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
@@ -21,41 +22,8 @@ if (opt.ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, rat
 await doc.transform(prune({ keepAttributes: true }));
 // --- proxy (before compression): coarse triangles with average colour, for light baking and collision
 const root = doc.getRoot(); const scene = root.getDefaultScene() || root.listScenes()[0];
-const b = getBounds(scene); let tris = 0;
-const avg = new Map();
-async function avgColor(mat) {
-  if (!mat) return [0.6, 0.6, 0.6, 0]; if (avg.has(mat)) return avg.get(mat);
-  const f = mat.getBaseColorFactor(); let c = [f[0], f[1], f[2]];
-  const t = mat.getBaseColorTexture();
-  if (t) { const { data } = await sharp(Buffer.from(t.getImage())).resize(32, 32, { fit: 'fill' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); let s = [0, 0, 0], n = 1e-6; for (let i = 0; i < data.length; i += 4) { const al = data[i + 3] / 255; for (let k = 0; k < 3; k++) s[k] += al * Math.pow(data[i + k] / 255, 2.2); n += al; } c = c.map((v, k) => v * s[k] / n); }
-  const name = mat.getName() || ''; const kind = /^(glass|water)/i.test(name) ? 1 : /^(emit|fire|screen)/i.test(name) ? 2 : 0;
-  const r = [...c, kind]; avg.set(mat, r); return r;
-}
-function mulPoint(m, x, y, z) { return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; }
-const parts = [];
-for (const node of root.listNodes()) {
-  const mesh = node.getMesh(); if (!mesh) continue; const m = node.getWorldMatrix();
-  for (const p of mesh.listPrimitives()) {
-    if (p.getMode() !== 4) continue; const pos = p.getAttribute('POSITION'); const idx = p.getIndices(); const n = pos.getCount();
-    const P = new Float32Array(n * 3); const v = []; for (let i = 0; i < n; i++) { pos.getElement(i, v); P.set(mulPoint(m, ...v), i * 3); }
-    const I = idx ? Uint32Array.from(idx.getArray()) : Uint32Array.from({ length: n }, (_, i) => i); tris += I.length / 3;
-    const col = await avgColor(p.getMaterial()); if (col[3] === 1) continue; parts.push({ P, I, col });
-  }
-}
-if (!opt['no-proxy']) {
-  const budget = Number(opt.proxy || 500); const total = parts.reduce((s, p) => s + p.I.length / 3, 0) || 1; const V = [], T = [], C = [];
-  for (const { P, I, col } of parts) {
-    const want = Math.max(12, Math.round(budget * (I.length / 3) / total)) * 3; let J = I;
-    if (I.length > want) J = MeshoptSimplifier.simplifySloppy(I, P, 3, null, want, 0.08)[0];
-    if (!J.length) J = I.length > want ? MeshoptSimplifier.simplify(I, P, 3, want, 0.2, ['Permissive'])[0] : I;
-    const base = V.length / 3; const map = new Map();
-    for (const i of J) { let k = map.get(i); if (k === undefined) { k = base + map.size; map.set(i, k); V.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); } T.push(k); }
-    for (let i = 0; i < J.length; i += 3) C.push(...col.slice(0, 3).map(c => Math.round(255 * Math.min(1, Math.pow(c, 1 / 2.2)))), col[3]);
-  }
-  const nv = V.length / 3, nt = T.length / 3; const buf = new ArrayBuffer(12 + nv * 12 + nt * 12 + nt * 4);
-  new Uint32Array(buf, 0, 3).set([0x31585250, nv, nt]); new Float32Array(buf, 12, nv * 3).set(V); new Uint32Array(buf, 12 + nv * 12, nt * 3).set(T); new Uint8Array(buf, 12 + nv * 12 + nt * 12, nt * 4).set(C);
-  mkdirSync(dirname(out), { recursive: true }); writeFileSync(out.replace(/\.glb$/, '.prx'), Buffer.from(buf)); console.log(`proxy ${nt} tris`);
-}
+const b = getBounds(scene); const px = await buildProxy(root, Number(opt.proxy || 500)); const tris = px.tris;
+if (!opt['no-proxy']) { mkdirSync(dirname(out), { recursive: true }); writeProxy(out.replace(/\.glb$/, '.prx'), px.buf); console.log(`proxy ${px.proxyTris} tris`); }
 // --- textures: resize as PNG, then KTX2 through toktx (ETC1S colour, UASTC normals and masks)
 const tmp = mkdtempSync(join(tmpdir(), 'packglb-')); const toktx = join(homedir(), '.local/opt/ktx-4.4.2/bin/toktx'); let saved = 0;
 const basisu = doc.createExtension(KHRTextureBasisu).setRequired(true); const usage = new Map();

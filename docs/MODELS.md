@@ -15,6 +15,13 @@ The names being made. `public/assets/models/index.json` says what exists already
 **Lighting**: downlight track_light_120 pendant_a pendant_b pendant_c pendant_linear_120 ceiling_disc ceiling_fan sconce_a sconce_b picture_light table_lamp_a table_lamp_b floor_lamp_a floor_lamp_b led_strip_100 string_lights_4m lantern_floor candles
 **Decor**: plant_tall_a plant_tall_b plant_mid_a plant_mid_b plant_small_a plant_small_b plant_hanging cactus_pot vase_a vase_b vase_c bowl_a books_stack_a books_stack_b books_row_60 magazines tray_set basket_a basket_blankets clock_wall mirror_full mirror_arch guitar easel_or_telescope toys_box toy_animals globe record_player speaker_pair laptop backpack boots umbrella_stand pet_bed art_a art_b art_c art_d art_e art_f art_g art_h art_gallery_150
 **Outside, services**: heat_pump mini_split solar_panel solar_rack_tilted battery_box meter_box water_tank_2000 rain_barrel propane_tanks downpipe_290 gutter_100 satellite_dish vent_pipe
-**Outside, living**: lounge_chair_out sofa_out_200 coffee_table_out dining_set_out dining_set_out_2 adirondack sun_lounger hammock firepit firepit_seats hot_tub bbq umbrella_out planter_long_120 planter_square planter_herbs pots_group doormat bench_out outdoor_shower string_pole pergola_300x240 screen_slats_120 awning_240 green_wall_120
-**Outside, lights and life**: light_wall_out light_bollard light_step light_path lantern_out bike kayak canoe_rack firewood_stack_200 chopping_block garden_tools wheelbarrow mailbox boots_out snow_shovel sled car_suv trailer_small stepping_stones path_gravel_edge_200 fence_100 gate_out
-**Container parts** (placed by the generator): iso_corner iso_doors_hc iso_doors_open iso_decals iso_vent pier_30 pier_45 skid_beam_100
+**Outside, living**: lounge_chair_out sofa_out_200 coffee_table_out dining_set_out dining_set_out_2 adirondack sun_lounger hammock firepit firepit_seats hot_tub bbq umbrella_out planter_long_120 planter_square planter_herbs pots_group doormat bench_out outdoor_shower string_pole pergola_300x240 screen_slats_120 awning_240 green_wall_120 firepit_stone hose_wall watering_can
+**Outside, lights and life**: light_wall_out light_bollard light_step light_path lantern_out bike kayak canoe_rack firewood_stack_200 chopping_block garden_tools wheelbarrow mailbox boots_out snow_shovel sled car_suv trailer_small car_covered stepping_stones path_gravel_edge_200 fence_100 fence_post gate_out
+**Container parts** (placed by the generator): iso_corner iso_doors_hc iso_doors_open iso_decals iso_decals_side iso_vent pier_30 pier_45 pier_screw_45 skid_beam_100
+
+## Placing the outside models (all of them exist)
+- `awning_240`: its origin is its underside; mount it 2.2 m or higher. `garden_tools`: height 0 is the floor.
+- `fence_100` has a post at one end only: close every run with a `fence_post`.
+- `string_pole` gives no light itself: hang `string_lights_4m` from its hook (2.52 m high).
+- `car_suv` is for the background, 10 m or more from the house and the tour; nearer, use `car_covered` or no car. `green_wall_120` and gravel look plain from close by: keep them away from doors and terraces where the camera passes.
+- `chopping_block`, `firewood_stack_200` and `dining_set_out_2` are heavy to load: one of each at most.
