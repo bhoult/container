@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Mode, State } from '../state';
+import { streamSharp } from '../engine/stream';
 import { $, calm, h, icon, kept, radios, svg } from './dom';
 import { axo } from './axo';
 import { hearts, PlanView } from './facts';
@@ -101,7 +102,15 @@ export class Viewer {
   private async copy(b: HTMLElement) { const l = this.ui.link(); try { await navigator.clipboard.writeText(l); } catch { const t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = l; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } this.say(b, 'Link copied'); }
   /** The view as a PNG, 4K on its long side where the screen is smaller. */
   async save() { const b = await this.shoot(); if (!b) return; const a = h('a', { href: URL.createObjectURL(b), download: `${(this.s?.name ?? 'container').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${this.ui.app.state.biome}-${this.ui.app.state.hour}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); this.flash(); }
-  shoot(): Promise<Blob | null> { const app = this.ui.app, W = innerWidth, H = innerHeight; const k = Math.max(1, Math.min(matchMedia('(pointer:coarse)').matches ? 2 : 4, 3840 / Math.max(W, H))); const was = app.paused; app.paused = true; app.renderer.setSize(Math.round(W * k), Math.round(H * k), false); app.post.size(Math.round(W * k), Math.round(H * k)); for (let i = 0; i < 16; i++) app.frame(0); const p = new Promise<Blob | null>(r => app.canvas.toBlob(r, 'image/png')); app.resize(); app.frame(0); app.paused = was; return p; }
+  private shooting = false;
+  async shoot(): Promise<Blob | null> {
+    if (this.shooting) return null; this.shooting = true; const app = this.ui.app, W = innerWidth, H = innerHeight, k = Math.max(1, Math.min(matchMedia('(pointer:coarse)').matches ? 2 : 4, 3840 / Math.max(W, H))); const was = app.paused, turn = this.ui.turn, key = () => `${app.state.design} ${app.state.biome} ${app.state.season}`, of = key();
+    const here = () => this.on && turn === this.ui.turn && key() === of, slow = setTimeout(() => { this.hint.textContent = 'Saving the picture'; this.hint.hidden = false; }, 300); app.paused = true;
+    try {
+      app.renderer.setSize(Math.round(W * k), Math.round(H * k), false); app.post.size(Math.round(W * k), Math.round(H * k)); await streamSharp(4000, app.scene, app.camera, Math.round(H * k), () => app.frame(0)); if (!here()) return null; // surfaces as sharp as this size shows them
+      for (let i = 0; i < 16; i++) app.frame(0); return await new Promise<Blob | null>(r => app.canvas.toBlob(r, 'image/png'));
+    } finally { clearTimeout(slow); this.hint.hidden = true; app.resize(); if (this.on && turn === this.ui.turn) { if (here()) app.frame(0); app.paused = was; } this.shooting = false; }
+  }
   private flash() { if (!calm()) this.ui.app.canvas.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
 
   private key(e: KeyboardEvent) {

@@ -18,7 +18,7 @@ type What = 'likes' | 'compare' | 'pick' | 'open'; const KEYS: (keyof Setting)[]
 export interface OpenOpts { from?: Element | null; push?: boolean; setting?: Partial<Setting>; mode?: Mode; wire?: boolean; at?: Cam | null }
 
 export class Ui {
-  list: Summary[] = []; stage = new Stage(); gallery!: Gallery; compare!: Compare; viewer!: Viewer; pick: Setting | null = null; current: Summary | null = null; modelsNow: Models | null = null; names = kept<[string, string]>('names', ['', '']); private liked = kept<Record<string, [boolean, boolean]>>('likes', {}); private subs = new Map<What, Set<() => void>>(); private files = new Map<string, Promise<Design>>(); private modelsP?: Promise<Models>; quiet = false; private turn = 0; private fetched = new Set<string>();
+  list: Summary[] = []; stage = new Stage(); gallery!: Gallery; compare!: Compare; viewer!: Viewer; pick: Setting | null = null; current: Summary | null = null; modelsNow: Models | null = null; names = kept<[string, string]>('names', ['', '']); private liked = kept<Record<string, [boolean, boolean]>>('likes', {}); private subs = new Map<What, Set<() => void>>(); private files = new Map<string, Promise<Design>>(); private modelsP?: Promise<Models>; quiet = false; turn = 0; private fetched = new Set<string>();
   constructor(public app: App) {}
   on(w: What, f: () => void) { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }
   emit(w: What) { this.subs.get(w)?.forEach(f => f()); }
