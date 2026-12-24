@@ -45,7 +45,7 @@ export class Shelter {
   }
   private draw(rt: THREE.WebGLRenderTarget, mat: THREE.Material) {
     const r = this.r, old = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), au = r.autoClear, sh = r.shadowMap.autoUpdate, s = this.scene; r.shadowMap.autoUpdate = false; r.autoClear = false; s.children.length = 0; s.children.push(this.group!); s.overrideMaterial = mat;
-    r.setRenderTarget(rt); r.setClearColor(new THREE.Color(-1000, -1, -1), 1); r.clear(); r.render(s, this.cam); s.children.length = 0; r.setClearColor(cc, ca); r.autoClear = au; r.shadowMap.autoUpdate = sh; r.setRenderTarget(old);
+    r.setRenderTarget(rt); r.setClearColor(new THREE.Color(-1000, -1, -1), 1); for (let i = 0; i < 2; i++) { r.clear(); r.render(s, this.cam); } /* twice: the driver may drop the first draw of a new material, and the map would keep the hole */ s.children.length = 0; r.setClearColor(cc, ca); r.autoClear = au; r.shadowMap.autoUpdate = sh; r.setRenderTarget(old);
   }
   /** Read the house back from above, `step` metres per sample. null when the home changed meanwhile. */
   async scan(step: number, cap = 2400): Promise<Scan | null> {

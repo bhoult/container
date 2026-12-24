@@ -54,7 +54,7 @@ function habit(name: string): THREE.Vector4 {
 const BODY = /* glsl */`
 if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
   vec3 wxN = normalize( vWn ); if ( ! gl_FrontFacing ) wxN = - wxN; float wxUp = wxN.y, wxFlat = smoothstep( 0.80, 0.97, wxUp );
-  vec3 wxQ = vWp + wxN * vec3( 0.09, 0.02, 0.09 ); vec2 wxT = abs( wxN.x ) > abs( wxN.z ) ? vWp.zy : vWp.xy; float wxPx = length( fwidth( vWp ) );
+  vec3 wxQ = vWp + wxN * vec3( 0.09, 0.02, 0.09 ); vec2 wxT = wxFlat > 0.5 ? vWp.xz : abs( wxN.x ) > abs( wxN.z ) ? vWp.zy : vWp.xy; float wxPx = length( fwidth( vWp ) );
   if ( uWet > 0.001 ) {
     vec2 wob = ( vec2( wxNoise( vWp.xz * 5.0 + vWp.y * 3.0 ), wxNoise( vWp.zx * 5.0 + 9.0 - vWp.y * 3.0 ) ) - 0.5 ) * 0.22; vec3 q = wxQ + vec3( wob.x, 0.0, wob.y ) * wxFlat;
     float reach = max( rainReach( q ), 0.65 * openAbove( q ) ) * smoothstep( -0.75, -0.1, wxUp ); float soak = clamp( uWet * 1.6 * reach - 0.6 * ( 1.0 - uWet ) * wxNoise( vWp.xz * 2.3 + vWp.y * 2.0 ), 0.0, 1.0 );
@@ -88,10 +88,4 @@ export function applySurface(s: THREE.WebGLProgramParametersWithUniforms, mode: 
   if (mode === 0 || mode === 4 || m.transparent || m.userData.noWeather) return; Object.assign(s.uniforms, shelter, falling, { uTime: lighting.shared.time, uWet: lighting.shared.wet, uSnow: lighting.shared.snow, uHabit: { value: habit(m.name) } });
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime, uWet, uSnow, uRain; uniform vec4 uHabit;\n${WX_NOISE}${SHELTER_GLSL}`).replace('#include <emissivemap_fragment>', `${BODY}\n#include <emissivemap_fragment>`);
 }
-type Hook = { key: string; apply: unknown }; const hook = (lighting as unknown as { surface?: Hook }).surface; if (hook) { hook.key = 'wx'; hook.apply = applySurface; }
-/** Until lighting.ts offers its `surface` hook: wrap the materials that stand outside. */
-export function adopt(root: THREE.Object3D, outdoor: (room: number) => boolean) {
-  if (hook) return; const seen = new Set<THREE.Material>();
-  root.traverse(o => { if (!(o instanceof THREE.Mesh)) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.Material[]) { if (seen.has(m)) continue; seen.add(m); const key = m.customProgramCacheKey(); if (!/^lit[123]/.test(key)) continue; const mode = +key[3]; let r = o.userData.room as number | undefined; for (let p: THREE.Object3D | null = o; p && r === undefined; p = p.parent) r = p.userData.item?.room; if (mode === 2 && !outdoor(r ?? -1) && !/^(window|door)/.test(o.userData.cat ?? '')) continue;
-    const f = m.onBeforeCompile; m.onBeforeCompile = (s, r2) => { f.call(m, s, r2); applySurface(s, mode, m); }; m.customProgramCacheKey = () => key + 'wx'; m.needsUpdate = true; } });
-}
+lighting.surface.key = 'wx'; lighting.surface.apply = applySurface;
