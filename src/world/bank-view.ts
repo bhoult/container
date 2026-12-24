@@ -42,3 +42,9 @@ export function before(v: View, lo: P3, hi: P3, x: number, z: number, r: number)
   if (d < far && Math.abs(a) < 1.2 && d * Math.abs(Math.sin(a)) < r + 2) return 1; // the flight comes in along this line
   return d < far && a > l - w - 0.03 && a < h + w + 0.03 ? 1 : 0;
 }
+/** 1 where a tree would throw its shadow on the foreground of the view. `to`: level direction to the sun (x, z), `reach`: length of a shadow. */
+export function shades(v: { eye: P3; look: P3 }, to: [number, number], reach: number, x: number, z: number, r: number): number {
+  const L = Math.hypot(v.look[0] - v.eye[0], v.look[2] - v.eye[2]) || 1, fx = (v.look[0] - v.eye[0]) / L, fz = (v.look[2] - v.eye[2]) / L;
+  for (let k = 0; k <= reach; k += 1.5) { const dx = x - to[0] * k - v.eye[0], dz = z - to[1] * k - v.eye[2], d = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (d > 1 && d < 11 && side < d * 0.5 + r * 0.8) return 1; }
+  return 0;
+}
