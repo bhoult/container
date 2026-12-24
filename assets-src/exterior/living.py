@@ -245,7 +245,7 @@ def pot(m, x, z, r, h, mat, soil='soil', foot=.7, rim=.0):
 def pots_group():
     m = Model('pots_group', 'outdoor', 'floor', ['plant', 'outdoor'], proxy=340); pot(m, -.16, -.08, .20, .40, 'terracotta', rim=.014); m.tube(spline([(-.16, .33, -.08), (-.15, .5, -.075), (-.17, .66, -.085)], 4), .012, 'stem', seg=6)
     for x, y, z, r in ((-.17, .80, -.08, .19), (-.07, .70, -.02, .12), (-.27, .72, -.10, .12)): shrub(m, x, y, z, r, r * .95, r, n=int(6000 * r), l=.045, w=.015, cols=(2, 2, 1), noisy=.25, core=.66)
-    pot(m, .22, .02, .15, .28, 'glaze_dark', foot=.6); grass(m, .22, .24, .02, n=110, r=.07, h=.46, w=.006, lean=.7, seg=4, cols=(1, 3, 3)); pot(m, .02, .23, .115, .19, 'glaze_sand', foot=.8); sprigs(m, .02, .16, .23, n=30, r=.06, h=.24, leaves=18, l=.027, w=.0085, cols=(2, 2, 0), spread=.55, flower=3); return m
+    pot(m, .22, .02, .15, .28, 'glaze_dark', foot=.6); grass(m, .22, .24, .02, n=110, r=.07, h=.46, w=.006, lean=.7, seg=4, cols=(1, 3, 3)); pot(m, .02, .23, .115, .19, 'glaze_sand', foot=.8); sprigs(m, .02, .16, .23, n=30, r=.06, h=.24, leaves=18, l=.027, w=.0085, cols=(2, 2, 0), spread=.55, flower=3, stem='leaf_core'); return m
 @model
 def doormat():
     m = Model('doormat', 'outdoor', 'floor', ['entry'], proxy=12); w, d = .75, .45; q = m.r
