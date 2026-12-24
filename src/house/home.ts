@@ -73,7 +73,9 @@ export class Home {
       const g = new THREE.BufferGeometry(); this.disposables.push(g); for (const [k, a] of Object.entries(attr)) g.setAttribute(k, a); const ix = idx.slice(p.i, p.i + p.ni); for (let i = 0; i < ix.length; i++) ix[i] += p.v; g.setIndex(new THREE.BufferAttribute(ix, 1));
       const box = new THREE.Box3(), q = new THREE.Vector3(); for (let i = p.v; i < p.v + p.nv; i++) box.expandByPoint(q.set(v[i * 10], v[i * 10 + 1], v[i * 10 + 2])); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       const glass = p.mat.startsWith('glass'); const more = p.light === 2 && !glass && p.cat !== 'window' ? this.byRoom(p, g, v) : []; const m = new THREE.Mesh(g, this.material(p.mat, p.tint, p.light, p.room, p.cat === 'window' && !glass)); m.name = `${p.cat}:${p.mat}`; m.userData = { cat: p.cat, room: p.room }; m.castShadow = !glass; m.receiveShadow = !glass; if (glass) m.renderOrder = 5;
-      if (p.mover >= 0) { const mv = this.info.movers[p.mover]; if (mv.kind === 'hinge') m.position.set(-mv.origin[0], -mv.origin[1], -mv.origin[2]); this.movers[p.mover].node.add(m); } else { this.group.add(m); if (!glass) this.walls.push(m); }
+      if (p.mover >= 0) { const mv = this.info.movers[p.mover]; if (mv.kind === 'hinge') m.position.set(-mv.origin[0], -mv.origin[1], -mv.origin[2]); this.movers[p.mover].node.add(m);
+        if (mv.kind === 'hinge' && p.light === 1 && !glass) { // the outer face of a door that opens into a room is lit by that room while it stands open
+          const c = box.getCenter(new THREE.Vector3()).sub(q.set(...mv.origin)).applyAxisAngle(new THREE.Vector3(0, 1, 0), mv.amount).add(q), r = this.roomAt(c); if (r >= 0) { const open = m.clone(); open.material = this.material(p.mat, p.tint, 2, r, false); open.visible = false; m.parent!.add(open); this.turned.push({ i: p.mover, out: m, in: open }); } } } else { this.group.add(m); if (!glass) this.walls.push(m); }
       for (const q of more) { const b = m.clone(); b.geometry = q.g; b.material = this.material(p.mat, p.tint, 2, q.room, false); b.userData = { cat: p.cat, room: q.room }; m.parent!.add(b); this.disposables.push(q.g); if (p.mover < 0) this.walls.push(b); }
     } this.poseMovers();
   }
@@ -136,7 +138,8 @@ export class Home {
     if (this.ctx) this.mirrors.scale = this.ctx.state.wire ? 0 : settings(this.ctx).mirror; this.mirrors.update(camera); this.fresh = false;
   }
   private fresh = true; private sunTint = new THREE.Color();
-  poseMovers() { this.info.movers.forEach((m, i) => { const { node, t } = this.movers[i]; if (m.kind === 'hinge') node.rotation.y = m.amount * t; else node.position.set(m.axis[0], m.axis[1], m.axis[2]).multiplyScalar(m.amount * t); }); }
+  private turned: { i: number; out: THREE.Mesh; in: THREE.Mesh }[] = [];
+  poseMovers() { for (const d of this.turned) { d.in.visible = this.movers[d.i].t > 0.35; d.out.visible = !d.in.visible; } this.info.movers.forEach((m, i) => { const { node, t } = this.movers[i]; if (m.kind === 'hinge') node.rotation.y = m.amount * t; else node.position.set(m.axis[0], m.axis[1], m.axis[2]).multiplyScalar(m.amount * t); }); }
 
   private worker!: Worker; private waiting?: (v: any) => void; private lmTex!: THREE.DataTexture; private fireTex!: THREE.DataTexture;
   private async startWorker(id: string, design: string, sets: string, models: string) {
@@ -147,7 +150,7 @@ export class Home {
   private ask(m: any): Promise<any> { return new Promise(res => { this.waiting = res; this.worker.postMessage(m); }); }
   private busy = false; private next?: SkyLight;
   /** Solve the light for this sky and upload it. Calls that arrive while busy collapse into the last one. */
-  async relight(s: SkyLight) {
+  async relight(s: SkyLight): Promise<void> {
     this.lampsOut.value = s.lamps; shared.lm.value = this.lmTex; shared.lmFire.value = this.fireTex; if (!this.hasLight) return; if (this.busy) { this.next = s; return; } this.busy = true;
     const a = new Float32Array(27); s.sky.forEach((c, i) => a.set([c.r, c.g, c.b], i * 3)); a.set(s.sunDir.toArray(), 18); a.set([s.sun.r, s.sun.g, s.sun.b], 21); a[24] = s.lamps; a[25] = s.fire; a[26] = s.auto ? 1 : 0; const r = await this.ask({ type: 'light', sky: a }); this.busy = false;
     if (r.type === 'light') { this.lightMs = r.ms; (this.lmTex.image as any).data = r.map; this.lmTex.needsUpdate = true; (this.fireTex.image as any).data = r.fire; this.fireTex.needsUpdate = true; this.rooms.forEach((q, i) => { q.lamp.value = r.rooms[i]; this.hearth[i] = s.fire > 0.01 ? r.rooms[this.rooms.length + i] / s.fire : 1; }); this.volumes(r.vol); } if (this.next) { const n = this.next; this.next = undefined; await this.relight(n); }

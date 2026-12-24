@@ -24,8 +24,8 @@ impl Home {
     pub fn add_proxy(&mut self, name: &str, bytes: &[u8]) -> bool { match gi::Proxy::parse(bytes) { Some(p) => { self.proxies.insert(name.into(), p); true } None => false } }
     /// Get ready to light the home: `baked` is the unpacked light file.
     pub fn load_light(&mut self, baked: &[u8]) -> Result<(), JsError> { let b = gi::load(&self.h, baked).map_err(|e| JsError::new(&e))?; let s = gi::Scene::new(&self.h, &self.proxies); self.light = Some(gi::Relight::new(&self.h, s, b)); Ok(()) }
-    /// `s`: six sky radiances (18 floats: zenith, north, east, south, west, ground), direction to the sun (3), sun irradiance (3), lamps, fire, and 1 if dark rooms may light their own lamps.
-    pub fn relight(&mut self, s: &[f32]) -> bool { let v = |i: usize| Vec3::new(s[i], s[i + 1], s[i + 2]); let sky = gi::Sky { c: std::array::from_fn(|i| v(i * 3)), sun_dir: v(18).normalize_or(Vec3::Y), sun: v(21), lamps: s[24], fire: s[25], auto: s.get(26).is_some_and(|v| *v > 0.5) }; match &mut self.light { Some(l) => { l.solve(&self.h, &sky); true } None => false } }
+    /// `s`: six sky radiances (18 floats: zenith, north, east, south, west, ground), direction to the sun (3), sun irradiance (3), lamps, fire, 1 if dark rooms may light their own lamps, 1 to take half a second and get the sun's bounce smooth.
+    pub fn relight(&mut self, s: &[f32]) -> bool { let v = |i: usize| Vec3::new(s[i], s[i + 1], s[i + 2]); let sky = gi::Sky { c: std::array::from_fn(|i| v(i * 3)), sun_dir: v(18).normalize_or(Vec3::Y), sun: v(21), lamps: s[24], fire: s[25], auto: s.get(26).is_some_and(|v| *v > 0.5), fine: s.get(27).is_some_and(|v| *v > 0.5) }; match &mut self.light { Some(l) => { l.solve(&self.h, &sky); true } None => false } }
     pub fn map(&self) -> Vec<u16> { self.light.as_ref().map_or(vec![], |l| l.map.clone()) }
     pub fn fire_map(&self) -> Vec<u16> { self.light.as_ref().map_or(vec![], |l| l.fire_map.clone()) }
     /// Per room: how bright its lamps are (0 to 1, more at dusk), then its fire, then how much daylight there is (mean irradiance).
