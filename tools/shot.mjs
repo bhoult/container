@@ -1,6 +1,6 @@
 // Screenshot tool: starts its own Vite server and headless Chrome (real GPU, no sound, no downloads), then closes both.
 //   tools/shot.sh --page 'model.html?m=sofa_a' --out shots/sofa.png [--size 1600x900]
-//   tools/shot.sh --page 'index.html' --states states.json --out shots/run    -> shots/run-<name>.png per state
+//   tools/shot.sh --page 'index.html' --states states.json --out shots/run    -> shots/run-<name>.png per state (--out shots/run.jpg: JPEG, a tenth of the size)
 //       states.json: [{ "name":"a", "state":{...passed to window.__app.set()} , "js":"optional code", "wait":ms }]
 //   --js '<code>' runs in the page after ready (its value is printed); --fps lifts the frame cap and prints frame times over 3 s; --url uses a running server
 // A page signals readiness with window.__ready = true, and after __app.set() resolves.
@@ -39,7 +39,7 @@ try {
       if (s.state) await page.evaluate(st => window.__app.set(st), s.state);
       if (s.js) console.log(`${s.name} js:`, JSON.stringify(await page.evaluate(`(async()=>{${s.js}})()`)));
       await settle(s.wait ?? 600);
-      const f = `${out.replace(/\.png$/, '')}-${s.name}.png`; await page.screenshot({ path: f });
+      const jpg = out.endsWith('.jpg'), f = `${out.replace(/\.(png|jpg)$/, '')}-${s.name}.${jpg ? 'jpg' : 'png'}`; await page.screenshot(jpg ? { path: f, type: 'jpeg', quality: 90 } : { path: f });
       console.log(f, `${Date.now() - t0} ms`, a.fps ? JSON.stringify(await fps()) : '');
     }
   } else { await settle(Number(a.wait || 500)); await page.screenshot({ path: out }); console.log(out, a.fps ? JSON.stringify(await fps()) : ''); }
