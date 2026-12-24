@@ -40,7 +40,10 @@ function pack(p: Part, from: number): ArrayBuffer {
   if (i.scheme === 1 && drop) { const s = i.global, to = s + 20 * drop; o.set(meta.slice(s, s + 20), to); /* the list of slices for the levels we keep stands in its place already */ d.setBigUint64(64, BigInt(to), true); d.setBigUint64(72, BigInt(u64(m, 72) - 20 * drop), true); } return o.buffer;
 }
 const parse = (b: ArrayBuffer) => new Promise<THREE.CompressedTexture>((ok, no) => ktx.parse(b, ok as any, no as any));
-async function bytes(url: string, from: number, to?: number, priority: RequestPriority = 'auto'): Promise<{ b: Uint8Array; part: boolean }> { const r = await fetch(url, { headers: from || to ? { Range: `bytes=${from}-${to ? to - 1 : ''}` } : {}, priority } as RequestInit); if (!r.ok) throw new Error(String(r.status)); return { b: new Uint8Array(await r.arrayBuffer()), part: r.status === 206 }; }
+async function bytes(url: string, from: number, to?: number, priority: RequestPriority = 'auto'): Promise<{ b: Uint8Array; part: boolean }> {
+  const get = async (cache: RequestCache) => { const r = await fetch(url, { headers: from || to ? { Range: `bytes=${from}-${to ? to - 1 : ''}` } : {}, priority, cache } as RequestInit); return { r, b: r.ok ? new Uint8Array(await r.arrayBuffer()) : null! }; };
+  const { r, b } = await get('default').catch(() => get('no-store')); /* the browser's cache now and then fails to read a file that came in pieces: then past the cache */ if (!r.ok) throw new Error(String(r.status)); return { b, part: r.status === 206 };
+}
 function keep(p: Part, b: Uint8Array, start: number) { for (let l = p.have - 1; l >= 0; l--) { const a = p.i.off[l] - start; if (a < 0 || a + p.i.len[l] > b.length) break; p.data.set(l, b.slice(a, a + p.i.len[l])); p.have = l; } }
 
 /** three's constants for compressed formats are the GL ones for linear data; these are the sRGB twins. */
