@@ -1,6 +1,6 @@
 //! The tour: what each room looks best from, in which order to see them, and one smooth way from the hero view through the front door,
 //! through every room and out again. Also shorter trips: back onto the tour from wherever the viewer is, or straight to a room.
-use super::{map::{Flow, Map}, path::*, solid::{EYE, LIGHT, Leaf, SOLID, Seen, Solid}};
+use super::{map::{Flow, Map}, path::*, solid::{BACK, EYE, LIGHT, Leaf, SOLID, Seen, Solid}};
 use crate::{house::{Frame, House}, spec::*};
 use glam::Vec3;
 use std::f32::consts::{PI, TAU};
@@ -40,8 +40,6 @@ fn must(kind: &str, m: &str) -> f32 {
         "sauna" => if is(&["sauna_bench"]) { 1.5 } else if is(&["sauna_heater"]) { 1.2 } else { 0.0 },
         "entry" => if is(&["coat_hooks", "mudroom", "shoe_bench", "console", "bench"]) { 1.2 } else if is(&["mirror_", "shoe_rack"]) { 0.5 } else { 0.0 }, _ => 0.0 }
 }
-/// A leaf folded back against the wall beside its doorway, as a multiple of its normal opening.
-const BACK: f32 = 1.9;
 const SWING: f32 = 3.2; // how fast home.ts moves a leaf, per second
 fn worth(m: &str) -> f32 {
     let t: [(&[&str], f32); 9] = [(&["bed_", "bunk", "murphy", "daybed"], 3.0), (&["stove_", "fireplace"], 3.0), (&["sofa_", "bath_170", "bath_free", "shower_8", "shower_1", "shower_9", "k_island", "sauna_b", "desk_setup"], 2.2), (&["dining_table", "vanity", "desk_", "bookshelf", "window_seat", "stair_", "washer"], 1.6), (&["k_", "armchair", "lounge", "wardrobe", "toilet", "console", "tv_", "crib", "art_", "mirror"], 1.0), (&["plant", "dining_chair", "coffee", "rug", "pendant", "guitar", "record", "firepit", "hot_tub"], 0.7), (&["downlight", "iso_", "pier", "vent", "flue", "led_"], 0.0), (&["c_", "books", "vase", "throw", "cushion"], 0.4), (&[""], 0.5)];
@@ -63,7 +61,7 @@ impl Nav {
     fn shut(&self) -> usize { let c = self.check(); if c.len() == 1 && self.gates.iter().all(|g| !g.entry) { 99 } else { c.len() } }
     /// Work out where one can walk, the open doors, and the ways out.
     fn lay(&mut self) {
-        let n = self; n.m = Map::new(&n.h, &n.s); n.leaves = Leaf::all(&n.h); for i in 0..n.m.len() as u32 { let p = n.m.at(i) + Vec3::Y; let g = n.leaves.iter().map(|l| l.gap(p, 1.0)).fold(9.0, f32::min); if g < 0.27 { n.m.extra[i as usize] += if g < 0.06 { 60.0 } else { 2.5 }; } } // rather walk round an open door than through its leaf
+        let n = self; n.m = Map::new(&n.h, &n.s); n.leaves = Leaf::hung(&n.h, &n.s); for i in 0..n.m.len() as u32 { let p = n.m.at(i) + Vec3::Y; let g = n.leaves.iter().map(|l| l.gap(p, l.ways()[0])).fold(9.0, f32::min); if g < 0.27 { n.m.extra[i as usize] += if g < 0.06 { 60.0 } else { 2.5 }; } } // rather walk round an open door than through its leaf
         n.gates = n.find_gates();
     }
     /// Doors to the outside: in the walls of containers, and in the glazing between a room and a porch.
@@ -274,7 +272,7 @@ impl Nav {
     /// Which door leaves stand open along a way, and to which side: normally as built, the other way if the leaf would stand in front of the lens.
     fn ajar(&self, v: &[Pt]) -> Vec<Ajar> {
         let mut out: Vec<Ajar> = vec![]; for l in self.leaves.iter().copied() { let mut at: Vec<(usize, usize)> = vec![]; for i in 1..v.len() { if l.crossed(v[i - 1].p, v[i].p) { let near = |k: usize| Vec3::new(v[k].p.x - l.hinge.x, 0.0, v[k].p.z - l.hinge.z).length() < l.wide() + 0.3; let (mut a, mut b) = (i, i); while a > 0 && near(a - 1) { a -= 1; } while b + 1 < v.len() && near(b + 1) { b += 1; } at.push((a, b)); } }
-            if at.is_empty() { continue; } let room = |side: f32| at.iter().flat_map(|&(a, b)| a..=b).map(|k| l.gap(v[k].p, side)).fold(9.0, f32::min) - if l.blocked(&self.s, side) { 0.2 } else { 0.0 }; let (mut side, mut best) = (1.0, room(1.0).min(0.26)); for q in [-1.0, BACK, -BACK] { let r = room(q).min(0.3) - 0.03; if r > best { best = r; side = q; } } out.extend(at.iter().map(|&(a, b)| Ajar { leaf: l, side, first: a, last: b })); } out
+            if at.is_empty() { continue; } let room = |side: f32| at.iter().flat_map(|&(a, b)| a..=b).map(|k| l.gap(v[k].p, side)).fold(9.0, f32::min) - if l.blocked(&self.s, side) { 0.2 } else { 0.0 }; let ways = l.ways(); let (mut side, mut best) = (ways[0], room(ways[0]).min(0.26)); for q in ways[1..].iter().copied() { let r = room(q).min(0.3) - 0.03; if r > best { best = r; side = q; } } out.extend(at.iter().map(|&(a, b)| Ajar { leaf: l, side, first: a, last: b })); } out
     }
     /// When each hinged door opens for a move and closes behind it: early enough to be out of the way, shut again as soon as nobody is in its sweep.
     pub fn doors(&self, m: &Move, ajar: &[Ajar], views: &[f32]) -> Vec<(usize, f32, f32, f32)> {
@@ -289,7 +287,8 @@ impl Nav {
             // and early enough for the moving leaf not to brush past the lens
             let want = ajar.iter().find(|a| a.leaf.mover == l.mover).map_or(1.0, |a| a.side); let mut free = 0.0; for (t0, t1) in own {
                 let room = |side: f32, a: f32, b: f32| { let (mut r, mut w, mut t) = (0.32f32, 0f32, a); while t < b + 2.5 { w += (if t < b { side } else { 0.0 } - w) * (1.0 - (-0.04f32 * SWING).exp()); r = r.min(l.gap(m.eye(t), w)); t += 0.04; } r };
-                let mut pick = (t0, t1, want); let mut best = -9.0; for (side, less) in [(want, 0.0), (-want, 0.02), (BACK * want, 0.05), (-BACK * want, 0.06)] { let less = less + if l.blocked(&self.s, side) { 0.12 } else { 0.0 } + 0.25 * seen.iter().filter(|t| **t >= t0 && **t <= t1).map(|&t| veil(&l, side, t)).fold(0.0, f32::max); for (i, a) in [t0, t0 - 1.5, t0 - 3.0, t0 - 5.0].iter().enumerate() { for (j, b) in [t1, t1 + 1.5, t1 + 3.0].iter().enumerate() { let a = a.max(free); let r = room(side, a, *b) - less - 0.01 * (i + j) as f32; if r > best { best = r; pick = (a, *b, side); } } } }
+                let dbg = std::env::var("NAV_LEAF").is_ok_and(|v| v == l.mover.to_string()); let mut pick = (t0, t1, want); let mut best = -9.0; for side in l.ways().into_iter().chain([1.0, -1.0, BACK, -BACK]) { let less = if side == want { 0.0 } else { 0.02 } + if side.abs() > 1.0 { 0.04 } else { 0.1 * (1.0 - side.abs()) } + if l.jams(side) { 0.24 } else if l.blocked(&self.s, side) { 0.12 } else { 0.0 } + 0.25 * seen.iter().filter(|t| **t >= t0 && **t <= t1).map(|&t| veil(&l, side, t)).fold(0.0, f32::max); for (i, a) in [t0, t0 - 1.5, t0 - 3.0, t0 - 5.0].iter().enumerate() { for (j, b) in [t1, t1 + 1.5, t1 + 3.0].iter().enumerate() { let a = a.max(free); let r = room(side, a, *b); if dbg { println!("   try {} {side} {a:.1} {b:.1}: {r:.2} less {less:.2}", l.mover); } let r = r - less - 0.01 * (i + j) as f32 - if r < 0.17 { 0.3 } else { 0.0 }; // a leaf in front of the lens is worse than one that meets a coat
+                    if r > best { best = r; pick = (a, *b, side); } } } }
                 free = pick.1 + 1.0; out.push((l.mover, pick.0, pick.1, pick.2)); } } out
     }
     /// What a visitor could not do in this home. Empty when all is well.

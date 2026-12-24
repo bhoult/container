@@ -29,9 +29,27 @@ fn light(m: &str) -> bool { ["dining_chair", "bar_stool", "office_chair", "kid_c
 
 /// A hinged door leaf, seen from above: hinge, free edge when shut, how far it turns.
 #[derive(Clone, Copy, Debug)]
-pub struct Leaf { pub mover: usize, pub hinge: Vec3, pub edge: Vec3, pub turn: f32 }
+pub struct Leaf { pub mover: usize, pub hinge: Vec3, pub edge: Vec3, pub turn: f32, /** how far it can open before it meets a thing, turning as built and the other way: 1 is fully open, 1.9 folded right back */ pub free: [f32; 2], /** the items it would meet (-1: none) */ pub by: [i32; 2] }
+/// A leaf folded back against the wall beside its doorway, as a multiple of its normal opening.
+pub const BACK: f32 = 1.9;
+/// A door that opens less than this does not count as open.
+pub const AJAR: f32 = 0.65;
 impl Leaf {
-    pub fn all(h: &House) -> Vec<Leaf> { h.b.movers.iter().enumerate().filter(|(_, m)| m.kind == "hinge" && m.auto).map(|(i, m)| { let c = Vec3::from(m.center); let o = Vec3::new(m.origin[0], c.y, m.origin[2]); Leaf { mover: i, hinge: o, edge: o + (c - o) * 2.0, turn: m.amount } }).collect() }
+    pub fn all(h: &House) -> Vec<Leaf> { h.b.movers.iter().enumerate().filter(|(_, m)| m.kind == "hinge" && m.auto).map(|(i, m)| { let c = Vec3::from(m.center); let o = Vec3::new(m.origin[0], c.y, m.origin[2]); Leaf { mover: i, hinge: o, edge: o + (c - o) * 2.0, turn: m.amount, free: [BACK; 2], by: [-1; 2] } }).collect() }
+    /// The leaves with how far they can open before they meet a thing: also through coats and towels, which nobody bumps into and which `blocked` leaves out. Things less than 5 cm deep do not count.
+    pub fn hung(h: &House, s: &Solid) -> Vec<Leaf> {
+        let mut out = Leaf::all(h); for l in &mut out { let e = l.edge - l.hinge; let r = l.wide(); let (e, n) = (e / r, Vec3::new(e.z, 0.0, -e.x) / r); let most = l.turn.abs() * BACK;
+            // how far the leaf gets, each way, before the thing stops it
+            let mut far = [most + 1.0; 2]; let mut flat: HashMap<i32, bool> = HashMap::new();
+            for (i, t) in s.tris.iter().enumerate() { let o = s.owner[i]; if o < 0 { continue; } let (lo, hi) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2])); let y = [l.hinge.y - 0.92, l.hinge.y + 0.92];
+                if hi.y < y[0] || lo.y > y[1] || lo.x > l.hinge.x + r || hi.x < l.hinge.x - r || lo.z > l.hinge.z + r || hi.z < l.hinge.z - r { continue; } if *flat.entry(o).or_insert_with(|| s.depth(h, o) < 0.05) { continue; }
+                let k = (((hi - lo).max_element() / 0.03).ceil() as usize).clamp(1, 80); for a in 0..=k { for b in 0..=k - a { let p = t[0] + (t[1] - t[0]) * (a as f32 / k as f32) + (t[2] - t[0]) * (b as f32 / k as f32); if p.y < y[0] || p.y > y[1] { continue; }
+                    let w = p - l.hinge; let (x, z) = (w.dot(e), w.dot(n)); if x * x + z * z > (r - 0.02) * (r - 0.02) || (x > 0.0 && z.abs() < 0.05) { continue; } let g = z.atan2(x); let way = usize::from(g < 0.0); if g.abs() < far[way] { far[way] = g.abs(); l.by[usize::from((g < 0.0) != (l.turn < 0.0))] = o; } } } }
+            for (k, f) in l.free.iter_mut().enumerate() { *f = ((far[usize::from((k == 1) != (l.turn < 0.0))] - 0.03) / l.turn.abs()).clamp(0.0, BACK); } } out
+    }
+    pub fn jams(&self, side: f32) -> bool { side.abs() > self.free[usize::from(side < 0.0)] + 0.01 }
+    /// The openings to choose from, the usual one first: fully open or up to the thing in the way, and folded back as far as it goes. With no room anywhere it opens as it was built.
+    pub fn ways(&self) -> Vec<f32> { let mut v = vec![]; for (s, f) in [(1.0, self.free[0]), (-1.0, self.free[1])] { if f >= AJAR { v.push(s * f.min(1.0)); } } for (s, f) in [(1.0, self.free[0]), (-1.0, self.free[1])] { if f > 1.15 { v.push(s * f); } } if v.is_empty() { v.push(1.0); } v }
     pub fn wide(&self) -> f32 { self.hinge.distance(self.edge) }
     /// Distance in plan from a point to the leaf when it is open by `t` (0..1, or negative for swinging the other way), and the direction away from it. Large on other storeys.
     pub fn from(&self, p: Vec3, t: f32) -> (f32, Vec3) { if (p.y - self.hinge.y).abs() > 1.3 { return (9.0, Vec3::ZERO); } let e = glam::Quat::from_rotation_y(self.turn * t) * (self.edge - self.hinge); let w = Vec3::new(p.x - self.hinge.x, 0.0, p.z - self.hinge.z); let u = (w.dot(e) / e.length_squared()).clamp(0.0, 1.0); let d = w - e * u; (d.length(), d.normalize_or_zero()) }
@@ -100,6 +118,8 @@ impl Solid {
     }
     fn cell(&self, p: Vec3) -> [i32; 3] { let q = ((p - self.lo) / G).floor().as_ivec3(); [q.x.clamp(0, self.n[0] - 1), q.y.clamp(0, self.n[1] - 1), q.z.clamp(0, self.n[2] - 1)] }
     fn at(&self, x: i32, y: i32, z: i32) -> u32 { ((z * self.n[1] + y) * self.n[0] + x) as u32 }
+    /// How deep a piece is, seen from above and along its own sides: the lesser of the two.
+    fn depth(&self, h: &House, o: i32) -> f32 { let m = Mat4::from_cols_array(&h.items[o as usize].mat).inverse(); let k = Mat4::from_cols_array(&h.items[o as usize].mat); let (mut lo, mut hi) = (Vec3::splat(9e9), Vec3::splat(-9e9)); for (i, t) in self.tris.iter().enumerate() { if self.owner[i] == o { for p in t { let q = m.transform_point3(*p); lo = lo.min(q); hi = hi.max(q); } } } let d = hi - lo; (d.x * k.x_axis.truncate().length()).min(d.z * k.z_axis.truncate().length()) }
     /// Nearest surface within `r` of a point: distance and the point on it. Trunks and boulders count too.
     pub fn near(&self, p: Vec3, r: f32, soft: bool) -> Option<(f32, Vec3)> {
         let mut best = r * r; let mut at = None; let hi = self.lo + Vec3::new(self.n[0] as f32, self.n[1] as f32, self.n[2] as f32) * G;

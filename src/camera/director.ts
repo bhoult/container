@@ -9,7 +9,7 @@ import { Controls, type Wish } from './controls';
 import { circle, fitFov, flat, look, pose, smooth, Track, wrap, type Pose } from './track';
 
 const EYE = 1.55, D = Math.PI / 180, IN_FOV = 62, OUT_FOV = 50, OUT = 42, FAR = 110, HIGH = 45, CLEAR = 0.35;
-interface Leaf { mover: number; hinge: [number, number, number]; edge: [number, number, number]; turn: number; side: number }
+interface Leaf { mover: number; hinge: [number, number, number]; edge: [number, number, number]; turn: number; /** how far it can open before it meets a thing, as built and the other way: 1 is fully open */ free: [number, number]; side: number }
 interface World extends WorldLike { waterAt?(x: number, z: number): number; obstacles?(): Float32Array }
 type Free = 'walk' | 'orbit' | 'fly';
 
@@ -121,13 +121,15 @@ export class Director implements DirectorLike {
     if (this.walker) { const f = this.ahead(c); let t = this.walker.look(x, y, z, f.x, f.y, f.z, 60); if (f.y < -0.02) t = Math.min(t, (y - this.low(x, z)) / -f.y); this.focus *= Math.exp((Math.log(Math.max(0.4, t)) - Math.log(this.focus)) * (1 - Math.exp(-dt * 3))); }
     this.swing(x, y, z);
   }
+  /** How far a leaf opens for someone on side `v` of it: away from them, but only up to the coats on the wall; towards them if there is no room behind; as built if there is none at all. */
+  private away(l: Leaf, v: number) { const s = (v > 0 ? 1 : -1) * (l.turn > 0 ? 1 : -1); for (const q of [s, -s]) { const f = l.free[q > 0 ? 0 : 1]; if (f >= 0.65) return q * Math.min(1, f); } return 1; }
   /** Hinged doors: on the tour by its plan; otherwise they open away from whoever walks up to them. */
   private swing(x: number, y: number, z: number) {
     if (!this.home) return; for (const l of this.leaves) { let side = 0;
       if (this.who === 'tour') { for (const d of this.doors) if (d[0] === l.mover && this.time >= d[1] && this.time <= d[2]) side = d[3]; }
-      else if (Math.abs(y - l.hinge[1]) < 1.3) { const ex = l.edge[0] - l.hinge[0], ez = l.edge[2] - l.hinge[2], w = Math.hypot(ex, ez), px = x - l.hinge[0], pz = z - l.hinge[2]; const u = (px * ex + pz * ez) / w, v = (px * -ez + pz * ex) / w; const m = l.side ? 0.4 : 0.08; if (u > -m && u < w + m && Math.abs(v) < (l.side ? 1.9 : 1.55)) side = l.side || (v > 0 ? 1 : -1) * (l.turn > 0 ? 1 : -1);
+      else if (Math.abs(y - l.hinge[1]) < 1.3) { const ex = l.edge[0] - l.hinge[0], ez = l.edge[2] - l.hinge[2], w = Math.hypot(ex, ez), px = x - l.hinge[0], pz = z - l.hinge[2]; const u = (px * ex + pz * ez) / w, v = (px * -ez + pz * ex) / w; const m = l.side ? 0.4 : 0.08; if (u > -m && u < w + m && Math.abs(v) < (l.side ? 1.9 : 1.55)) side = l.side || this.away(l, v);
         // shown a room from outside its door: that door stands open until one walks on
-        else if (this.peek && Math.abs(v) < 2.2 && (!this.trip || this.trip.track.duration - this.trip.t < 3)) { const f = this.ahead(this.trip ? this.trip.track.at(this.trip.track.duration, this.tmp) : this.now), dv = (f.x * -ez + f.z * ex) / w, du = (f.x * ex + f.z * ez) / w, s = -v / dv; if (s > 0 && s < 2.6 && u + du * s > -0.3 && u + du * s < w + 0.3) side = l.side || (v > 0 ? 1 : -1) * (l.turn > 0 ? 1 : -1); } }
+        else if (this.peek && Math.abs(v) < 2.2 && (!this.trip || this.trip.track.duration - this.trip.t < 3)) { const f = this.ahead(this.trip ? this.trip.track.at(this.trip.track.duration, this.tmp) : this.now), dv = (f.x * -ez + f.z * ex) / w, du = (f.x * ex + f.z * ez) / w, s = -v / dv; if (s > 0 && s < 2.6 && u + du * s > -0.3 && u + du * s < w + 0.3) side = l.side || this.away(l, v); } }
       if (side !== l.side) { l.side = side; this.home.hold(l.mover, side); } }
   }
   // ---- the viewer's own ways of moving

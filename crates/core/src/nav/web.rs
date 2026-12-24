@@ -25,7 +25,7 @@ impl Planner {
     pub fn solid(&self) -> Vec<f32> { self.nav.as_ref().map_or(vec![], |n| n.s.tris.iter().flatten().flat_map(|p| p.to_array()).collect()) }
     pub fn kinds(&self) -> Vec<u8> { self.nav.as_ref().map_or(vec![], |n| n.s.kind.clone()) }
     /// Hinged doors as JSON: mover, hinge, free edge when shut, turn.
-    pub fn leaves(&self) -> String { self.nav.as_ref().map_or("[]".into(), |n| json!(Leaf::all(&n.h).iter().map(|l| json!({"mover": l.mover, "hinge": l.hinge.to_array(), "edge": l.edge.to_array(), "turn": l.turn})).collect::<Vec<_>>()).to_string()) }
+    pub fn leaves(&self) -> String { self.nav.as_ref().map_or("[]".into(), |n| json!(n.leaves.iter().map(|l| json!({"mover": l.mover, "hinge": l.hinge.to_array(), "edge": l.edge.to_array(), "turn": l.turn, "free": l.free})).collect::<Vec<_>>()).to_string()) }
     /// Where the tour starts and ends: eye, look, field of view (upright, for a 16:10 picture).
     pub fn hero(&mut self, v: &[f32]) { if let Some(n) = &mut self.nav { n.view = (v.len() == 7).then(|| (Vec3::from_slice(v), Vec3::from_slice(&v[3..]), v[6])); } }
     /// Plan the tour; returns the control values (7 per step: pose and how far indoors), 0.1 s apart. See `Move`.
