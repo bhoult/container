@@ -33,10 +33,13 @@ export class SunShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
   }
   private fit(i: number) {
     const c = this.cams[i], L = this.dir, v = new THREE.Vector3(); const long = this.box.getSize(new THREE.Vector3()); const along = i ? UP : (long.x > long.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1)); // the house map lies along the house
-    const U = i ? new THREE.Vector3().crossVectors(UP, L) : along.clone().addScaledVector(L, -along.dot(L)); if (U.lengthSq() < 1e-4) U.set(1, 0, 0).addScaledVector(L, -L.x); U.normalize(); const V = new THREE.Vector3().crossVectors(L, U); let cu: number, cv: number, cl: number, hu: number, hv: number, near: number, far: number;
+    const U = i ? new THREE.Vector3().crossVectors(UP, L) : along.clone().addScaledVector(L, -along.dot(L)); if (U.lengthSq() < 1e-4) U.set(1, 0, 0).addScaledVector(L, -L.x); U.normalize(); const V = new THREE.Vector3().crossVectors(L, U);
+    // and its pixels stand upright too: rows run along the house, columns along posts and window frames. An edge that crosses the pixels at a small angle would show their steps, drawn out into teeth where the sun grazes a wall
+    if (!i) { v.crossVectors(UP, L); if (v.lengthSq() > 1e-4) { v.normalize(); if (v.dot(U) < 0) v.negate(); const k = v.dot(V); U.copy(v).addScaledVector(V, Math.max(-0.8, Math.min(0.8, k)) - k).normalize(); } }
+    let cu: number, cv: number, cl: number, hu: number, hv: number, near: number, far: number;
     if (!i) { let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9, l0 = 1e9, l1 = -1e9; for (let k = 0; k < 8; k++) { v.set(k & 1 ? this.box.max.x : this.box.min.x, k & 2 ? this.box.max.y : this.box.min.y, k & 4 ? this.box.max.z : this.box.min.z); const a = v.dot(U), b = v.dot(V), l = v.dot(L); u0 = Math.min(u0, a); u1 = Math.max(u1, a); v0 = Math.min(v0, b); v1 = Math.max(v1, b); l0 = Math.min(l0, l); l1 = Math.max(l1, l); } cu = (u0 + u1) / 2; cv = (v0 + v1) / 2; hu = (u1 - u0) / 2; hv = (v1 - v0) / 2; cl = l1 + 110; near = 0; far = 110 + (l1 - l0) + 70; }
     else { const s = Math.max(0.1, L.y); hu = LAND; hv = Math.min(LAND, LAND * s + 24 * Math.sqrt(1 - s * s)); v.copy(this.eye).setY(8); cu = v.dot(U); cv = v.dot(V); cl = v.dot(L) + 170; near = 0; far = 340; const S = this.size * this.rects[1].z, tu = 2 * hu / S, tv = 2 * hv / S; cu = Math.round(cu / tu) * tu; cv = Math.round(cv / tv) * tv; sunData.set([this.eye.x, 0, this.eye.z, LAND], 48); }
-    c.left = -hu; c.right = hu; c.bottom = -hv; c.top = hv; c.near = near; c.far = far; c.updateProjectionMatrix(); c.matrixAutoUpdate = false; c.position.set(0, 0, 0).addScaledVector(U, cu).addScaledVector(V, cv).addScaledVector(L, cl); c.matrix.makeBasis(U, V, L).setPosition(c.position); c.matrixWorld.copy(c.matrix); c.matrixWorldInverse.copy(c.matrix).invert();
+    c.left = -hu; c.right = hu; c.bottom = -hv; c.top = hv; c.near = near; c.far = far; c.updateProjectionMatrix(); c.matrixAutoUpdate = false; c.matrixWorldInverse.set(U.x, U.y, U.z, -cu, V.x, V.y, V.z, -cv, L.x, L.y, L.z, -cl, 0, 0, 0, 1); c.matrixWorld.copy(c.matrixWorldInverse).invert(); c.matrix.copy(c.matrixWorld); c.position.setFromMatrixPosition(c.matrix);
     (this as any)._updateMatrix(c, this.mats[i], this.fr[i], this.rects[i]); const e = this.mats[i].elements; for (let r = 0; r < 3; r++) sunData.set([e[r], e[4 + r], e[8 + r], e[12 + r]], (i * 3 + r) * 4); const w = this.map!.width, h = this.map!.height, q = this.rects[i], S = this.size * q.z; sunData.set([S / w / (2 * hu), S / h / (2 * hv), 1 / (far - near), Math.max(2 * hu, 2 * hv) / S], (6 + i) * 4); const x0 = q.x * this.size / w, x1 = (q.x + q.z) * this.size / w, y1 = q.w * this.size / h; sunData.set([x0, 0, x1, y1], (10 + i) * 4);
   }
   /** Matrices are set by aim(); three calls this before drawing. */
@@ -72,19 +75,20 @@ vec3 sunProject( int c, vec3 p ) { vec4 q = vec4( p, 1.0 ); return vec3( dot( uS
 /** Share of the sun's disc seen from p. n: normal of the surface (not of its texture), turned to the sun. */
 float sunMap( sampler2DShadow map, int c, vec3 p, vec3 n, float nl, float phi ) {
   vec4 S = uSun[ 6 + c ], B = uSun[ 10 + c ]; float tx = S.w, width = uSun[ 8 ].w; vec3 q = sunProject( c, p + n * tx * ( 0.6 + 1.4 * ( 1.0 - nl ) ) + uSun[ 8 ].xyz * tx * 0.5 ); vec2 pad = vec2( 1.5 ) * tx * S.xy; B += vec4( pad, - pad );
+  vec2 lean = vec2( dot( uSun[ c * 3 ].xyz, uSun[ c * 3 + 1 ].xyz ) / ( S.x * S.y ), 0.0 ); lean.y = sqrt( 1.0 - lean.x * lean.x ); // the map's two axes need not stand square to each other
   // depth of the surface itself at an offset in the map: a wide filter on a slanted wall then does not shade itself
-  vec2 tilt = vec2( dot( n, uSun[ c * 3 ].xyz ) / S.x, dot( n, uSun[ c * 3 + 1 ].xyz ) / S.y ) / max( nl, 0.08 ); tilt *= S.z * min( 1.0, 4.0 / max( length( tilt ), 1e-4 ) );
+  vec2 tilt = vec2( dot( n, uSun[ c * 3 ].xyz ) / S.x, ( dot( n, uSun[ c * 3 + 1 ].xyz ) / S.y - lean.x * dot( n, uSun[ c * 3 ].xyz ) / S.x ) / lean.y ) / max( nl, 0.08 ); tilt *= S.z * min( 1.0, 4.0 / max( length( tilt ), 1e-4 ) );
   float radius = 1.5 * tx; // never sharper than the map can show: grooves of a few millimetres would turn into rows of dots
   #if ! defined( USE_ALPHATEST ) && ! defined( ALPHA_TO_COVERAGE )
   float reach = c == 0 ? 0.32 : 0.4, sum = 0.0, cnt = 0.0; int nb = int( uSun[ 9 ].x );
-  for ( int i = 0; i < 16; i ++ ) { if ( i >= nb ) break; float r = ( float( i ) + 0.5 ) / float( nb ); r *= r * reach; float a = float( i ) * 2.399963 + phi; vec2 o = vec2( cos( a ), sin( a ) ) * r; float z = 1.0 - textureLod( uSunRaw, clamp( q.xy + o * S.xy, B.xy, B.zw ), 0.0 ).r; float gap = ( q.z + dot( o, tilt ) - z ) / S.z;
+  for ( int i = 0; i < 16; i ++ ) { if ( i >= nb ) break; float r = ( float( i ) + 0.5 ) / float( nb ); r *= r * reach; float a = float( i ) * 2.399963 + phi; vec2 o = vec2( cos( a ), sin( a ) ) * r; float z = 1.0 - textureLod( uSunRaw, clamp( q.xy + vec2( o.x, dot( lean, o ) ) * S.xy, B.xy, B.zw ), 0.0 ).r; float gap = ( q.z + dot( o, tilt ) - z ) / S.z;
     if ( z > 0.001 && gap > 0.05 && r <= gap * width * 1.4 + tx * 2.0 ) { sum += gap; cnt += 1.0; } }
   if ( cnt > 0.0 ) radius = clamp( sum / cnt * width, radius, reach );
   int nf = int( uSun[ 9 ].y );
   #else
   radius = max( radius, 0.03 ); int nf = 4;
   #endif
-  float lit = 0.0; for ( int i = 0; i < 24; i ++ ) { if ( i >= nf ) break; float r = sqrt( ( float( i ) + 0.5 ) / float( nf ) ) * radius, a = float( i ) * 2.399963 + phi; vec2 o = vec2( cos( a ), sin( a ) ) * r; lit += texture( map, vec3( clamp( q.xy + o * S.xy, B.xy, B.zw ), min( q.z + dot( o, tilt ), 0.9999 ) ) ); }
+  float lit = 0.0; for ( int i = 0; i < 24; i ++ ) { if ( i >= nf ) break; float r = sqrt( ( float( i ) + 0.5 ) / float( nf ) ) * radius, a = float( i ) * 2.399963 + phi; vec2 o = vec2( cos( a ), sin( a ) ) * r; lit += texture( map, vec3( clamp( q.xy + vec2( o.x, dot( lean, o ) ) * S.xy, B.xy, B.zw ), min( q.z + dot( o, tilt ), 0.9999 ) ) ); }
   return lit / float( nf );
 }
 /** On round things made of flat facets the sun has to fade out before the first facet turns its back to it, or the shade ends in steps. N, P, L: smooth normal, position and light in view space. */
