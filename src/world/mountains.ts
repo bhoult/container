@@ -65,6 +65,6 @@ export async function loadBackdrop(place: string, o: BackdropOpts = {}): Promise
   return {
     group,
     update(r, c) { if (last.distanceToSquared(c.sunDir) < 1e-5) return; last.copy(c.sunDir); cast.uniforms.s.value.set(c.sunDir.x * fl, Math.max(0.02, c.sunDir.y), c.sunDir.z); const t = r.getRenderTarget(); r.setRenderTarget(mask); r.render(qs, qc); r.setRenderTarget(t); },
-    dispose() { for (const m of group.children as THREE.Mesh[]) m.geometry.dispose(); base.dispose(); mats.forEach(m => m.dispose()); shape.dispose(); cover.dispose(); hTex.dispose(); mask.dispose(); cast.dispose(); },
+    dispose() { for (const m of group.children as THREE.Mesh[]) m.geometry.dispose(); base.dispose(); mats.forEach(m => m.dispose()); shape.dispose(); cover.dispose(); hTex.dispose(); mask.dispose(); quad.geometry.dispose(); cast.dispose(); },
   };
 }

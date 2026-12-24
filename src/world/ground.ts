@@ -117,12 +117,13 @@ Ground groundAt(vec3 p, vec3 n){
 `;
 export type GroundMat = ReturnType<typeof groundMaterial>;
 export interface GroundShared { uniforms: Record<string, THREE.IUniform>; maps: THREE.DataArrayTexture }
+let noShade: THREE.DataTexture | undefined; // one for all places: nobody frees it
 /** Everything the shaders share, for one place. */
 export async function groundShared(d: BiomeDef, relief?: Relief): Promise<GroundShared> {
   const A = await arrays([...d.layers, 'ground_snow']); const lay = A.lay.map((v, i) => { const q = v.clone(), k = d.look?.[i]; if (k) { q.x /= k.size ?? 1; q.y = k.rough ?? 1; } return q; }); const tint = A.lay.map((_, i) => new THREE.Vector3(...(d.look?.[i]?.tint ?? [1, 1, 1])));
   const maps = new THREE.DataArrayTexture(new Uint16Array(MAP_N * MAP_N * 4 * 3), MAP_N, MAP_N, 3); maps.format = THREE.RGBAFormat; maps.type = THREE.HalfFloatType; maps.magFilter = maps.minFilter = THREE.LinearFilter; maps.wrapS = maps.wrapT = THREE.ClampToEdgeWrapping; maps.generateMipmaps = false;
-  const shade = d.shade && relief ? await loadKTX2(`world/${d.shade}`).catch(() => null) : null; if (shade) { shade.wrapS = shade.wrapT = THREE.ClampToEdgeWrapping; shade.needsUpdate = true; } const blank = new THREE.DataTexture(new Uint8Array([128, 128, 255, 0]), 1, 1); blank.needsUpdate = true;
-  return { maps, uniforms: { ...shelter, ...falling, uGShade: { value: shade ?? blank }, uGSun: { value: null }, uGShadeK: { value: shade ? 1 / (2 * relief!.half) : 0 }, uGCol: { value: A.col }, uGNrm: { value: A.nrm }, uGOrm: { value: A.orm }, uGNoise: { value: noiseTile() }, uGLay: { value: lay }, uGAvg: { value: A.avg }, uGTint: { value: tint }, uGMap: { value: maps }, uGSnow: { value: new THREE.Vector4(d.snowDepth, d.snowPatchy ?? 0, 0, 0) }, uGCanopy: { value: new THREE.Vector2(...(d.canopy ?? [0, 18])) }, ...d.uniforms } };
+  const shade = d.shade && relief ? await loadKTX2(`world/${d.shade}`).catch(() => null) : null; if (shade) { shade.wrapS = shade.wrapT = THREE.ClampToEdgeWrapping; shade.needsUpdate = true; } if (!noShade) { noShade = new THREE.DataTexture(new Uint8Array([128, 128, 255, 0]), 1, 1); noShade.needsUpdate = true; }
+  return { maps, uniforms: { ...shelter, ...falling, uGShade: { value: shade ?? noShade }, uGSun: { value: null }, uGShadeK: { value: shade ? 1 / (2 * relief!.half) : 0 }, uGCol: { value: A.col }, uGNrm: { value: A.nrm }, uGOrm: { value: A.orm }, uGNoise: { value: noiseTile() }, uGLay: { value: lay }, uGAvg: { value: A.avg }, uGTint: { value: tint }, uGMap: { value: maps }, uGSnow: { value: new THREE.Vector4(d.snowDepth, d.snowPatchy ?? 0, 0, 0) }, uGCanopy: { value: new THREE.Vector2(...(d.canopy ?? [0, 18])) }, ...d.uniforms } };
 }
 /** The ground's material for one place. `displace` raises the mesh by the snow that lies on it. */
 export function makeGround(d: BiomeDef, sh: GroundShared, o: { displace?: boolean; extra?: (s: THREE.WebGLProgramParametersWithUniforms) => void; key?: string } = {}): GroundMat {
