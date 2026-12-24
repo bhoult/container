@@ -76,7 +76,7 @@ pub struct Move { pub k: Vec<[f32; 7]> }
 impl Move {
     pub fn duration(&self) -> f32 { self.k.len().saturating_sub(3) as f32 * DT }
     pub fn at(&self, t: f32) -> [f32; 7] {
-        let n = self.k.len(); if n < 4 { return self.k.first().copied().unwrap_or([0.0; 7]); } let u = (t / DT).clamp(0.0, (n - 3) as f32 - 1e-4); let i = u as usize; let f = u - i as f32; let g = 1.0 - f; let w = [g * g * g / 6.0, (3.0 * f * f * f - 6.0 * f * f + 4.0) / 6.0, (-3.0 * f * f * f + 3.0 * f * f + 3.0 * f + 1.0) / 6.0, f * f * f / 6.0]; std::array::from_fn(|c| (0..4).map(|j| w[j] * self.k[i + j][c]).sum())
+        let n = self.k.len(); if n < 4 { return self.k.first().copied().unwrap_or([0.0; 7]); } let u = (t / DT).clamp(0.0, (n - 3) as f32 - 1e-4); let i = (u as usize).min(n - 4); let f = u - i as f32; let g = 1.0 - f; let w = [g * g * g / 6.0, (3.0 * f * f * f - 6.0 * f * f + 4.0) / 6.0, (-3.0 * f * f * f + 3.0 * f * f + 3.0 * f + 1.0) / 6.0, f * f * f / 6.0]; std::array::from_fn(|c| (0..4).map(|j| w[j] * self.k[i + j][c]).sum())
     }
     pub fn eye(&self, t: f32) -> Vec3 { let v = self.at(t); Vec3::new(v[0], v[1], v[2]) }
 }

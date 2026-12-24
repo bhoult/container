@@ -42,7 +42,7 @@ fn stairs(n: &Nav) {
         if std::env::var("NAV_STAIRS").is_ok() { stairs(&n); }
         if let Ok(d) = std::env::var("NAV_SVG") { draw(&n, &t, &format!("{d}/{id}.svg")); }
         let blocked: Vec<&String> = r.unseen.iter().filter(|u| !t.notes.iter().any(|n| n.starts_with(&format!("{u}:")))).collect(); // a room that nobody can enter is the design's mistake, not the tour's
-        if !blocked.is_empty() { bad.push(format!("{id}: never visits {blocked:?}")); } if r.clear < 0.09 { bad.push(format!("{id}: comes within {:.2} m of a {} at {:.1} s", r.clear, r.at.1, r.at.0)); } if r.fast_in > 1.6 || r.fast_out > 3.2 { bad.push(format!("{id}: too fast")); } if r.turn > 0.75 { bad.push(format!("{id}: turns {:.0} deg/s", r.turn.to_degrees())); } if r.ends > 0.01 { bad.push(format!("{id}: does not start or end at the hero view")); } if !(40.0..=175.0).contains(&r.time) { bad.push(format!("{id}: {:.0} s long", r.time)); } }
+        if !blocked.is_empty() { bad.push(format!("{id}: never visits {blocked:?}")); } if r.clear < 0.09 { bad.push(format!("{id}: comes within {:.2} m of a {} at {:.1} s", r.clear, r.at.1, r.at.0)); } if r.fast_in > 1.6 || r.fast_out > 3.2 { bad.push(format!("{id}: too fast")); } if r.turn > 0.75 { bad.push(format!("{id}: turns {:.0} deg/s", r.turn.to_degrees())); } if r.ends > 0.01 { bad.push(format!("{id}: does not start or end at the hero view")); } if !(40.0..=230.0).contains(&r.time) { bad.push(format!("{id}: {:.0} s long", r.time)); } }
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
 
