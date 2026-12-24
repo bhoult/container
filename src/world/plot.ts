@@ -33,11 +33,12 @@ export class Way {
 const N: Record<string, [number, number]> = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
 /** What stands on the plot. Without a home: one 40 ft container's worth of space. */
 export class Plot {
+  /** the home's design */ id = '';
   /** footprints at ground level */ solid: Rect[] = [[-6.1, -1.22, 6.1, 1.22]]; decks: Rect[] = []; /** garden furniture */ stuff: Rect[] = [];
   lo = { x: -6.1, z: -1.3 }; hi = { x: 6.1, z: 4 };
   /** where the way to the front door ends, and the direction it comes from */ door = { x: 0.3, z: 4.8, dx: 0, dz: 1 }; hero = { eye: [9.5, 2.1, 10.5], look: [0.5, 1.6, 0] };
   constructor(home: Home | null) {
-    if (!home) return; const d = home.design; const box = (c: any): Rect => { const L = c.size === 20 ? 6.058 : 12.192; return c.dir === 'x' ? [c.x, c.z, c.x + L, c.z + 2.438] : [c.x, c.z, c.x + 2.438, c.z + L]; };
+    if (!home) return; const d = home.design; this.id = d.id; const box = (c: any): Rect => { const L = c.size === 20 ? 6.058 : 12.192; return c.dir === 'x' ? [c.x, c.z, c.x + L, c.z + 2.438] : [c.x, c.z, c.x + 2.438, c.z + L]; };
     this.solid = d.containers.filter((c: any) => c.y < 1.8).map(box); const decks = (d.decks ?? []).filter((k: any) => k.y < 1.8 && !k.on_roof); this.decks = decks.map((k: any) => [...k.rect] as Rect);
     this.lo = { x: home.info.lo[0], z: home.info.lo[2] }; this.hi = { x: home.info.hi[0], z: home.info.hi[2] }; if (d.hero) this.hero = { eye: d.hero.eye, look: d.hero.look };
     for (const it of d.items ?? []) if (it.on === 'ground') this.stuff.push([it.p[0] - 0.8, it.p[2] - 0.8, it.p[0] + 0.8, it.p[2] + 0.8]);
