@@ -36,18 +36,6 @@ vec3 volumeLight( vec3 p, vec3 n ) {
 #define SKY_E( N ) vec3( 0.3 )
 #endif
 float lumOf( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
-/** Share of the sky that this point sees, 0 to 1. */
-float openSky() {
-  #if LIGHT_MODE == 1
-    return texture2D( uLm, vLm ).a;
-  #elif LIGHT_MODE == 4
-    return houseGround( vWp.xz ).a;
-  #elif LIGHT_MODE == 2
-    return clamp( lumOf( volumeLight( vWp, vec3( 0.0, 1.0, 0.0 ) ) ) / max( lumOf( SKY_E( normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) ), 1e-5 ), 0.0, 1.0 );
-  #else
-    return 1.0;
-  #endif
-}
 `;
 const maps = /* glsl */`
 #if defined( RE_IndirectDiffuse )
@@ -82,6 +70,18 @@ const maps = /* glsl */`
 #endif
 `;
 const roomRadiance = /* glsl */`
+/** Share of the sky that this point sees, 0 to 1. */
+float openSky() {
+  #if LIGHT_MODE == 1
+    return texture2D( uLm, vLm ).a;
+  #elif LIGHT_MODE == 4
+    return houseGround( vWp.xz ).a;
+  #elif LIGHT_MODE == 2
+    return clamp( lumOf( volumeLight( vWp, vec3( 0.0, 1.0, 0.0 ) ) ) / max( lumOf( SKY_E( normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) ), 1e-5 ), 0.0, 1.0 );
+  #else
+    return 1.0;
+  #endif
+}
 #ifdef USE_ENVMAP
 vec3 roomRadiance( vec3 viewDir, vec3 normal, float roughness ) {
   vec3 r = reflect( - viewDir, normal ); r = normalize( mix( r, normal, pow4( roughness ) ) ); r = transformDirectionByInverseViewMatrix( r, viewMatrix );
