@@ -2,6 +2,7 @@
  "id": "c3-40-tee", "name": "The Family Tee", "tagline": "Three bedrooms on one level around a great room",
  "description": "Two boxes side by side make a real great room, more than four and a half metres wide, where someone can cook, someone can read and someone can build a railway on the floor. The third box stands across the end as the children's wing, with a bedroom at each end and the bathroom and mudroom between, so noise and wet boots stay on one side. The parents' suite is at the far, quiet end.",
  "sleeps": 5, "order": 330, "cost": [310, 460],
+ "tour": {"inside": [{"room":"living","eye":[0.45,1.6,0.35],"look":[-3.3,1.0,-0.2]}]},
  "palette": { "shell": "#7c8873", "trim": "#23251f", "wall": {"set":"plaster","tint":"#f3efe4"}, "floor": {"set":"floor_oak"}, "ceiling": {"set":"plaster","tint":"#f7f4ec"},
   "item_tints": {
    "k_island": {"a":"#4d5a48","b":"#e9e2d2","c":"#a98b52"}, "k_": {"a":"#eee9dc","b":"#e9e2d2","c":"#a98b52"}, "sofa_out": {"b":"#c08a2e","c":"#efe9da"}, "sofa_": {"a":"#a3a894","b":"#c08a2e","c":"#efe9da"}, "armchair_": {"a":"#c08a2e","b":"#c08a2e","c":"#efe9da"},
