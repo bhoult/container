@@ -73,6 +73,13 @@ fn look(n: &str, h: &House, tris: &[[Vec3; 3]], what: &dyn Fn(u32) -> (String, b
         if (c.y - w.low).abs() < 0.1 && p.x > w.r[0] && p.x < w.r[2] && p.z > w.r[1] && p.z < w.r[3] { bad.push(format!("{n}: a downlight at {p:.2}")); } } } }
     assert!(seen > 3, "no stair wells found"); assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+#[test] fn a_low_strip_lies_under_every_inside_door() {
+    let mut n = 0; for (name, d) in designs() { let h = build(&d, &library()); for p in &d.partitions { let Some(c) = d.container(&p.c) else { continue }; let along_x = (p.from[1] - p.to[1]).abs() < 0.01; let q = p.from[if along_x { 1 } else { 0 }];
+        for o in p.openings.iter().filter(|o| o.sill < 0.01 && matches!(o.kind, PartKind::Door | PartKind::Pocket | PartKind::Barn | PartKind::Glass)) { let s = [o.span[0].min(o.span[1]), o.span[0].max(o.span[1])]; if s[1] - s[0] < 0.1 { continue; } let (mut wide, mut high) = ([f32::MAX, f32::MIN], 0.0f32); // reach across the line and height of what lies fixed in the doorway
+            for (k, b) in &h.b.parts { if k.mover >= 0 || k.cat != "trim" { continue; } for v in b.pos.chunks_exact(3) { let (a, e) = if along_x { (v[0], v[2] - q) } else { (v[2], v[0] - q) }; let y = v[1] - c.floor(); if a > s[0] - 0.001 && a < s[1] + 0.001 && e.abs() < 0.03 && y > -0.001 && y < 0.1 && k.tint.as_deref() != Some("#ece8e0") { wide = [wide[0].min(e), wide[1].max(e)]; high = high.max(y); } } }
+            n += 1; assert!(wide[1] - wide[0] > 0.039 && wide[1] - wide[0] < 0.061 && high > 0.002 && high < 0.006, "{name}: {:?} at {s:?} in the wall at {q}: {wide:?} wide, {high} high", o.kind); } } }
+    assert!(n > 40, "only {n} doors seen");
+}
 #[test] fn the_longest_name_colours_a_model() {
     let mut d = designs().into_iter().find(|(n, _)| n == "t-stairs").unwrap().1; let t = |c: &str| BTreeMap::from([("a".to_string(), c.to_string())]); d.palette.item_tints = BTreeMap::from([("stair_".into(), t("#111111")), ("stair_spiral".into(), t("#222222"))]); let h = build(&d, &library());
     let of = |p: &str| h.items.iter().find(|i| i.m.starts_with(p)).unwrap().tint["a"].clone(); assert_eq!((of("stair_straight"), of("stair_spiral")), ("#111111".to_string(), "#222222".to_string()));

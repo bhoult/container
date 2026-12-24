@@ -25,6 +25,8 @@ impl Library {
     pub fn albedo(&self, f: &Finish) -> Vec3 { let set = self.sets.get(&f.set); let base = set.map_or(Vec3::splat(0.55), |s| Vec3::from(s.avg)); match &f.tint { Some(t) if set.is_none_or(|s| s.tintable) => hex(t), Some(t) => base * hex(t), None => base }.min(Vec3::splat(0.85)) }
 }
 pub fn hex(h: &str) -> Vec3 { let v = u32::from_str_radix(h.trim_start_matches('#'), 16).unwrap_or(0x999999); let f = |s: u32| { let c = (v >> s & 255) as f32 / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) } }; Vec3::new(f(16), f(8), f(0)) }
+/// The way back: a linear colour as a design writes it.
+pub fn to_hex(c: Vec3) -> String { let f = |v: f32| { let v = v.clamp(0.0, 1.0); ((if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }) * 255.0).round() as u8 }; format!("#{:02x}{:02x}{:02x}", f(c.x), f(c.y), f(c.z)) }
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Placed { pub m: String, pub mat: [f32; 16], pub room: i32, pub tint: BTreeMap<String, String>, pub collide: bool }
