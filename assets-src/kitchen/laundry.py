@@ -40,7 +40,7 @@ def bottle(m, h=.24, r=.042, cell=1, col='e9e4d8', cap='5d6f63', squash=1.):
     """Refill bottle with a paper label and a screw cap."""
     with m.at(sc(1, 1, squash)):
         m.lathe('det_gloss', [(0, 0), (r - .004, 0), (r, .004), (r, h * .72), (r * .93, h * .78), (r * .5, h * .87), (r * .40, h * .89), (r * .40, h * .91), (0, h * .91)], 26, col=col); m.lathe('det_matte', [(0, h * .885), (r * .50, h * .885), (r * .50, h * .985), (r * .45, h), (0, h)], 18, col=cap); pr.label(m, r + .0007, h * .16, h * .62, cell, 140)
-def rope_basket(m, r0=.17, r1=.205, h=.36, n=36, coils=17):
+def rope_basket(m, r0=.17, r1=.205, h=.36, n=28, coils=17):
     """Coiled jute basket with two loop handles; open, with a wall."""
     p = [(0, .004)]; ph_ = lambda t: r0 + (r1 - r0) * t ** .8
     for i in range(coils): y = h * i / coils; a = h / coils; q = ph_((i + .5) / coils); p += [(q - .004, y + a * .02), (q + .0035, y + a * .28), (q + .0035, y + a * .72)]
@@ -50,7 +50,9 @@ def clothes(m, cols=(None, '#54687a', '#b98a6a'), scale=1.):
     """Crumpled clothes from a cloth simulation (sim.py), three pieces."""
     d = np.load(os.path.join(RAW, 'heap.npz'))
     for i, c in enumerate(cols):
-        e = d[f'c{i}'].astype(float); w = np.hypot(e[..., 0], e[..., 2]); k = np.minimum(1, np.where(e[..., 1] < .37, .150 + .030 * np.clip(e[..., 1] / .36, 0, 1), .26) / np.maximum(w, 1e-6))[..., None]; e = e * np.concatenate([k, np.ones_like(k), k], 2)   # stay inside the basket wall
+        e = d[f'c{i}'].astype(float)
+        for _ in range(3): Q = np.pad(e, ((1, 1), (1, 1), (0, 0)), 'edge'); e = e * .4 + .15 * (Q[2:, 1:-1] + Q[:-2, 1:-1] + Q[1:-1, 2:] + Q[1:-1, :-2])   # soften to cloth, then keep fewer points
+        t = np.linspace(0, len(e) - 1, 17); lo = np.minimum(t.astype(int), len(e) - 2); f = (t - lo)[:, None, None]; e = e[lo] * (1 - f) + e[lo + 1] * f; f = f.reshape(1, -1, 1); e = e[:, lo] * (1 - f) + e[:, lo + 1] * f; w = np.hypot(e[..., 0], e[..., 2]); k = np.minimum(1, np.where(e[..., 1] < .37, .150 + .030 * np.clip(e[..., 1] / .36, 0, 1), .26) / np.maximum(w, 1e-6))[..., None]; e = e * np.concatenate([k, np.ones_like(k), k], 2)   # stay inside the basket wall
         m.sheet('lib_linen' if c is None else 'det_matte', e * scale, .003, col=c, smooth=180)
 def basket(m, id='wicker_basket_01', s=1.):
     with m.at(sc(s)): pr.ph(m, id)

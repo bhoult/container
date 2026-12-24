@@ -50,8 +50,8 @@ def wall_open(w):
         return m
     return f
 both('k_wall_open_60', wall_open(.6)); both('k_wall_open_90', wall_open(.9))
-def hood():
-    m = meta(Kit('k_hood_60'), 'hood', anchor='wall', place_y=1.55, tints=dict(c=KT['c'])); x = .2985
+def hood(n):
+    m = meta(Kit(n), 'hood', anchor='wall', place_y=1.55, tints=dict(c=KT['c'])); x = .2985
     m.box(H, (-x, x), (0, .045), (0, .48), r=.002, skip='-y'); m.plate(H, rect(-x + .002, x - .002, .002, .478), .0005, .004, holes=[rect(-.255, .255, .045, .40)], r=0)
     for i in range(2):  # grease filters, slightly recessed, with slots
         a = -.255 + .255 * i; m.box(STEEL, (a + .001, a + .254), (.005, .012), (.045, .40), r=.001, skip='+y')
@@ -63,7 +63,7 @@ def hood():
     m.box(H, (-.13, .13), (.045, .52), (0, .245), r=.0015, skip='-y'); m.box(H, (-.1275, .1275), (.52, .95), (0, .2425), r=.0015)
     for i in range(4): m.box(BLACK, (-.052 + .03 * i, -.038 + .03 * i), (.0155, .0295), (.479, .4812), r=.0006)
     return m
-MODELS['k_hood_60'] = hood
+for n_ in ('k_hood_60', 'k_hood_60_wood'): MODELS[n_] = lambda n_=n_: hood(n_)   # no fronts: the _wood names are the same thing, so that a design can add _wood to every module
 def tall(n, wd, *tags): m = meta(Kit(n, wd), 'tall', *tags, tints=dict(a=KT['a'], c=KT['c'])); m.body(-.3, .3, KICK, TALL, lid=True); return m
 def tall_pantry(n, wd): m = tall(n, wd, 'pantry'); m.door(-.3, .3, F0, 1.40, 'r', 'mid'); m.door(-.3, .3, 1.40, TALL, 'r', 'bottom'); return m
 def tall_oven(n, wd):
@@ -81,7 +81,7 @@ def steel_fridge(name, w, h, d, cells):
         for q in (a + .035, b - .035): m.rod(STEEL, f(q, d - .001), f(q, z), .006, 10)
     return m
 MODELS['k_fridge_60'] = lambda: steel_fridge('k_fridge_60', .595, 2.01, .655, [(-.2975, .2975, .062, .735, ('v', -.252, .30, .685)), (-.2975, .2975, .735, 2.008, ('v', -.252, .785, 1.38))])
-MODELS['k_fridge_90'] = lambda: steel_fridge('k_fridge_90', .90, 1.80, .70, [(-.45, 0, .74, 1.798, ('v', -.038, .82, 1.50)), (0, .45, .74, 1.798, ('v', .038, .82, 1.50)), (-.45, .45, .405, .74, ('h', .695, -.33, .33)), (-.45, .45, .062, .405, ('h', .36, -.33, .33))])
+for n_ in ('k_fridge_90', 'k_fridge_90_wood'): MODELS[n_] = lambda n_=n_: steel_fridge(n_, .90, 1.80, .70, [(-.45, 0, .74, 1.798, ('v', -.038, .82, 1.50)), (0, .45, .74, 1.798, ('v', .038, .82, 1.50)), (-.45, .45, .405, .74, ('h', .695, -.33, .33)), (-.45, .45, .062, .405, ('h', .36, -.33, .33))])
 def fridge_int(n, wd): m = tall(n, wd, 'fridge'); m.door(-.3, .3, F0, .80, 'l', 'top'); m.door(-.3, .3, .80, TALL, 'l', 'mid'); m.vents(-.2, .2); return m
 MODELS['k_fridge_60_panel'] = lambda: fridge_int('k_fridge_60_panel', False); MODELS['k_fridge_60_wood'] = lambda: fridge_int('k_fridge_60_wood', True)
 def island(w, cols, attach=False):
@@ -104,8 +104,8 @@ def end_panel(side):
     def f(n, wd): m = meta(Kit(n, wd), 'base', 'end', top=TOP, tints=KT); m.box(m.fm, (-.01, .01), (0, UND), (0, FRONT), r=.0012, grain='y', skip='-y'); m.top(-.01, .01, ends='r' if side > 0 else 'l'); return m
     return f
 both('k_end_panel', end_panel(1)); both('k_end_panel_left', end_panel(-1))
-def base_washer():
-    m = meta(Kit('k_base_washer_60'), 'base', 'washer', top=TOP, tints=dict(b=KT['b'])); m.top(-.3, .3); m.box(BLACK, (-.3, .3), (.84, UND), (.02, .55), r=0)
+def base_washer(n):
+    m = meta(Kit(n), 'base', 'washer', top=TOP, tints=dict(b=KT['b'])); m.top(-.3, .3); m.box(BLACK, (-.3, .3), (.84, UND), (.02, .55), r=0)
     with m.at(tr(0, 0, .02)): machine(m)
     return m
-MODELS['k_base_washer_60'] = base_washer
+for n_ in ('k_base_washer_60', 'k_base_washer_60_wood'): MODELS[n_] = lambda n_=n_: base_washer(n_)

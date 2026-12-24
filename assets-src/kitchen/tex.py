@@ -100,3 +100,5 @@ d.text((xs, y), w, font=F(15), fill=ink); pic = os.path.join(OUT, 'fruitpic.png'
 if os.path.exists(pic): im.paste(Image.open(pic).convert('RGB').resize((352, 440), Image.LANCZOS), (656, 540))
 else: d.rectangle((656, 540, 1007, 979), fill=(196, 160, 110))
 save(im, 'books.png')
+for k_, n_ in (('labels', ''), (None, '_e')):   # machine panels and labels on one sheet, for models that have both
+    im = Image.new('RGB', (1024, 1024)); im.paste(Image.open(os.path.join(OUT, f'panels{n_}.png')), (0, 0)); k_ and im.paste(Image.open(os.path.join(OUT, 'labels.png')), (0, 384)); save(im, f'machine_labels{n_}.png')

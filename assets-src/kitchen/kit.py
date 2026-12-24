@@ -182,6 +182,11 @@ class Model:
         root = bpy.data.objects.new(s.name, None); bpy.context.collection.objects.link(root); nodes = {None: root}; out = [root]
         for n, p in s.org.items(): e = bpy.data.objects.new(n, None); bpy.context.collection.objects.link(e); e.parent = root; e.location = (p[0], -p[2], p[1]); nodes[n] = e; out.append(e)
         mats = {k[1] for k in s.parts}
+        def turn(a, b, uv=None, col=None):   # move everything of material a into material b
+            for (node, mat) in [k for k in s.parts if k[1] == a]: s.parts.setdefault((node, b), []).extend((P, N, uv(U) if uv else U, C if col is None else np.broadcast_to(A(*lin(col)), P.shape)) for P, N, U, C in s.parts.pop((node, mat)))
+        if {'labels', 'machine_panel'} <= mats: turn('labels', 'machine_labels', lambda U: U * A(1, .5) + A(0, .125)); turn('machine_panel', 'machine_labels', lambda U: U * A(1, .375) + A(0, .625))   # one picture for both
+        turn('det_leaf', 'det_matte')
+        if len({k[1] for k in s.parts}) > 9 and 'det_matte' in {k[1] for k in s.parts}: turn('lib_plastic_black', 'det_matte', col='#101010')
         if G_ in mats or len(mats & set(PLASTIC)) > 1:   # plain plastics become vertex colours of one material
             for (node, mat) in [k for k in s.parts if k[1] in PLASTIC]: s.parts.setdefault((node, G_), []).extend((P, N, U, np.broadcast_to(A(*lin(OWN[mat][0])), P.shape)) for P, N, U, _ in s.parts.pop((node, mat)))
         for (node, mat), L in s.parts.items():
@@ -229,7 +234,7 @@ def material(name, preview=False):
     key = name + ('#p' if preview else ''); m = bpy.data.materials.get(key)
     if m: return m
     m = bpy.data.materials.new(key); m.use_nodes = True; nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); base = name.split('@')[0]; slot = name.split('@')[1] if '@' in name else None; I = b.inputs
-    m.use_backface_culling = base not in ('det_leaf', 'glass_clear')
+    m.use_backface_culling = base not in ('det_matte', 'glass_clear')   # leaves are single sheets of det_matte
     if name in IMG:
         d = IMG[name]; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEX, d['img']), check_existing=True); nt.links.new(t.outputs['Color'], I['Base Color']); I['Roughness'].default_value = d.get('rough', .4); I['Metallic'].default_value = d.get('metal', 0)
         if 'emit' in d: e = nt.nodes.new('ShaderNodeTexImage'); e.image = bpy.data.images.load(os.path.join(TEX, d['emit']), check_existing=True); nt.links.new(e.outputs['Color'], I['Emission Color']); I['Emission Strength'].default_value = .5

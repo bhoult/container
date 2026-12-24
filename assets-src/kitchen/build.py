@@ -1,3 +1,5 @@
+# Rebuild from nothing: tools/polyhaven.py model <each id in ph.py> 1k; python3 tex.py; blender ph.py; blender sim.py; blender build.py -- '*' --export; tools/run.sh cpu 4G pack.sh; node tools/index-assets.mjs
+# (the picture in the cookbook, tex/fruitpic.png, is a render of c_fruit_bowl: --sheet ... --size 352x440 --cam 0.03,0.75,0.12 --look 0,0.05,0.005 --lens 62; then tex.py again)
 # tools/blender.sh assets-src/kitchen/build.py -- [names or prefix* ...] [--export] [--sheet out.png] [--run out.png] [--cam x,y,z --look x,y,z --lens mm] [--size WxH] [--spp n]
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib, fnmatch, bpy, math

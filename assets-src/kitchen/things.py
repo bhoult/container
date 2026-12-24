@@ -45,9 +45,9 @@ def coffee(m):
     for i, (x, z) in enumerate(((-.075, -.075), (.0, -.085), (.075, -.07), (-.035, .015), (.045, .02))):
         with m.at(tr(x, .336, z)): cup(m, '#ebe5d8' if i % 3 else '#6d7f86', up=False, deg=70 * i)
     with m.at(tr(0, .0613, .034)): cup(m, '#ebe5d8', deg=-30)
-def cup(m, col, up=True, deg=0, n=20):
+def cup(m, col, up=True, deg=0, n=14):
     h, r = .056, .031; q = [(0, .002), (r * .55, .001), (r * .60, 0), (r * .82, h * .25), (r, h - .001), (r - .0016, h), (r - .003, h - .002), (r * .74, h * .24), (0, .006)]
-    with m.at(rot('y', deg), tr(0, 0, 0) if up else tr(0, h, 0) @ rot('z', 180)): m.lathe(G, q, n, col=col, **NC); m.tube(G, fillet([(r * .95, h * .80, 0), (r + .018, h * .76, 0), (r * .84, h * .26, 0)], .010, 4), .0034, 8, caps=False, col=col, squash=(1.2, .8))
+    with m.at(rot('y', deg), tr(0, 0, 0) if up else tr(0, h, 0) @ rot('z', 180)): m.lathe(G, q, n, col=col, **NC); m.tube(G, fillet([(r * .95, h * .80, 0), (r + .018, h * .76, 0), (r * .84, h * .26, 0)], .010, 4), .0034, 6, caps=False, col=col, squash=(1.2, .8))
 @counter('microwave')
 def microwave(m):
     m.rbox('appliance_dark', (-.235, .235), (.010, .275), (-.170, .155), r=.006, k=2); m.glasspanel('micro_face', -.234, .234, .012, .273, .150, .168, (0, 0, 1, 1), r=.002); m.rod(STEEL, (.086, .045, .196), (.086, .240, .196), .006, 12)
@@ -108,13 +108,13 @@ def jars(m):
 def dish_rack(m):
     W = STEEL; x, z = .21, .15
     m.plate('lib_plastic_white', rrect(.45, .33, .02, 4), .004, .010, r=.002); m.loft('lib_plastic_white', [[(p[0], y, p[1]) for p in rrect(.45 - i, .33 - i, .02, 4)] for i, y in ((.004, 0), (0, .004), (0, .020), (.002, .022), (.006, .021), (.008, .010))], caps=(True, False), smooth=50, flip=None)
-    for y in (.040, .130): m.tube(W, [(p[0], y, p[1]) for p in rrect(2 * x, 2 * z, .03, 4)], .003, 8, closed=True)
+    for y in (.040, .130): m.tube(W, [(p[0], y, p[1]) for p in rrect(2 * x, 2 * z, .03, 4)], .003, 6, closed=True)
     for sx in (-1, 1):
         for zz in (-.09, .09): m.tube(W, [(sx * x, .0205, zz), (sx * x, .130, zz)], .0028, 6)
     for i in range(11): xx = -.185 + .037 * i; m.tube(W, fillet([(xx, .130, -z), (xx, .040, -z), (xx, .040, z), (xx, .130, z)], .02, 3), .0018, 5, caps=False)
     for i in range(5):
         with m.at(tr(-.172 + .037 * i, .040, -.012), rot('z', -82)):
-            with m.at(tr(-.128, 0, 0)): pr.plate(m, .128, CER if i % 3 else G, None if i % 3 else '#7f8f83', n=32)
+            with m.at(tr(-.128, 0, 0)): pr.plate(m, .128, CER if i % 3 else G, None if i % 3 else '#7f8f83', n=24)
     with m.at(tr(.075, .046, -.06), rot('x', 180), tr(0, -.092, 0)): pr.mug(m, '#5d7280', deg=70)
     with m.at(tr(.140, .046, .055), rot('x', 180), tr(0, -.092, 0)): pr.mug(m, '#e6ddcb', deg=200)
     with m.at(tr(.150, .044, -.075)): m.lathe(W, [(0, 0), (.034, 0), (.036, .002), (.037, .105), (.035, .107), (.034, .104), (.033, .004), (0, .003)], 24, **NC); [m.tube('lib_chrome', [(.012 * math.cos(q), .006, .012 * math.sin(q)), (.028 * math.cos(q), .165 + .012 * (k % 3), .028 * math.sin(q))], [.0022, .0042], 6, squash=(1.5, .6)) for k, q in enumerate(np.arange(6) * 1.05)]

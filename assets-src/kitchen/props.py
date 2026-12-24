@@ -15,18 +15,18 @@ def ph(m, id, only=None, skip=None):
 def reuv(m, mat, f):
     """Rewrite the UVs of the last piece from its local positions."""
     P, N, U, c = m.parts[(m.node, mat)][-1]; m.parts[(m.node, mat)][-1] = (P, N, f((P - m.M[:3, 3]) @ np.linalg.inv(m.M[:3, :3]).T, U), c)
-def plate(m, r=.13, mat=CER, col=None, n=36, rim=False):
+def plate(m, r=.13, mat=CER, col=None, n=28, rim=False):
     k = r / .13
     if rim: p = [(.088, .0055), (.125, .0190), (.1306, .0228), (.1300, .0240), (.128, .0235), (.110, .0165)]; m.lathe(mat, [(a * k, b) for a, b in p], n, flip=False, col=col, **NC); m._out(mat); return
     m.lathe(mat, [(a * k, b) for a, b in [(0, .002), (.072, .002), (.075, 0), (.079, 0), (.081, .003), (.088, .0055), (.125, .0190), (.1306, .0228), (.1300, .0240), (.128, .0235), (.090, .0105), (.080, .0085), (0, .0085)]], n, col=col, **NC)
 def plates(m, n=6, r=.13, mat=CER, col=None, step=.0085):
     for i in range(n):
         with m.at(tr(0, i * step, 0)): plate(m, r, mat, col, rim=0 < i < n - 1)
-def bowl(m, r=.075, h=.06, mat=CER, col=None, n=32, inner=None):
+def bowl(m, r=.075, h=.06, mat=CER, col=None, n=24, inner=None):
     out = [(0, .002), (r * .42, .002), (r * .44, 0), (r * .5, 0), (r * .52, .004), (r * .78, h * .32), (r * .94, h * .66), (r, h - .001), (r - .0012, h)]; inn = [(r - .0036, h - .001), (r * .90, h * .64), (r * .72, h * .30), (r * .42, .008), (0, .0065)]
     if inner: m.lathe(mat, out, n, flip=False, col=col, **NC); m._out(mat); m.lathe(mat, out[-1:] + inn, n, flip=False, col=inner, **NC); m._up(mat)
     else: m.lathe(mat, out + inn, n, col=col, **NC)
-def mug(m, col='e8e2d6', r=.041, h=.092, mat=G, n=28, deg=0, coffee=False):
+def mug(m, col='e8e2d6', r=.041, h=.092, mat=G, n=22, deg=0, coffee=False):
     with m.at(rot('y', deg)):
         m.lathe(mat, [(0, .0015), (r * .8, .0015), (r * .86, 0), (r * .95, .002), (r, .008), (r, h - .003), (r - .001, h - .0005), (r - .0025, h), (r - .004, h - .002), (r - .0042, .010), (r * .8, .006), (0, .0055)], n, col=col, **NC)
         m.tube(mat, fillet([(r - .002, h * .82, 0), (r + .026, h * .80, 0), (r + .028, h * .42, 0), (r - .002, h * .22, 0)], .016, 5), .0052, 10, caps=False, col=col, squash=(1.25, .8))

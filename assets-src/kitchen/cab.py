@@ -7,7 +7,7 @@ F0, F1, GAP = .103, .8815, .003    # fronts from, to, reveal
 WALL_D, TALL = .340, 2.200         # wall unit depth, tall unit height (1.40 + 0.80 = 2.20: wall units line up with tall ones)
 P, T_, H = 'lib_paint_satin@a', 'lib_quartz_white@b', 'metal_satin@c'
 OAK, STEEL, BLACK = 'lib_oak_light', 'metal_steel', 'lib_plastic_black'
-IMG.update({'hob_60': dict(img='hob60.png', rough=.05), 'hob_30': dict(img='hob30.png', rough=.05), 'oven_face': dict(img='oven.png', emit='oven_e.png', rough=.07), 'micro_face': dict(img='micro.png', emit='micro_e.png', rough=.07), 'machine_panel': dict(img='panels.png', emit='panels_e.png', rough=.3), 'drum': dict(img='drum.png', rough=.45, metal=.4)})
+IMG.update({'hob_60': dict(img='hob60.png', rough=.05), 'hob_30': dict(img='hob30.png', rough=.05), 'oven_face': dict(img='oven.png', emit='oven_e.png', rough=.07), 'micro_face': dict(img='micro.png', emit='micro_e.png', rough=.07), 'machine_panel': dict(img='panels.png', emit='panels_e.png', rough=.3), 'machine_labels': dict(img='machine_labels.png', emit='machine_labels_e.png', rough=.4), 'drum': dict(img='drum.png', rough=.45, metal=.4)})
 
 class Kit(Model):
     def __init__(s, name, wood=False): super().__init__(name); s.wood = wood; s.fm = OAK if wood else P; s.fo = 0
@@ -76,7 +76,7 @@ class Kit(Model):
         rings = [f(-.012, UND - .0005, r + .012), f(0, UND - .0005, r), f(.0015, UND - .004, r)] + [f(.004 + q * (1 - math.cos(t)), b + q - q * math.sin(t), r + .004) for t in np.linspace(0, pi / 2, 5)] + [f(.10, b - .003, r + .004)]
         s.loft(STEEL, rings, (False, True), 45, flip=False, uv='box'); P, N, UV, c = s.parts[(s.node, STEEL)][-1]; g = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
         if (g[:, 1]).sum() < 0: s.parts[(s.node, STEEL)][-1] = (P[:, ::-1], -N[:, ::-1], UV[:, ::-1], c)
-        with s.at(tr(cx, b - .003, cz)): s.lathe('lib_chrome', [(.045, .0005), (.044, .0025), (.036, .002), (.033, -.004), (0, -.005)], 28, caps=(False, False), flip=False); s._up('lib_chrome'); s.lathe(BLACK, [(.012, -.002), (.010, 0), (0, .0005)], 12, caps=(False, False), flip=False); s._up(BLACK)
+        with s.at(tr(cx, b - .003, cz)): s.lathe(STEEL, [(.045, .0005), (.044, .0025), (.036, .002), (.033, -.004), (0, -.005)], 28, caps=(False, False), flip=False); s._up(STEEL); s.lathe(BLACK, [(.012, -.002), (.010, 0), (0, .0005)], 12, caps=(False, False), flip=False); s._up(BLACK)
         return rrect(w, d, r, 4, (cx, cz))
     def _up(s, mat):
         P, N, UV, c = s.parts[(s.node, mat)][-1]; g = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
@@ -98,7 +98,7 @@ class Kit(Model):
         if (g * d).sum() < 0: s.parts[(s.node, mat)][-1] = (P[:, ::-1], -N[:, ::-1], UV[:, ::-1], None if c is None else c[:, ::-1])
     def drape(s, mat, line, x, w, folds=2.2, amp=.006, t=.003, nu=26, nv=22, col=None, seed=0, stripes=None):
         """Cloth hung over something: 'line' is its section (z, y) from the front hem over the top to the back hem; folds deepen away from the top."""
-        rng = np.random.default_rng(seed + 5); L = fillet([(0, p[1], p[0]) for p in line], .012, 5); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]); q = np.linspace(0, d[-1], nu); C = np.stack([np.interp(q, d, L[:, k]) for k in range(3)], 1); top = q[C[:, 1].argmax()]; ph = rng.uniform(0, 6); G = np.zeros((nu, nv, 3))
+        rng = np.random.default_rng(seed + 5); L = fillet([(0, p[1], p[0]) for p in line], .012, 5); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]); tp = np.interp(d, d, d)[L[:, 1].argmax()]; e = min(.03, tp * .3); k_ = max(6, nu // 4); r_ = max(3, round((nu - k_) * tp / d[-1])); q = np.concatenate([np.linspace(0, tp - e, r_, endpoint=False), np.linspace(tp - e, tp + e, k_), np.linspace(tp + e, d[-1], max(2, nu - k_ - r_) + 1)[1:]]); nu = len(q); C = np.stack([np.interp(q, d, L[:, k]) for k in range(3)], 1); top = q[C[:, 1].argmax()]; ph = rng.uniform(0, 6); G = np.zeros((nu, nv, 3))
         for i in range(nu):
             far = abs(q[i] - top) / max(top, d[-1] - top); a = amp * min(1, .25 + 1.0 * far); front = q[i] < top; k = 1 if front else -1; shr = .93 + .07 * far
             for j in range(nv):
@@ -110,7 +110,7 @@ class Kit(Model):
         return G
     def tea_towel(s, x, ybar, z, w=.30, front=.40, back=.26, mat='lib_linen', gap=.010, seed=0, stripes=('#4c6172', ((.030, .010), (.046, .003), (.055, .003)))):
         """Over a horizontal bar at (ybar, z)."""
-        s.drape(mat, [(z + gap, ybar - front), (z + gap, ybar), (z + gap * .75, ybar + gap * .75), (z, ybar + gap), (z - gap * .75, ybar + gap * .75), (z - gap, ybar), (z - gap, ybar - back)], x, w, seed=seed, amp=.0075, nu=40, nv=26, folds=1.7, stripes=stripes)
+        s.drape(mat, [(z + gap, ybar - front), (z + gap, ybar), (z + gap * .75, ybar + gap * .75), (z, ybar + gap), (z - gap * .75, ybar + gap * .75), (z - gap, ybar), (z - gap, ybar - back)], x, w, seed=seed, amp=.0075, nu=30, nv=18, folds=1.7, stripes=stripes)
     # ---- appliances
     def oven_face(s, y0, w=.595, h=.595, z=FRONT, towel=False):
         x = w / 2; yd = y0 + h - .108; k = lambda y: (y - y0) / h
