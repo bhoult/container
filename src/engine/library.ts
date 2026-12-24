@@ -32,13 +32,15 @@ const pending: Promise<unknown>[] = [];
 /** Resolves when every texture asked for so far has arrived. */
 export async function libraryReady() { while (pending.length) await Promise.all(pending.splice(0)); }
 
+/** Models' own materials in other colours, shared by all copies of the model. */
+const tinted = new Map<string, THREE.MeshStandardMaterial>();
 /** Swap the named materials of a loaded model for library ones, applying tints per slot. Works in place on a clone of the model. */
 export function applyLibrary(root: THREE.Object3D, tints: Tints = {}) {
   root.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return; const one = (m0: THREE.Material) => {
       const { kind, slot } = parseMatName(m0.name); const tint = slot ? tints[slot] : undefined;
       if (kind.startsWith('lib_')) return libMaterial(kind.slice(4), tint);
-      if (tint) { const c = m0.clone() as THREE.MeshStandardMaterial; c.color?.set(tint); return c; } return m0;
+      if (tint) { const key = `${m0.uuid}|${tint}`; let c = tinted.get(key); if (!c) { c = m0.clone() as THREE.MeshStandardMaterial; c.color?.set(tint); tinted.set(key, c); } return c; } return m0;
     }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   });
 }

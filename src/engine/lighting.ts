@@ -82,8 +82,8 @@ const maps = /* glsl */`
   #endif
   specOcc = mix( 1.0, specOcc, smoothstep( 0.1, 0.5, material.roughness ) ); // a sharp reflection does not care how much light falls here
   #ifdef PANE
-    { vec3 oN = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ); vec3 rO = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix ); vec3 mid = ( uBoxLo + uBoxHi ) * 0.5; vec3 toMid = ( mid - vWp ) / ( uBoxHi - uBoxLo );
-      radiance += dot( oN * abs( oN ), toMid ) < 0.0 ? textureLod( uSkyEnv, rO, 0.0 ).rgb : ROOM_RADIANCE( geometryNormal, material.roughness ); }
+    { vec3 oN = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ); vec3 rO = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix ); vec3 mid = ( uBoxLo + uBoxHi ) * 0.5; vec3 toMid = ( mid - vWp ) / ( uBoxHi - uBoxLo ), depth = min( vWp - uBoxLo, uBoxHi - vWp ); // a glass door that stands open inside the room has the room on both sides
+      radiance += dot( oN * abs( oN ), toMid ) < 0.0 && min( depth.x, depth.z ) < 0.12 ? textureLod( uSkyEnv, rO, 0.0 ).rgb : ROOM_RADIANCE( geometryNormal, material.roughness ); }
   #else
   radiance += ROOM_RADIANCE( geometryNormal, material.roughness ) * specOcc;
   #endif
