@@ -29,7 +29,7 @@ export const forest: BiomeDef = {
   tweak: 'gWoods(g, s, smoothstep(330., 560., length(p.xz)) * smoothstep(2.4, 1.5, s.rise), vec3(.030, .045, .022));',
   distant: [{ from: 560, to: 5200, spacing: 15, height: [14, 26], color: [0.030, 0.045, 0.022], density: (_x, _z, _h, slope) => slope > 1.1 ? 0.2 : 0.9 }],
   paintNear(_x, _z, out, at) { out[3] = at.path < 0.6 ? 0.75 : 0.15; },
-  way: () => [[-34, 62, 1.5], [-27, 40, 1.5], [-19, 25, 1.5], [-11, 15.5, 1.6], [-5, 12, 1.5]], footpath: 0.6,
+  way: () => [[-150, 330, 1.5], [-96, 215, 1.5], [-54, 118, 1.5], [-34, 62, 1.5], [-27, 40, 1.5], [-19, 25, 1.5], [-11, 15.5, 1.6], [-5, 12, 1.5]], footpath: 0.6,
   scatter: [
     { plants: ['pine_a', 'pine_c', 'pine_d', 'fir_a'], share: [1.6, 1.2, 1.4, 0.5], spacing: 4.9, to: 150, house: 5, path: 2.4, scale: [0.8, 1.12], lean: 1.6, solid: 0.32, crown: true, slope: 1, density: (x, z, p) => 0.9 * closed(x, z, p) * (1 - p.view) * (0.8 + 0.5 * noise(x / 17, z / 17)) },
     { plants: ['fir_a', 'fir_c', 'sapling_d', 'sapling_b'], share: [0.5, 1.8, 1.2, 1], spacing: 5.5, to: 110, house: 5, path: 1.8, scale: [0.7, 1.15], solid: 0.5, crown: true, density: (x, z, p) => 0.42 * smooth(0.15, 0.7, closed(x, z, p)) * (1 - p.view) * smooth(-0.15, 0.3, noise(x / 13 + 9, z / 13)) * 2 },

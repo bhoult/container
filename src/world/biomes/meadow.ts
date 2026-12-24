@@ -30,7 +30,7 @@ export const meadow: BiomeDef = {
       gWoods(g, s, wd, vec3(.045, .062, .024)); }`,
   distant: [{ from: 420, to: 5200, spacing: 17, round: true, height: [9, 17], color: [0.045, 0.062, 0.024], density: (x, z, h, s) => Math.max(0.012, woods(x, z, h, s)) }],
   paintNear(x, z, out, at) { out[1] = tall(x, z, at.house, at.path); out[3] = at.path < 0.4 ? 0.8 : 0; },
-  way: () => [[58, 96, 1.4], [41, 58, 1.4], [27, 35, 1.4], [15, 20, 1.4], [6.5, 13, 1.5]], footpath: 0.6,
+  way: () => [[215, 420, 1.4], [150, 300, 1.4], [92, 178, 1.4], [58, 96, 1.4], [41, 58, 1.4], [27, 35, 1.4], [15, 20, 1.4], [6.5, 13, 1.5]], footpath: 0.6,
   scatter: [
     { plants: ['oak_a', 'oak_b', 'oak_c'], spacing: 30, from: 24, to: 700, house: 15, path: 5, scale: [0.8, 1.2], solid: 0.45, crown: true, density: (x, z, p) => (1 - p.view) * (0.16 + 0.8 * smooth(0.0, 0.35, noise(x / 150, z / 150))) * (z > 12 && Math.abs(x) < 32 ? 0.25 : 1) },
     { plants: ['grass_tall_b', 'grass_tall_a'], share: [1, 0.3], spacing: 0.52, to: 46, house: 1.4, path: 0.25, scale: [0.55, 0.95], lean: 6, cover: true, shadow: false, size: (x, z, p) => 0.5 + 0.55 * tall(x, z, p.house, p.path), density: (x, z, p) => gold(x, z) * tall(x, z, p.house, p.path) * (1 - 0.45 * p.view * smooth(9, 3, p.house)) },
