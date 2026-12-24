@@ -12,7 +12,7 @@ export class TreeShade {
       uniforms: this.u, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendEquation: THREE.AddEquation,
       vertexShader: /* glsl */`attribute vec4 tree; uniform vec2 uSunCot; uniform float uCrown; varying vec2 vQ; varying vec2 vP; void main(){ float L = max(length(uSunCot), 1e-3); vec2 d = -uSunCot / L, s = vec2(-d.y, d.x); vQ = position.xy; vec2 p;
         ${trunk ? 'p = tree.xy + d * (position.x * .5 + .5) * tree.z * .8 * L + s * position.y * .28;' : 'float c = tree.z * mix(uCrown, 1., .5), h = tree.z * (1. - uCrown) * .5; p = tree.xy + d * (c * L + position.x * sqrt(tree.w * tree.w + h * h * L * L)) + s * position.y * tree.w * 1.05;'}
-        vP = p; gl_Position = projectionMatrix * vec4(p.x, -p.y, 0., 1.); }`,
+        vP = p; gl_Position = projectionMatrix * vec4(p, 0., 1.); /* row 0 of the map is the far north, as the ground reads it */ }`,
       fragmentShader: /* glsl */`uniform sampler2D uGNoise; varying vec2 vQ, vP; void main(){ ${trunk ? 'float a = (1. - abs(vQ.y)) * .8 * smoothstep(1., .7, abs(vQ.x));' : 'float n = texture2D(uGNoise, vP / 11.).x * .6 + texture2D(uGNoise, vP / 31.).y * .4; float a = smoothstep(1., .45, length(vQ) + (n - .5) * 1.1) * .86;'} gl_FragColor = vec4(1. - a); }`,
     });
     for (const t of [false, true]) { const m = new THREE.Mesh(this.geo, mat(t)); m.frustumCulled = false; this.scene.add(m); }

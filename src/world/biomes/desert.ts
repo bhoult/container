@@ -34,6 +34,8 @@ export const desert: BiomeDef = {
       vec3 scree = mix(vec3(.40, .215, .135), st, .35), cliff = st * (.62 + .76 * mix(fl.x, f2.y, .45)); float wall = smoothstep(.95, 1.7, s.rise + (fl.y - .5) * .4); vec3 c = mix(scree * (.85 + .3 * s.mid.y), cliff, wall);
       g.albedo = mix(g.albedo, mix(g.albedo, c, steep), far * (1. - g.snow)); float grain = dot(g.albedo, vec3(.33)) / .27; // near ledges: the photographed rock's grain in the beds' colours
       g.albedo = mix(g.albedo, strata(p * vec3(1., 40., 1.), s.fine.x - .5) * clamp(grain, .4, 1.7), smoothstep(.3, .9, s.rise) * .75 * (1. - far) * (1. - s.near.y) * (1. - g.snow));
+      // the drive: fine dust pressed pale by wheels, a darker loose crown between them
+      { float in_ = smoothstep(.25, -.25, s.path + (s.fine.y - .5) * .5 + (s.tiny.x - .5) * .7), rut = smoothstep(.5, .12, abs(s.path + .72 + (s.fine.x - .5) * .3)); g.albedo = mix(g.albedo, vec3(.50, .335, .225) * (.85 + .3 * s.tiny.y), in_ * (.22 + .5 * rut) * (1. - g.snow)); }
       // sage and grass seen from far: a grey-green bloom over the flats
       float scrub = smoothstep(.4, .75, s.mid.x * .5 + s.fine.y * .35 + s.big.y * .3) * smoothstep(70., 260., s.dist) * (1. - steep) * (1. - s.near.y); g.albedo = mix(g.albedo, vec3(.17, .165, .095), scrub * .42 * (1. - g.snow)); }`,
   distant: [{ from: 95, to: 1500, spacing: 5.2, round: true, height: [0.45, 1.5], color: [0.115, 0.125, 0.07], density: (x, z, _h, s) => s > 0.5 ? 0 : 0.75 * smooth(0.36, 0.62, siteNoise.mid(x, z, 0) * 0.5 + siteNoise.big(x, z, 1) * 0.5) * smooth(0, 3, wash.dist(x, z, 5)) }],
