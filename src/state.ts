@@ -31,7 +31,7 @@ export interface Ctx {
 /** How the outside looks right now; moves smoothly from one setting to the next. */
 export interface Conditions { snow: number; wet: number; rain: number; snowfall: number; wind: number; night: number; sunDir: THREE.Vector3; sun: THREE.Color; light: SkyLight; haze: THREE.Color; hazeDensity: number }
 
-/** The land around the house. src/world/world.ts exports `loadWorld(ctx, biome): Promise<WorldLike>`. */
+/** The land around the house. src/world/world.ts exports `loadWorld(ctx, biome, design): Promise<WorldLike>`. */
 export interface WorldLike {
   biome: Biome; group: THREE.Group;
   /** Ground height at a point. Exactly 0 on the pad: everywhere within 15 m of the house footprint's edge, except where water is. */
@@ -40,6 +40,8 @@ export interface WorldLike {
   ground(season: Season): THREE.Color; horizon(season: Season): THREE.Color;
   /** Best compass bearing of the sun for this place at an hour, degrees clockwise from north. */
   sunAzimuth(hour: Hour): number;
+  /** False when this design needs the place built differently (creek and lake exist turned east to west too): the app then loads it again. Absent: the place suits every home. */
+  suits?(design: string | null): Promise<boolean>;
   /** Fit clearings, plants and the ground's contact shadow to a home. */
   setHome(home: Home | null): void;
   /** Called every frame. */

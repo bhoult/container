@@ -13,7 +13,7 @@ import { treeline } from './treeline';
 import { setVegAlphaToCoverage, setVegTime, veg } from './veg-material';
 
 export interface World extends WorldLike { terrain: Terrain; scatter: Scatter; /** Height of the water's surface, -Infinity where dry. */ waterAt(x: number, z: number): number; /** x, z, radius, height of trunks, boulders and big shrubs within 45 m of the house. Valid after setHome. */ obstacles(): Float32Array }
-export async function loadWorld(ctx: Ctx, biome: Biome): Promise<World> {
+export async function loadWorld(ctx: Ctx, biome: Biome, design: string | null = null): Promise<World> {
   const def = await biomes[biome](); const reliefs = await Promise.all((def.reliefs ?? []).map(loadRelief)); const q = () => { const s = settings(ctx); return { lod: s.vegLod, shadow: s.vegShadow, cover: s.groundCover }; };
   setVegAlphaToCoverage(settings(ctx).msaa > 0); const group = new THREE.Group(); group.name = `world:${biome}`; const terrain = await Terrain.create(def, reliefs); const scatter = new Scatter(def, terrain, q()); group.add(terrain.group); const woods = (def.distant ?? []).map(d => treeline(terrain, d, settings(ctx).msaa > 0)); for (const w of woods) group.add(w);
   const parts: BiomeParts = (await def.build?.({ ctx, terrain, scatter, group, reliefs })) || {}; await scatter.prepare(terrain.plot); group.add(scatter.group); const shade = new TreeShade(); Object.assign(terrain.shared.uniforms, shade.uniforms); let level = ctx.quality(), time = 0; const wind = new THREE.Vector2(0.82, 0.57);
