@@ -70,6 +70,18 @@ class Mesh:
         k = cols + 1; i = (np.arange(rows)[:, None] * k + np.arange(cols)[None]).ravel(); f = np.concatenate([np.stack([i, i + 1, i + k + 1], 1), np.stack([i, i + k + 1, i + k], 1)])
         s.add(mat, p.reshape(-1, 3), nn.reshape(-1, 3), uv.reshape(-1, 2), f, lerp(flex[0], flex[1], np.clip(t, 0, 1)).ravel(), phase)
 
+def ribbon(M, mat, cell, P, W=None, up=(0, 1, 0), cols=1, fold=0., flex=(0., 0.), phase=0., flip=False, v=(0., 1.), sz=1.0):
+    """lay an atlas cell along polyline P (foot of the cell at P[0]); W = width in metres (default: the cell's own), fold = how far the edges drop, as a share of the half width"""
+    (u0, v0, u1, v1), (x0, x1, y0, y1) = cell['uv'], cell['m']; P = np.asarray(P, float); n = len(P); T = norm(np.gradient(P, axis=0)); up = np.broadcast_to(np.asarray(up, float), T.shape); X = np.cross(T, up); bad = np.linalg.norm(X, axis=1) < .05; X[bad] = X[~bad].mean(0) if (~bad).any() else V(1, 0, 0); X = norm(X); Z = np.cross(X, T); W = (x1 - x0) * sz if W is None else W
+    a = np.linspace(-.5, .5, cols + 1); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = L / L[-1]; W = np.broadcast_to(np.asarray(W, float), n)
+    p = P[:, None] + X[:, None] * (a[None] * W[:, None])[..., None] - Z[:, None] * (np.abs(a)[None] * W[:, None] * fold)[..., None]; nn = norm(Z[:, None] + X[:, None] * (np.sign(a) * fold)[None, :, None]) * np.ones((n, cols + 1, 1)); uu = lerp(u1, u0, a + .5) if flip else lerp(u0, u1, a + .5); uv = np.stack(np.broadcast_arrays(uu[None], lerp(v0, v1, lerp(v[0], v[1], t))[:, None]), -1)
+    k = cols + 1; i = (np.arange(n - 1)[:, None] * k + np.arange(cols)[None]).ravel(); M.add(mat, p.reshape(-1, 3), nn.reshape(-1, 3), uv.reshape(-1, 2), np.concatenate([np.stack([i, i + 1, i + k + 1], 1), np.stack([i, i + k + 1, i + k], 1)]), np.repeat(lerp(flex[0], flex[1], t ** 1.6), k), phase)
+def low(mesh, H, nup=.75, root=.42, sky0=.35):
+    """shading of small plants: dark at the foot, normals mostly up like the ground they stand on, so that a meadow lights evenly"""
+    mesh.bake()
+    for q in mesh.m.values():
+        y = np.clip(q['p'][:, 1] / H, 0, 1); q['c'][:, 0] *= lerp(root, 1, y ** .65); q['c'][:, 3] = lerp(sky0 * .6, .8, y); o = q['p'] * V(1, 0, 1); o = o / max(1e-6, np.abs(o).max()) * .55; n = np.where((q['n'] * (V(0, 1, 0) + o)).sum(1, keepdims=True) < 0, -q['n'], q['n']); q['n'] = norm(n * (1 - nup) + (V(0, 1, 0) + o) * nup)
+    return mesh
 class Occ:
     """Leaf-area voxels of a plant: ambient occlusion, bent normals and sky exposure for any point of any LOD."""
     def __init__(s, cell=0.35, k=1.0): s.cell, s.k = cell, k

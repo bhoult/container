@@ -50,14 +50,14 @@ u8 = lambda x: np.round(np.clip(x, 0, 1) * 255).astype(np.uint8)
 def compose(name, cells, size):
     rgb = np.zeros((size, size, 3)); a = np.zeros((size, size)); n = np.zeros((size, size, 3)); n[..., 2] = 1; ao = np.ones((size, size)); rects = {}
     for cn, (px, py, w, h, *_) in cells.items():
-        z = np.load(CACHE / name / f'{cn}.npz'); r = (slice(py, py + h), slice(px, px + w)); al = np.clip(z['a'], 0, 1); e = 3; al[:e] *= 0 if cn.startswith('front') else 1; al[-e:] = 0; al[:, :e] = 0; al[:, -e:] = 0
+        z = np.load(CACHE / name / f'{cn}.npz'); r = (slice(py, py + h), slice(px, px + w)); al = np.clip(z['a'], 0, 1); e = max(2, min(h, w) // 64); al[:e] *= 0 if cn.startswith('front') else 1; al[-e * 2:] = 0; al[:, :e] = 0; al[:, -e:] = 0
         rgb[r] = dilate(z['rgb'], al) if al.max() > 0 else 0; k = al[..., None]; n[r] = dilate(z['n'], al); ao[r] = dilate(z['ao'][..., None], al)[..., 0]; a[r] = al; rects[cn] = r
     return rgb, a, n, ao, rects
 def main():
     import sprays
     name = sys.argv[1]; A = sprays.ATLASES[name](); size = A['size']; rgb, a, n, ao, rects = compose(name, A['cells'], size); rgb = rgb * A.get('gain', 1.0)
     n = n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-4); nr = np.concatenate([n[..., :2] * .5 + .5, ao[..., None]], -1)
-    meta = {k: dict(uv=[v[0] / size, v[1] / size, (v[0] + v[2]) / size, (v[1] + v[3]) / size], m=list(v[4]), cover=float((a[rects[k]] > CUT).mean()), avg=[float(x) for x in (rgb[rects[k]] * a[rects[k]][..., None]).sum((0, 1)) / a[rects[k]].sum()]) for k, v in A['cells'].items()}
+    meta = {k: dict(uv=[v[0] / size, (v[1] + min(4, v[3] / 128)) / size, (v[0] + v[2]) / size, (v[1] + v[3] - min(6, v[3] / 64)) / size], m=list(v[4]), cover=float((a[rects[k]] > CUT).mean()), avg=[float(x) for x in (rgb[rects[k]] * a[rects[k]][..., None]).sum((0, 1)) / a[rects[k]].sum()]) for k, v in A['cells'].items()}
     (CACHE / f'{name}.json').write_text(json.dumps(dict(cells=meta))); print({k: (round(m['cover'], 2), [round(x, 3) for x in m['avg']]) for k, m in meta.items()})
     bg = np.array([.35, .45, .6]); pv = enc(np.clip(rgb * ao[..., None] * 2.2, 0, 1)) * a[..., None] + bg * (1 - a[..., None]); Image.fromarray(u8(pv)[::-1]).resize((1024, 1024), Image.LANCZOS).save(f'shots/veg/atlas_{name}.png')
     if '--preview' in sys.argv: return

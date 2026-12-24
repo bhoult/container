@@ -33,10 +33,15 @@ vec3 vegWind(vec3 o, vec3 p, float y, float flex, float phase){
 export const VEG_WIND = WIND;
 /** What each InstancedMesh of a VegField is (mesh.userData.veg): level = index in the view list (the impostor is lods.length), part = index in that level's parts, shadow = drawn in shadow passes only. */
 export interface VegTag { plant: Plant; level: number; part: number; shadow: boolean }
+const WPARS = /* glsl */`
+#ifdef VEG_WINTER
+uniform vec2 uWinter; uniform float uSnow; // share of the height lost under snow, how far green turns to straw
+#endif`;
 const VPARS = /* glsl */`
 #include <common>
 ${WIND}
 attribute vec4 color; uniform vec4 uFade; uniform vec3 uVegCam;
+${WPARS}
 varying vec4 vVeg; varying vec3 vVegW; varying vec4 vVegI; // I: hash, height above foot, fade out, fade in`;
 // wind goes in after begin_vertex, turned back into the instance's own axes, so that every later chunk (shadows, fog, light probes) sees the moved point
 const VMOVE = /* glsl */`
@@ -49,6 +54,9 @@ mat4 vim = modelMatrix;
 vec3 vO = vim[3].xyz, vP = (vim * vec4(transformed, 1.)).xyz; float vY = vP.y - vO.y, vS2 = dot(vim[0].xyz, vim[0].xyz);
 #ifdef VEG_MOVES
 vec3 vD = vegWind(vO, vP, vY, color.g, color.b); vP += vD; transformed += (vD * mat3(vim)) / vS2;
+#endif
+#ifdef VEG_WINTER
+float vW = fract(sin(dot(vO.xz, vec2(17.1, 91.7))) * 24634.6) * .25 + .15; vW = 1. - uWinter.x * smoothstep(vW, vW + .25, uSnow); transformed *= vW; vP = mix(vO, vP, vW); // snow buries low plants
 #endif`;
 const VOUT = /* glsl */`
 vVeg = color; vVegW = vP; { float d = distance(vO, uVegCam); vVegI = vec4(fract(sin(dot(vO.xz, vec2(41.3, 289.1))) * 45758.5), vY, uFade.z >= uFade.w ? 0. : smoothstep(uFade.z, uFade.w, d), uFade.x >= uFade.y ? 1. : smoothstep(uFade.x, uFade.y, d)); }`;
@@ -92,23 +100,27 @@ type Uni = Record<string, { value: unknown }>;
 interface VegMat extends THREE.MeshStandardMaterial { depth?: THREE.Material; fade: THREE.Vector4 }
 const chain = (m: THREE.Material, key: string, f: (s: THREE.WebGLProgramParametersWithUniforms) => void) => { m.onBeforeCompile = f; m.customProgramCacheKey = () => key; };
 /** The depth material a caster needs so that its shadow moves and is cut out like itself. */
-function depthFor(map: THREE.Texture | null, cut: number, moves: boolean, side: THREE.Side) {
-  const d = new THREE.MeshDepthMaterial({ map, alphaTest: map ? cut : 0, side }); if (moves) d.defines = { VEG_MOVES: '' };
-  chain(d, `vegdepth${moves}${!!map}`, s => { Object.assign(s.uniforms, { uTime: veg.uTime, uWind: veg.uWind }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND}\nattribute vec4 color;`).replace('#include <begin_vertex>', VMOVE); });
+function depthFor(map: THREE.Texture | null, cut: number, moves: boolean, side: THREE.Side, winter?: THREE.Vector2) {
+  const d = new THREE.MeshDepthMaterial({ map, alphaTest: map ? cut : 0, side }); d.defines = { ...(moves ? { VEG_MOVES: '' } : {}), ...(winter ? { VEG_WINTER: '' } : {}) };
+  chain(d, `vegdepth${moves}${!!map}${!!winter}`, s => { Object.assign(s.uniforms, { uTime: veg.uTime, uWind: veg.uWind, uSnow: veg.uSnow, uWinter: { value: winter ?? null } }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND}\n${WPARS}\nattribute vec4 color;`).replace('#include <begin_vertex>', VMOVE); });
   return d;
 }
-export interface LeafOpts { cut?: number; trans?: number; normal?: number; rough?: number; tint?: THREE.Vector4; a2c?: boolean; moves?: boolean; /** cards closer to edge-on than this (cosine) fade out */ edge?: number }
+export interface LeafOpts { cut?: number; trans?: number; normal?: number; rough?: number; tint?: THREE.Vector4; a2c?: boolean; moves?: boolean; /** cards closer to edge-on than this (cosine) fade out */ edge?: number; /** under snow: share of the height that disappears, share of the green that turns to straw */ winter?: THREE.Vector2 }
 /** Foliage cards: `map` = colour + alpha, `nrm` = normal xy + ambient occlusion. Vertex normals are bent outwards, so both faces use them as they are. */
 export function leafMaterial(map: THREE.Texture, nrm: THREE.Texture, o: LeafOpts = {}): VegMat {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: o.cut ?? 0.38 }) as VegMat; useA2C(m, o.a2c ?? true); m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_leaf'; if (o.moves !== false) m.defines = { ...m.defines, VEG_MOVES: '' };
-  const u: Uni = { ...veg, uFade: { value: m.fade }, uEdge: { value: o.edge ?? 0.3 }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.22) }, uLeaf: { value: new THREE.Vector4(o.trans ?? 0.55, o.normal ?? 0.9, o.rough ?? 0.62, 0.3) } };
-  chain(m, `vegleaf${o.moves !== false}`, s => {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: o.cut ?? 0.38 }) as VegMat; useA2C(m, o.a2c ?? true); m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_leaf'; if (o.moves !== false) m.defines = { ...m.defines, VEG_MOVES: '' }; if (o.winter) m.defines = { ...m.defines, VEG_WINTER: '' };
+  const u: Uni = { ...veg, uFade: { value: m.fade }, uEdge: { value: o.edge ?? 0.3 }, uWinter: { value: o.winter ?? null }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.22) }, uLeaf: { value: new THREE.Vector4(o.trans ?? 0.55, o.normal ?? 0.9, o.rough ?? 0.62, 0.3) } };
+  chain(m, `vegleaf${o.moves !== false}${!!o.winter}`, s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VPARS).replace('#include <begin_vertex>', VMOVE).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uEdge;\n' + FPARS + SNOW).replace('#include <lights_physical_pars_fragment>', FLIGHT)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uEdge;\n#ifdef VEG_WINTER\nuniform vec2 uWinter;\n#endif\n' + FPARS + SNOW).replace('#include <lights_physical_pars_fragment>', FLIGHT)
       .replace('#include <map_fragment>', /* glsl */`
         vec4 tx = texture2D(map, vMapUv, -1.); vec3 nx = texture2D(uNrm, vMapUv, -.5).xyz; float hv = vVegI.x, h2 = fract(hv * 7.31 + vVeg.b * .35);
-        vec3 leafC = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2); diffuseColor = vec4(leafC, tx.a);
+        vec3 leafC = tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2);
+        #ifdef VEG_WINTER
+        leafC = mix(leafC, dot(leafC, vec3(.3, .6, .1)) * vec3(1.75, 1.32, .72), uWinter.y * smoothstep(.12, .5, uSnow));
+        #endif
+        diffuseColor = vec4(leafC, tx.a);
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vMapUv), s1 = dFdy(vMapUv); vec3 N0 = normalize(vNormal), gN = normalize(cross(q0, q1)); vec3 Tv = q0 * s1.y - q1 * s0.y, Bv = q1 * s0.x - q0 * s1.x; float tl = inversesqrt(max(max(dot(Tv, Tv), dot(Bv, Bv)), 1e-20)) * sign(s0.x * s1.y - s1.x * s0.y);
         vec2 nd = (nx.xy * 2. - 1.) * uLeaf.y; vec3 vegN = normalize(N0 * sqrt(max(1. - dot(nd, nd), .1)) + (Tv * nd.x + Bv * nd.y) * tl);
         vec3 wN = inverseTransformDirection(vegN, viewMatrix), wG = inverseTransformDirection(gN, viewMatrix); vegAO = vVeg.r * mix(.55, 1., nx.z); 
@@ -120,14 +132,14 @@ export function leafMaterial(map: THREE.Texture, nrm: THREE.Texture, o: LeafOpts
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(mix(vegN, normalize(vegN + (viewMatrix * vec4(0., 1., 0., 0.)).xyz * .6), vegSnow)); vec3 nonPerturbedNormal = normal;').replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', FAO);
   });
-  m.depth = depthFor(map, 0.35, o.moves !== false, THREE.DoubleSide); return m;
+  m.depth = depthFor(map, 0.35, o.moves !== false, THREE.DoubleSide, o.winter); return m;
 }
-export interface SolidOpts { rough?: number; tint?: THREE.Vector4; moves?: boolean; normal?: number; snowBias?: number; rock?: boolean; trans?: number; vertexColor?: boolean }
+export interface SolidOpts { winter?: THREE.Vector2; rough?: number; tint?: THREE.Vector4; moves?: boolean; normal?: number; snowBias?: number; rock?: boolean; trans?: number; vertexColor?: boolean }
 /** Bark, wood, rock and stone: opaque, own texture pair (`nrm` = normal xy + ambient occlusion). */
 export function solidMaterial(map: THREE.Texture | null, nrm: THREE.Texture | null, o: SolidOpts = {}): VegMat {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }) as VegMat; m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_solid'; if (o.moves) m.defines = { ...m.defines, VEG_MOVES: '' };
-  const u: Uni = { ...veg, uFade: { value: m.fade }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.15) }, uLeaf: { value: new THREE.Vector4(0, o.normal ?? 1, o.rough ?? 0.9, o.snowBias ?? 0) } };
-  chain(m, `vegsolid${!!o.moves}`, s => {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }) as VegMat; m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_solid'; if (o.moves) m.defines = { ...m.defines, VEG_MOVES: '' }; if (o.winter) m.defines = { ...m.defines, VEG_WINTER: '' };
+  const u: Uni = { ...veg, uFade: { value: m.fade }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.15) }, uWinter: { value: o.winter ?? null }, uLeaf: { value: new THREE.Vector4(0, o.normal ?? 1, o.rough ?? 0.9, o.snowBias ?? 0) } };
+  chain(m, `vegsolid${!!o.moves}${!!o.winter}`, s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VPARS).replace('#include <begin_vertex>', VMOVE).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', FPARS + SNOW)
@@ -141,7 +153,7 @@ export function solidMaterial(map: THREE.Texture | null, nrm: THREE.Texture | nu
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(mix(vegN, N0, vegSnow * .7)); vec3 nonPerturbedNormal = normal;').replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', FAO);
   });
-  m.depth = depthFor(null, 0, !!o.moves, THREE.FrontSide); return m;
+  m.depth = depthFor(null, 0, !!o.moves, THREE.FrontSide, o.winter); return m;
 }
 export interface ImpMeta { w: number; h: number; y: number; az: number; el: number[] }
 /** Far trees: one quad that shows the two nearest of the photographed views, lit with their stored normals. color = albedo + alpha, nrm = object normal + ambient occlusion. */
@@ -180,7 +192,7 @@ export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpM
 }
 
 // ---------------------------------------------------------------- loading
-export interface PlantMeta { name: string; kind: string; lod: [number, number, number]; far: number; height: number; radius: number; biomes: string[]; tris?: number[]; materials?: string[]; imp?: ImpMeta; mat?: Record<string, LeafOpts & SolidOpts & { rgb?: number[] }> }
+export interface PlantMeta { name: string; kind: string; lod: [number, number, number]; far: number; height: number; radius: number; biomes: string[]; tris?: number[]; materials?: string[]; imp?: ImpMeta; winter?: [number, number]; mat?: Record<string, LeafOpts & SolidOpts & { rgb?: number[] }> }
 export interface PlantPart { geometry: THREE.BufferGeometry; material: VegMat; depth: THREE.Material | null }
 export interface Plant { name: string; meta: PlantMeta; lods: PlantPart[][]; imp: PlantPart[] | null }
 let index: Promise<Record<string, PlantMeta>> | undefined; const plants = new Map<string, Promise<Plant>>(); let a2c = true;
@@ -189,8 +201,11 @@ export const vegIndex = () => index ??= fetch(asset('veg/index.json')).then(r =>
 /** Call before loading when the scene is rendered without MSAA: edges are then cut hard instead of using alpha to coverage. */
 export const setVegAlphaToCoverage = (on: boolean) => { a2c = on; };
 const quad = (() => { let g: THREE.BufferGeometry | undefined; return () => { if (!g) { g = new THREE.PlaneGeometry(1, 1); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(16).fill(1), 4)); } return g; }; })();
-async function matFor(name: string, meta: PlantMeta): Promise<VegMat> {
-  const n = name.replace(/\.\d+$/, ''); const base = n.replace(/^veg_(leaf_)?/, ''); const o = { ...(meta.mat?.[n] || {}) } as LeafOpts & SolidOpts & { rgb?: number[] }; if (o.rgb) o.tint = new THREE.Vector4(o.rgb[0], o.rgb[1], o.rgb[2], o.rgb[3] ?? 0.2);
+const WINTER: Record<string, [number, number]> = { fern: [1, .5], flower: [1, .5], litter: [1, 0], grass: [.4, .85] };
+// far levels keep fewer shadows inside the crown, so they are drawn a little darker to match
+const GAIN = [1, 1, .86, .82];
+async function matFor(name: string, meta: PlantMeta, level: number): Promise<VegMat> {
+  const n = name.replace(/\.\d+$/, ''); const base = n.replace(/^veg_(leaf_)?/, ''); const o = { ...(meta.mat?.[n] || {}) } as LeafOpts & SolidOpts & { rgb?: number[] }; if (o.rgb) o.tint = new THREE.Vector4(o.rgb[0], o.rgb[1], o.rgb[2], o.rgb[3] ?? 0.2); const w = meta.winter ?? WINTER[meta.kind]; if (w && (w[0] || w[1])) o.winter = new THREE.Vector2(w[0], w[1]); const g = meta.kind === 'tree' || meta.kind === 'sapling' ? GAIN[level] : 1; if (g !== 1 && n.startsWith('veg_leaf_')) { o.tint = (o.tint ?? new THREE.Vector4(1, 1, 1, .22)).clone(); o.tint.x *= g; o.tint.y *= g; o.tint.z *= g; }
   const [c, r] = await Promise.all([loadKTX2(`veg/tex/${base}_color.ktx2`), loadKTX2(`veg/tex/${base}_nrm.ktx2`)]);
   if (n.startsWith('veg_leaf_')) return leafMaterial(c, r, { a2c, ...o }); return solidMaterial(c, r, { moves: n.startsWith('veg_bark_'), ...o });
 }
@@ -201,9 +216,9 @@ export function loadPlant(name: string): Promise<Plant> {
     const meta = (await vegIndex())[name]; if (!meta) throw new Error(`no plant "${name}"`); const g = await loadGLB(`veg/${name}.glb`); g.scene.updateMatrixWorld(true); const lods: PlantPart[][] = [];
     for (let k = 0; k < 4; k++) {
       const parts: THREE.Mesh[] = []; g.scene.traverse(o => { if (o instanceof THREE.Mesh) { let q: THREE.Object3D | null = o; while (q && !/^LOD\d/.test(q.name)) q = q.parent; if (q?.name.startsWith(`LOD${k}`)) parts.push(o); } }); if (!parts.length) break;
-      lods.push(await Promise.all(parts.map(async o => { const material = await matFor((o.material as THREE.Material).name, meta); return { geometry: o.geometry as THREE.BufferGeometry, material, depth: material.depth ?? null }; })));
+      lods.push(await Promise.all(parts.map(async o => { const material = await matFor((o.material as THREE.Material).name, meta, k); return { geometry: o.geometry as THREE.BufferGeometry, material, depth: material.depth ?? null }; })));
     }
-    let imp: PlantPart[] | null = null; if (meta.imp) { const [c, r] = await Promise.all([loadKTX2(`veg/tex/imp_${name}_color.ktx2`), loadKTX2(`veg/tex/imp_${name}_nrm.ktx2`)]); for (const t of [c, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 2; } imp = [{ geometry: quad(), material: impostorMaterial(c, r, meta.imp, { a2c, trans: (Object.values(meta.mat ?? {}) as LeafOpts[]).find(x => x.trans !== undefined)?.trans }), depth: null }]; }
+    let imp: PlantPart[] | null = null; if (meta.imp) { const [c, r] = await Promise.all([loadKTX2(`veg/tex/imp_${name}_color.ktx2`), loadKTX2(`veg/tex/imp_${name}_nrm.ktx2`)]); for (const t of [c, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 2; } imp = [{ geometry: quad(), material: impostorMaterial(c, r, meta.imp, { a2c, tint: new THREE.Vector4(GAIN[3], GAIN[3], GAIN[3], .22), trans: (Object.values(meta.mat ?? {}) as LeafOpts[]).find(x => x.trans !== undefined)?.trans }), depth: null }]; }
     const pl: Plant = { name, meta, lods, imp }; setLodRanges(pl, 1); return pl;
   })(); plants.set(name, p); return p;
 }

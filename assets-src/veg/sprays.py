@@ -114,3 +114,4 @@ def fir_atlas():
     c['side0'] = (1024, 1024, 512, 1024, (-.36, .12, -.02, 1.16), lambda: fir_curtain(np.random.default_rng(70))); c['side1'] = (1536, 1024, 512, 1024, (-.36, .12, -.02, 1.16), lambda: fir_curtain(np.random.default_rng(71), n=26))
     c['spray3'] = (1536, 0, 512, 512, (-.24, .24, -.02, .46), lambda: fir_spray(np.random.default_rng(80), .43, ratio=.5, sub=False)); c['dead'] = (1536, 512, 512, 512, (-.45, .45, -.02, .88), lambda: dead_branch(np.random.default_rng(81), .85, 12, 2, .007)); return dict(size=2048, cells=c)
 ATLASES = dict(pine=pine_atlas, fir=fir_atlas)
+import sprays2; ATLASES.update(sprays2.ATLASES)
