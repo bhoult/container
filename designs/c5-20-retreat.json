@@ -60,7 +60,7 @@
   {"id":"dms","name":"Bathing deck","type":"deck","c":"M","rect":[4.638,-8.1,6.3,0.458],"outdoor":true},
   {"id":"sunny","name":"Sun deck","type":"deck","c":"M","rect":[2.2,0.458,6.3,3.058],"outdoor":true},
   {"id":"cool","name":"Cooling deck","type":"deck","c":"S","rect":[6.3,-2.342,8.738,0.95],"outdoor":true},
-  {"id":"front","name":"Pergola terrace","type":"deck","c":"L","rect":[-6.162,3.058,3.3,5.958],"outdoor":true}
+  {"id":"front","name":"Pergola terrace","type":"deck","c":"L","rect":[-6.162,3.058,3.65,5.958],"outdoor":true}
  ],
  "items": [
   {"m":"shower_80x80","p":[-8.08,0,-0.1],"on":"bath2"},{"m":"toilet_wall","p":[-7.27,0,-0.1],"on":"bath2"},{"m":"basin_corner_40","p":[-6.64,0,-0.1],"on":"bath2"},{"m":"mirror_arch","p":[-6.64,1.03,-0.1],"on":"bath2"},
@@ -89,8 +89,8 @@
   {"m":"planter_square","p":[5.038,0,-5.2],"on":"dms"},{"m":"bench_out","p":[4.988,0,-2.6],"r":90,"on":"dms"},
   {"m":"lounge_chair_out","p":[3.0,0,1.75],"r":15,"on":"sunny"},{"m":"lounge_chair_out","p":[4.4,0,1.75],"r":-15,"on":"sunny"},{"m":"lantern_out","p":[3.7,0,1.6],"on":"sunny"},
   {"m":"sun_lounger","p":[8.088,0,-0.95],"on":"cool"},{"m":"sun_lounger","p":[7.088,0,-0.95],"on":"cool"},
-  {"m":"pergola_300x240","p":[-4.582,0,4.558],"on":"front"},{"m":"pergola_300x240","p":[-1.502,0,4.558],"on":"front"},{"m":"pergola_300x240","p":[1.578,0,4.558],"on":"front"},{"m":"dining_set_out","p":[1.438,0,4.558],"r":90,"on":"front"},
-  {"m":"sofa_out_200","p":[-2.162,0,5.408],"r":180,"on":"front"},{"m":"coffee_table_out","p":[-2.162,0,4.358],"on":"front"},{"m":"lounge_chair_out","p":[-3.612,0,4.458],"r":90,"on":"front"},
+  {"m":"pergola_300x240","p":[-4.132,0,4.558],"on":"front"},{"m":"pergola_300x240","p":[-1.052,0,4.558],"on":"front"},{"m":"pergola_300x240","p":[2.028,0,4.558],"on":"front"},{"m":"dining_set_out","p":[1.938,0,4.558],"r":90,"on":"front"},
+  {"m":"sofa_out_200","p":[-1.762,0,5.408],"r":180,"on":"front"},{"m":"coffee_table_out","p":[-1.762,0,4.358],"on":"front"},{"m":"lounge_chair_out","p":[-3.212,0,4.458],"r":90,"on":"front"},
   {"m":"doormat","p":[-1.082,0,-3.4],"r":180,"on":"stoop"},{"m":"light_wall_out","p":[-0.362,1.7,-3.0],"r":180,"on":"stoop"},{"m":"firepit_stone","p":[5.7,0,5.6],"on":"ground"},{"m":"adirondack","p":[4.5,0,6.6],"r":140,"on":"ground"},
   {"m":"adirondack","p":[6.4,0,7.0],"r":-160,"on":"ground"},{"m":"adirondack","p":[7.2,0,5.2],"r":-80,"on":"ground"},{"m":"heat_pump","p":[-3.1,0,-3.6],"r":180,"on":"ground"},{"m":"rain_barrel","p":[9.188,0,-7.7],"r":90,"on":"ground"},
   {"m":"firewood_stack_200","p":[9.238,0,-4.2],"r":90,"on":"ground"},{"m":"canoe_rack","p":[-6.9,0,8.4],"r":8,"on":"ground"}
@@ -100,7 +100,7 @@
   {"rect":[0.576,-2.9,2.2,3.058],"y":0.6,"steps":["north"],"boards":"x"},
   {"rect":[-1.762,-4.3,-0.162,-3.0],"y":0.6,"steps":["north"],"boards":"z"},
   {"rect":[4.638,-8.1,6.3,0.458],"y":0.6,"steps":["north"],"boards":"x"},
-  {"rect":[-6.162,3.058,3.3,5.958],"y":0.6,"steps":["south"],"boards":"x"},
+  {"rect":[-6.162,3.058,3.65,5.958],"y":0.6,"steps":["south"],"boards":"x"},
   {"rect":[2.2,0.458,6.3,3.058],"y":0.6,"steps":["south"],"boards":"x"},
   {"rect":[6.3,-2.342,8.738,0.95],"y":0.6,"steps":["south"],"boards":"x"}
  ],
