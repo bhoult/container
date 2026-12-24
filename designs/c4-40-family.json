@@ -9,9 +9,9 @@
  "palette": {"shell": "#27394a", "trim": "#17191b", "wall": {"set": "plaster", "tint": "#f1ece2"}, "floor": {"set": "floor_oak"}, "ceiling": {"set": "plaster", "tint": "#f6f3ec"}, "item_tints": {"k_": {"a": "#31485a", "b": "#eae6dd", "c": "#b48a4e"}, "sofa_": {"a": "#d9d0c0", "b": "#c4892f", "c": "#efe8da"}, "armchair_": {"a": "#31485a", "b": "#c4892f"}, "bed_": {"a": "#e9e3d7", "b": "#f4f0e8", "c": "#c4892f"}, "dining_chair": {"a": "#31485a"}, "towel": {"c": "#c4892f"}, "bath_mat": {"c": "#d9d0c0"}, "cushion": {"a": "#c4892f"}}},
  "containers": [
   {"id":"A","size":40,"x":-6.096,"z":0,"y":0.45,"dir":"x","clad":[{"side":"south","set":"cedar_clad"}]},
-  {"id":"B","size":40,"x":-6.096,"z":-2.438,"y":0.45,"dir":"x"},
+  {"id":"B","size":40,"x":-6.096,"z":-2.438,"y":0.45,"dir":"x","clad":[{"side":"north","set":"cedar_clad","span":[-2.86,0.6]}]},
   {"id":"C","size":40,"x":-6.096,"z":0,"y":3.346,"dir":"x"},
-  {"id":"D","size":40,"x":-6.096,"z":-2.438,"y":3.346,"dir":"x"}
+  {"id":"D","size":40,"x":-6.096,"z":-2.438,"y":3.346,"dir":"x","clad":[{"side":"north","set":"cedar_clad","span":[-2.86,0.6]}]}
  ],
  "openings": [
   {"c":"A","side":"south","type":"door","span":[-4.2,-3.25],"head":2.15,"entry":true,"canopy":true},
@@ -96,7 +96,7 @@
   {"m":"dining_chair_a","p":[2.62,0,-1.36],"r":-90,"on":"dining"},{"m":"pendant_linear_120","p":[1.62,0,-1.36],"on":"dining"},{"m":"vase_a","p":[1.35,0.74,-1.36],"on":"dining"},{"m":"bowl_a","p":[1.9,0.74,-1.33],"on":"dining"},
   {"m":"armchair_b","p":[1.45,0,1.6],"r":150,"on":"dining"},{"m":"side_table_b","p":[1.98,0,2.05],"on":"dining"},{"m":"floor_lamp_a","p":[0.78,0,2.05],"on":"dining"},{"m":"plant_mid_a","p":[2.6,0,1.98],"on":"dining"},
   {"m":"books_stack_a","p":[1.98,0.46,2.05],"r":30,"on":"dining"},{"m":"basket_a","p":[0.75,0,1.45],"on":"dining"},{"m":"ceiling_disc","p":[1.6,0,1.22],"on":"dining"},
-  {"m":"fireplace_stone_140","p":[5.744,0,0],"r":-90,"s":[1,0.955,1],"on":"living"},{"m":"sofa_240","p":[4.14,0,-1.825],"on":"living"},{"m":"rug_200x300","p":[4.1,0,-0.1],"r":90,"on":"living"},{"m":"coffee_table_b","p":[3.95,0,-0.35],"r":90,"on":"living"},
+  {"m":"fireplace_stone_140","p":[5.744,0,0],"r":-90,"s":[1,0.955,1],"on":"living"},{"m":"sofa_240","p":[4.14,0,-1.842],"on":"living"},{"m":"rug_200x300","p":[4.1,0,-0.1],"r":90,"on":"living"},{"m":"coffee_table_b","p":[3.95,0,-0.35],"r":90,"on":"living"},
   {"m":"armchair_a","p":[3.35,0,1.2],"r":165,"on":"living"},{"m":"armchair_a","p":[4.4,0,1.2],"r":195,"on":"living"},{"m":"floor_lamp_b","p":[5.72,0,-2.0],"on":"living"},{"m":"side_table_a","p":[5.7,0,-1.55],"on":"living"},
   {"m":"log_basket","p":[5.35,0,1.0],"r":-90,"on":"living"},{"m":"basket_blankets","p":[5.35,0,-1.05],"on":"living"},{"m":"tray_set","p":[3.95,0.38,-0.55],"r":90,"on":"living"},{"m":"books_stack_b","p":[3.95,0.38,-0.1],"r":20,"on":"living"},
   {"m":"pouf","p":[4.65,0,0.1],"on":"living"},{"m":"candles","p":[5.37,1.42,0.35],"r":-90,"on":"living"},{"m":"vase_c","p":[5.37,1.42,-0.4],"on":"living"},{"m":"curtain_pair_240","p":[4.35,2.35,2.338],"r":180,"on":"living"},
