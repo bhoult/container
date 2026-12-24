@@ -29,7 +29,7 @@ export class Glow {
   }
   /** Follow the lamps; embers follow the fire and its flicker. */
   update(fire: number, flicker: number) {
-    for (const p of this.parts) { const l = (p.room ?? this.outside).value; p.m.emissiveIntensity = p.kind === 'embers' ? p.base * fire * (0.6 + 0.4 * flicker) : p.kind === 'signal' ? p.base : p.kind === 'screen' ? p.base * Math.max(0, l - 0.5) * 2 : p.base * l; }
+    for (const p of this.parts) { const l = (p.room ?? this.outside).value; p.m.emissiveIntensity = p.kind === 'embers' ? p.base * fire * (0.6 + 0.4 * flicker) : p.kind === 'signal' ? p.base : p.kind === 'screen' ? p.base * Math.min(1, Math.max(0, l - 0.5) * 2) : p.base * l; }
   }
   dispose() { this.parts.length = 0; this.made.clear(); }
 }

@@ -62,7 +62,7 @@ export class Home {
       this.spots.push(lamps.map(l => { const half = l.cone * Math.PI / 180, solid = l.cone > 0 ? 2 * Math.PI * (1 - Math.cos(half)) * 1.25 : 4 * Math.PI, k = kelvin(l.k); return new THREE.Vector3(k.r, k.g, k.b).multiplyScalar(l.lm * LUX / solid); }));
     });
   }
-  private spots: THREE.Vector3[][] = []; private shaded = new Set<number>();
+  private spots: THREE.Vector3[][] = []; /** per room: how much the fire's light is raised to balance the last daylight at dusk (gi.rs) */ private hearth: number[] = []; private shaded = new Set<number>();
   private bases = new Map<string, THREE.Material>();
   /** Library or glass material by name for the generated structure. */
   private material(name: string, tint: string | null, mode: Mode, room: number, weather: boolean) { let base = this.bases.get(name); if (!base) { const g = glassMaterial(name, true); if (g) this.bases.set(name, base = g); } return lit(base ?? libMaterial(name.replace(/^lib_/, ''), tint ?? undefined), mode, this.rooms[room], { weather }); }
@@ -131,7 +131,7 @@ export class Home {
     // fire: burns up slowly; flames are as bright as a camera set for the room would like them
     this.fireAim = L.fire; this.fire.on.value += (this.fireAim - this.fire.on.value) * (this.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); shared.flicker.value = flicker(shared.time.value); const g = Math.min(1.2, Math.max(0.03, room * 9)); this.fire.glow.value += (g - this.fire.glow.value) * (this.fresh ? 1 : ease); for (const f of this.fires) if (f.mesh) f.mesh.visible = this.fire.on.value > 0.004;
     this.smokeLight.value.copy(L.sky[0]).add(L.sky[3]).multiplyScalar(0.4).add(this.sunTint.copy(L.sun).multiplyScalar(0.06)); this.wind.value.set(0.25 + 0.9 * c.wind, 0.12 + 0.3 * c.wind);
-    this.glow.update(this.fire.on.value, shared.flicker.value); this.rooms.forEach((r, i) => this.spots[i].forEach((s, k) => r.spotI.value[k].copy(s).multiplyScalar(k < r.fireN.value ? this.fire.on.value : r.lamp.value)));
+    this.glow.update(this.fire.on.value, shared.flicker.value); this.rooms.forEach((r, i) => this.spots[i].forEach((s, k) => r.spotI.value[k].copy(s).multiplyScalar(k < r.fireN.value ? this.fire.on.value * (this.hearth[i] ?? 1) : r.lamp.value)));
     for (const s of this.spinners) { const run = c.snow < 0.5 && c.night < 0.9 ? 2.6 : 0; s.v += (run - s.v) * (1 - Math.exp(-dt * 0.6)); s.o.rotation.y -= s.v * dt; } this.breeze.value += (breeze * (0.35 + 1.2 * c.wind) - this.breeze.value) * (1 - Math.exp(-dt * 0.8));
     if (this.ctx) this.mirrors.scale = this.ctx.state.wire ? 0 : settings(this.ctx).mirror; this.mirrors.update(camera); this.fresh = false;
   }
@@ -150,7 +150,7 @@ export class Home {
   async relight(s: SkyLight) {
     this.lampsOut.value = s.lamps; shared.lm.value = this.lmTex; shared.lmFire.value = this.fireTex; if (!this.hasLight) return; if (this.busy) { this.next = s; return; } this.busy = true;
     const a = new Float32Array(27); s.sky.forEach((c, i) => a.set([c.r, c.g, c.b], i * 3)); a.set(s.sunDir.toArray(), 18); a.set([s.sun.r, s.sun.g, s.sun.b], 21); a[24] = s.lamps; a[25] = s.fire; a[26] = s.auto ? 1 : 0; const r = await this.ask({ type: 'light', sky: a }); this.busy = false;
-    if (r.type === 'light') { this.lightMs = r.ms; (this.lmTex.image as any).data = r.map; this.lmTex.needsUpdate = true; (this.fireTex.image as any).data = r.fire; this.fireTex.needsUpdate = true; this.rooms.forEach((q, i) => { q.lamp.value = r.rooms[i]; }); this.volumes(r.vol); } if (this.next) { const n = this.next; this.next = undefined; await this.relight(n); }
+    if (r.type === 'light') { this.lightMs = r.ms; (this.lmTex.image as any).data = r.map; this.lmTex.needsUpdate = true; (this.fireTex.image as any).data = r.fire; this.fireTex.needsUpdate = true; this.rooms.forEach((q, i) => { q.lamp.value = r.rooms[i]; this.hearth[i] = s.fire > 0.01 ? r.rooms[this.rooms.length + i] / s.fire : 1; }); this.volumes(r.vol); } if (this.next) { const n = this.next; this.next = undefined; await this.relight(n); }
   }
   private volumes(v: Uint16Array) {
     let base = 0; const f = THREE.DataUtils.fromHalfFloat;

@@ -28,8 +28,8 @@ impl Home {
     pub fn relight(&mut self, s: &[f32]) -> bool { let v = |i: usize| Vec3::new(s[i], s[i + 1], s[i + 2]); let sky = gi::Sky { c: std::array::from_fn(|i| v(i * 3)), sun_dir: v(18).normalize_or(Vec3::Y), sun: v(21), lamps: s[24], fire: s[25], auto: s.get(26).is_some_and(|v| *v > 0.5) }; match &mut self.light { Some(l) => { l.solve(&self.h, &sky); true } None => false } }
     pub fn map(&self) -> Vec<u16> { self.light.as_ref().map_or(vec![], |l| l.map.clone()) }
     pub fn fire_map(&self) -> Vec<u16> { self.light.as_ref().map_or(vec![], |l| l.fire_map.clone()) }
-    /// Per room: how bright its lamps are (0 to 1), then how much daylight there is (mean irradiance).
-    pub fn rooms(&self) -> Vec<f32> { self.light.as_ref().map_or(vec![], |l| l.room_lamps.iter().chain(&l.room_day).copied().collect()) }
+    /// Per room: how bright its lamps are (0 to 1, more at dusk), then its fire, then how much daylight there is (mean irradiance).
+    pub fn rooms(&self) -> Vec<f32> { self.light.as_ref().map_or(vec![], |l| l.room_lamps.iter().chain(&l.room_fire).chain(&l.room_day).copied().collect()) }
     /// Light volumes of all rooms in a row: 12 half floats per probe (r, g, b, each with 4 SH terms).
     pub fn volumes(&self) -> Vec<u16> { self.light.as_ref().map_or(vec![], |l| l.vol.clone()) }
 }
