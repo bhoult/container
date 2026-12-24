@@ -26,7 +26,7 @@ export const meadow: BiomeDef = {
       // under and between the long grass it is dark; seen from afar the grass itself is the ground, with paler seed heads and wind-laid streaks
       float gone = smoothstep(16., 46., s.dist); vec3 hay = mix(vec3(.115, .138, .040), vec3(.255, .205, .085), smoothstep(.42, .66, s.mid.x * .5 + s.big.y * .35 + s.fine.z * .2)); float streak = texture2D(uGNoise, mat2(.8, .6, -.6, .8) * p.xz * vec2(1. / 9., 1. / 41.)).z; hay *= .82 + .18 * streak + .36 * (s.fine.y - .5) + .3 * (s.mid.w - .5);
       float grain = clamp(dot(g.albedo, vec3(.33)) / .115, .45, 1.8); vec4 ta = texture2D(uGNoise, mat2(.79, .61, -.61, .79) * p.xz / 31.), tb = texture2D(uGNoise, mat2(.93, -.36, .36, .93) * p.xz / 11.7); hay *= mix(1., pow(grain, 1.6), .8) * (1. + (ta.w - .5) * .6 + (tb.x - .5) * (ta.y - .1) * 1.1);
-      float far = max(t, smoothstep(58., 63., max(abs(p.x), abs(p.z)))) * (1. - g.snow); g.albedo = mix(g.albedo * mix(1., .5, t), hay, far * gone); g.ao *= mix(1., .55, t * (1. - gone)); g.rough = mix(g.rough, 1., far);
+      float far = max(t, smoothstep(58., 63., max(abs(p.x), abs(p.z)))) * (1. - g.snow) * smoothstep(-.1, 1.2, s.path); g.albedo = mix(g.albedo * mix(1., .5, t), hay, far * gone); g.ao *= mix(1., .55, t * (1. - gone)); g.rough = mix(g.rough, 1., far);
       gWoods(g, s, wd, vec3(.045, .062, .024)); }`,
   distant: [{ from: 420, to: 5200, spacing: 17, round: true, height: [9, 17], color: [0.045, 0.062, 0.024], density: (x, z, h, s) => Math.max(0.012, woods(x, z, h, s)) }],
   paintNear(x, z, out, at) { out[1] = tall(x, z, at.house, at.path); out[3] = at.path < 0.4 ? 0.8 : 0; },
