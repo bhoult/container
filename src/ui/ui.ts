@@ -1,7 +1,8 @@
 // The interface: gallery, the move into a home, controls over the view, addresses that can be shared. Plain DOM; nothing here draws in 3D.
 import '../style.css';
 import type { App } from '../app';
-import { asset, BASE, loadGLB } from '../engine-assets';
+import { asset, BASE, loadGLB, loadKTX2 } from '../engine-assets';
+import { libSet } from '../engine/library';
 import { DEFAULTS, type Mode, type State } from '../state';
 import { calm, frames, kept } from './dom';
 import { Compare } from './compare';
@@ -55,8 +56,14 @@ export class Ui {
   }
   /** The home before or after this one, in the gallery's order. */
   step(d: number) { const L = this.gallery.order.length ? this.gallery.order : this.list; const i = L.findIndex(s => s.id === this.current?.id); if (L.length > 1) void this.open(L[(i + d + L.length) % L.length].id); }
-  /** Fetch a home's files while the pointer rests on its picture, so that opening it is quick. */
-  prefetch(id: string) { if (this.fetched.has(id) || (navigator as any).connection?.saveData) return; this.fetched.add(id); const l = thumb(this.find(id)!, '-l'); if (l) new Image().src = l; void Promise.all([this.design(id), this.models()]).then(async ([d, m]) => { void fetch(asset(`bake/${id}.gib.gz`), { priority: 'low' } as RequestInit); const names = [...new Set((d.items ?? []).map(i => i.m))].filter(n => m[n]); for (let i = 0; i < names.length; i += 6) { if (this.current && this.current.id !== id) return; await Promise.all(names.slice(i, i + 6).flatMap(n => [loadGLB(`models/${n}.glb`), fetch(asset(`models/${n}.prx`), { priority: 'low' } as RequestInit)]).map(p => (p as Promise<unknown>).catch(() => {}))); } }).catch(() => {}); }
+  /** Fetch and unpack a home's files while the pointer rests on its picture, so that opening it is quick. */
+  prefetch(id: string) {
+    if (this.fetched.has(id) || (navigator as any).connection?.saveData) return; this.fetched.add(id); const l = thumb(this.find(id)!, '-l'); if (l) new Image().src = l; const low = { priority: 'low' } as RequestInit;
+    void Promise.all([this.design(id), this.models()]).then(async ([d, m]) => {
+      const names = [...new Set((d.items ?? []).map(i => i.m))].filter(n => m[n]); const sets = new Set(['steel_painted', 'paint_satin', 'plaster', 'steel_black']); const walk = (v: unknown) => { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if ((k === 'set' || k === 'soffit' || k === 'skirt') && typeof x === 'string') sets.add(x); else walk(x); } }; walk({ ...d, items: null }); for (const n of names) for (const x of m[n].materials ?? []) if (x.startsWith('lib_')) sets.add(x.slice(4).split(/[@.]/)[0]); if (d.decks?.length) sets.add('wood_deck');
+      const jobs: (() => Promise<unknown>)[] = [() => fetch(asset(`bake/${id}.gib.gz`), low), ...names.flatMap(n => [() => loadGLB(`models/${n}.glb`), () => fetch(asset(`models/${n}.prx`), low)]), ...[...sets].flatMap(n => (['color', 'normal', 'orm'] as const).filter(k => libSet(n)?.maps[k]).map(k => () => loadKTX2(`textures/${n}/${k}.ktx2`)))]; const next = async (): Promise<void> => { if (this.current && this.current.id !== id) return; const j = jobs.shift(); if (!j) return; await j().catch(() => {}); return next(); }; await Promise.all(Array.from({ length: 6 }, next));
+    }).catch(() => {});
+  }
 
   // Addresses: ?design=&biome=&season=&weather=&hour=&mode= for a home, ?compare=a,b for two, and the setting alone for the gallery.
   query(set: Setting = this.nowSetting(), mode: string = this.app.state.mode): Record<string, string> { return this.current ? { design: this.current.id, ...set, mode, ...(this.app.state.wire ? { wire: '1' } : {}) } : this.pick ? { ...this.pick } : {}; }

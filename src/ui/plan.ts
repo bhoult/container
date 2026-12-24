@@ -1,7 +1,7 @@
 // Floor plans drawn from the design file, as an architect would: cut walls solid, doors with their swing, stairs, furniture outlines in their real sizes, room names, a scale bar.
 import { type Design, type DContainer, type DItem, type DRoom, type Rect, type Side, cw, cd, ftin, FT, H, INSET } from './summary.ts';
 
-export interface ModelInfo { size: [number, number, number]; min: [number, number, number]; max: [number, number, number]; anchor: string; category?: string; treads?: number[][]; path?: number[][]; footprint?: number[] }
+export interface ModelInfo { size: [number, number, number]; min: [number, number, number]; max: [number, number, number]; anchor: string; category?: string; materials?: string[]; treads?: number[][]; path?: number[][]; footprint?: number[] }
 export type Models = Record<string, ModelInfo>;
 export interface Level { name: string; y: number; containers: DContainer[]; rooms: DRoom[]; decks: number[] }
 export interface PlanOpts { w: number; h: number; pxPerM?: number; labels?: boolean; least?: number; bar?: boolean; dims?: boolean; buttons?: boolean; font?: number }
