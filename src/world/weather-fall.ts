@@ -37,10 +37,10 @@ void main() {
   #ifdef FLAKE
     float D = uSize * ( 0.45 + 1.1 * w * w ), blur = 0.007 * dist * abs( 1.0 / dist - 0.16 ), d = max( D + blur, px * 1.25 ); vec3 mv = ( uVel - uCamVel ) * uShut; vec3 up = vec3( viewMatrix[ 0 ].y, viewMatrix[ 1 ].y, viewMatrix[ 2 ].y ), rt = vec3( viewMatrix[ 0 ].x, viewMatrix[ 1 ].x, viewMatrix[ 2 ].x );
     vec2 m2 = vec2( dot( mv, rt ), dot( mv, up ) ); float ml = length( m2 ) + 1e-6; vec2 md = m2 / ml; vec3 A = rt * md.x + up * md.y, B = rt * - md.y + up * md.x; float al = D * D / ( d * d ) * d / ( d + ml ); vec3 o = A * vQ.x * 0.5 * ( d + ml ) + B * vQ.y * 0.5 * d; vec4 c = projectionMatrix * viewMatrix * vec4( p + o, 1.0 );
-    vec3 L = 0.24 * uSky[ 0 ] + 0.30 * horizon( v ) + 0.13 * ( uSky[ 1 ] + uSky[ 2 ] + uSky[ 3 ] + uSky[ 4 ] ) * 0.5 + 0.22 * uSky[ 5 ] + lampLight( p, v, 1.5 ) * 0.2; vC = vec4( L, min( al * uGain, 0.95 ) * fade * smoothstep( 0.12, 0.35, dist ) );
+    vec3 L = 0.24 * uSky[ 0 ] + 0.30 * horizon( v ) + 0.13 * ( uSky[ 1 ] + uSky[ 2 ] + uSky[ 3 ] + uSky[ 4 ] ) * 0.5 + 0.22 * uSky[ 5 ] + lampLight( p, v, 1.5 ) * 0.3; vC = vec4( L, min( al * uGain, 0.95 ) * fade * smoothstep( 0.12, 0.35, dist ) );
   #else
     float D = uSize * ( 0.5 + 0.9 * w * w ); vec3 vel = uVel * k - uCamVel; float len = length( vel ) * uShut * ( 0.8 + 0.4 * seed.x ); vec3 dir = normalize( vel ); vec3 sd = cross( dir, v ); float sl = length( sd ); sd /= max( sl, 1e-4 ); float blur = 0.0022 * dist * abs( 1.0 / dist - 0.25 ), d = max( D + blur, px * 1.1 ); vec4 c = projectionMatrix * viewMatrix * vec4( p + dir * vQ.y * 0.5 * len * max( sl, 0.05 ) + sd * vQ.x * 0.5 * d, 1.0 );
-    vec3 L = 0.22 * uSky[ 0 ] + 0.62 * horizon( v ) + 0.1 * uSky[ 5 ] + lampLight( p, v, 7.0 ) * 0.10; vC = vec4( L, min( D / d * uGain, 0.8 ) * fade * smoothstep( 0.25, 0.8, dist ) );
+    vec3 L = 0.22 * uSky[ 0 ] + 0.62 * horizon( v ) + 0.1 * uSky[ 5 ] + lampLight( p, v, 5.0 ) * 0.20; vC = vec4( L, min( D / d * uGain, 0.8 ) * fade * smoothstep( 0.25, 0.8, dist ) );
   #endif
   vC.a *= smoothstep( 0.0, 0.12, uAmount - 0.88 * seed.y * ( 1.0 - 0.0 ) + 0.0 ); if ( vC.a < 0.0015 ) return; gl_Position = c;
 }`;
@@ -48,7 +48,7 @@ const FALL_FS = /* glsl */`
 varying vec2 vQ; varying vec4 vC;
 void main() {
   #ifdef FLAKE
-    float r = dot( vQ, vQ ); float a = vC.a * smoothstep( 1.0, 0.25, r ) * 1.35;
+    float r = dot( vQ, vQ ); float a = vC.a * ( 1.0 - r ) * ( 1.0 - 0.6 * r ) * 1.7 * step( r, 1.0 );
   #else
     float a = vC.a * ( 1.0 - vQ.x * vQ.x ) * smoothstep( 1.0, 0.55, abs( vQ.y ) ) * 1.5;
   #endif
@@ -66,8 +66,8 @@ export class Falling {
   group = new THREE.Group(); private layers: Layer[] = []; private splash: THREE.Mesh; private su: Record<string, THREE.IUniform>; drips?: THREE.Mesh; private last = new THREE.Vector3(); share = 1;
   constructor() {
     this.group.name = 'weather'; const add = (flake: boolean, n: number, box: [number, number, number], size: number, gain: number, shut: number) => { const u: Record<string, THREE.IUniform> = { ...air, ...shelter, uBox: { value: new THREE.Vector3(...box) }, uVel: { value: new THREE.Vector3() }, uOff: { value: new THREE.Vector3() }, uSize: { value: size }, uGain: { value: gain }, uShut: { value: shut }, uAmount: { value: 0 } }; const mesh = sky(new THREE.Mesh(cards(n), blended({ uniforms: u, vertexShader: FALL_VS, fragmentShader: FALL_FS, defines: flake ? { FLAKE: '' } : {} })), 4); mesh.name = flake ? 'snowfall' : 'rainfall'; this.group.add(mesh); this.layers.push({ mesh, n, off: u.uOff.value, u, flake }); };
-    add(false, 1500, [6, 5, 6], 0.0022, 0.16, 1 / 45); add(false, 7000, [17, 11, 17], 0.0026, 0.24, 1 / 40); add(false, 15000, [52, 18, 52], 0.0034, 0.42, 1 / 32);
-    add(true, 900, [5, 4, 5], 0.0055, 0.9, 1 / 90); add(true, 7500, [15, 9, 15], 0.0062, 0.95, 1 / 90); add(true, 17000, [54, 20, 54], 0.0085, 1.1, 1 / 90);
+    add(false, 1300, [6, 5, 6], 0.0018, 0.14, 1 / 55); add(false, 7000, [17, 11, 17], 0.0026, 0.24, 1 / 40); add(false, 15000, [52, 18, 52], 0.0034, 0.42, 1 / 32);
+    add(true, 1100, [5, 4, 5], 0.0055, 0.8, 1 / 90); add(true, 13000, [14, 9, 14], 0.0095, 0.95, 1 / 90); add(true, 42000, [42, 17, 42], 0.017, 1.1, 1 / 90);
     this.su = { ...air, ...shelter, uAmount: { value: 0 }, uR: { value: 9 } }; this.splash = sky(new THREE.Mesh(cards(2600), blended({ uniforms: this.su, vertexShader: SPLASH_VS, fragmentShader: SPLASH_FS })), 4); this.splash.name = 'splashes'; this.group.add(this.splash);
   }
   /** Rain and snow in 0..1, wind in m/s. */
@@ -78,7 +78,7 @@ export class Falling {
   }
   /** Points along the eaves where water lets go: x, y, z and how much comes (0..1). */
   setEaves(pts: Float32Array | null) {
-    if (this.drips) { this.group.remove(this.drips); this.drips.geometry.dispose(); (this.drips.material as THREE.Material).dispose(); this.drips = undefined; } const n = pts ? pts.length / 4 : 0; if (!n) return; const g = cards(n * 2); const e = new Float32Array(n * 2 * 4); e.set(pts!); e.set(pts!, n * 4); for (let i = 0; i < n; i++) e[(n + i) * 4 + 3] *= -1; g.setAttribute('eave', new THREE.InstancedBufferAttribute(e, 4)); this.drips = sky(new THREE.Mesh(g, blended({ uniforms: { ...air, ...shelter, uAmount: { value: 0 } }, vertexShader: DRIP_VS, fragmentShader: FALL_FS })), 4); this.drips.name = 'drips'; this.group.add(this.drips);
+    if (this.drips) { this.group.remove(this.drips); this.drips.geometry.dispose(); (this.drips.material as THREE.Material).dispose(); this.drips = undefined; } const n = pts ? pts.length / 4 : 0; if (!n) return; const g = cards(n * 2); const e = new Float32Array(n * 2 * 4); e.set(pts!); e.set(pts!, n * 4); for (let i = 0; i < n; i++) e[(n + i) * 4 + 3] *= -1; g.setAttribute('eave', new THREE.InstancedBufferAttribute(e, 4)); this.drips = sky(new THREE.Mesh(g, blended({ uniforms: { ...air, ...shelter, uAmount: { value: 0 } }, vertexShader: DRIP_VS, fragmentShader: DRIP_FS })), 4); this.drips.name = 'drips'; this.group.add(this.drips);
   }
 }
 // A splash lives 0.2 s: a low crown of droplets that spreads, drawn as a small card standing up, on whatever is topmost at that spot.
@@ -101,13 +101,14 @@ void main() {
 }`;
 // Drips: water gathers at the edge, lets go, falls freely and splashes (the second half of the instances).
 const DRIP_VS = /* glsl */`
-attribute vec4 seed, eave; uniform float uAmount; varying vec2 vQ; varying vec4 vC;
+attribute vec4 seed, eave; uniform float uAmount; varying vec2 vQ; varying vec4 vC; varying vec2 vS;
 #include <common>
 ${COMMON}
 void main() {
-  vQ = position.xy; vC = vec4( 0.0 ); gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); float flow = abs( eave.w ), sd = fract( seed.x * 7.0 + eave.x * 13.7 + eave.z * 5.1 ), per = mix( 2.6, 0.35, flow * uAmount ) * ( 0.7 + 0.6 * sd ), t = mod( uTime + sd * 37.0, per ); vec3 p = eave.xyz; float g = 0.03; vec2 q = p.xz; float below = coverH( q ); below = below > p.y - 0.15 || below < uGround ? uGround : below;
-  float H = p.y - below, tf = sqrt( 2.0 * H / 9.81 ), hang = max( per - tf - 0.25, 0.05 ); vec3 e = p - cameraPosition; float dist = length( e ); if ( dist > 28.0 ) return; vec3 v = e / dist; vec3 rt = normalize( vec3( - v.z, 0.0, v.x ) ); float px = uPx * dist, D = 0.0048, d = max( D, px * 1.1 ); vec3 o; float al;
-  if ( eave.w > 0.0 ) { float u = t - hang; if ( u < 0.0 ) { float s = smoothstep( -0.6, 0.0, u ); o = vec3( 0.0, - 0.004 * s - 0.002, 0.0 ) + rt * vQ.x * 0.5 * d * ( 0.4 + 0.6 * s ) + vec3( 0.0, vQ.y * 0.5 * d * ( 0.5 + 0.8 * s ), 0.0 ); al = 0.8 * s; } else { float y = 4.905 * u * u; if ( y > H ) return; float len = max( 9.81 * u / 50.0, d ); o = vec3( 0.0, - y, 0.0 ) + rt * vQ.x * 0.5 * d + vec3( 0.0, vQ.y * 0.5 * len, 0.0 ); al = min( 0.9, 0.35 + 0.02 / len ); } }
-  else { float u = t - hang - tf; if ( u < 0.0 || u > 0.22 ) return; float f = u / 0.22, w = 0.012 + 0.05 * sqrt( f ); o = vec3( 0.0, - H + 0.002, 0.0 ) + rt * vQ.x * w + vec3( 0.0, ( vQ.y * 0.5 + 0.5 ) * ( 0.01 + 0.10 * f * ( 1.1 - f ) ), 0.0 ); al = 0.45 * ( 1.0 - f ); }
+  vQ = position.xy; vC = vec4( 0.0 ); vS = vec2( 0.0 ); gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); float flow = abs( eave.w ), sd = fract( seed.x * 7.0 + eave.x * 13.7 + eave.z * 5.1 ), per = mix( 2.6, 0.35, flow * uAmount ) * ( 0.7 + 0.6 * sd ), t = mod( uTime + sd * 37.0, per ); vec3 p = eave.xyz; float g = 0.03; vec2 q = p.xz; float below = coverH( q ); below = below > p.y - 0.15 || below < uGround ? uGround : below;
+  float H = p.y - below, tf = sqrt( 2.0 * H / 9.81 ), hang = max( per - tf - 0.25, 0.05 ); vec3 e = p - cameraPosition; float dist = length( e ); if ( dist > 28.0 ) return; vec3 v = e / dist; vec3 rt = normalize( vec3( - v.z, 0.0, v.x ) ); float px = uPx * dist, D = 0.0036, d = max( D, px * 1.1 ); vec3 o; float al;
+  if ( eave.w > 0.0 ) { float u = t - hang; if ( u < 0.0 ) { float s = smoothstep( -0.6, 0.0, u ); o = vec3( 0.0, - 0.004 * s - 0.002, 0.0 ) + rt * vQ.x * 0.5 * d * ( 0.4 + 0.6 * s ) + vec3( 0.0, vQ.y * 0.5 * d * ( 0.5 + 0.8 * s ), 0.0 ); al = 0.8 * s; } else { float y = 4.905 * u * u; if ( y > H ) return; float len = max( 9.81 * u / 50.0, d ); o = vec3( 0.0, - y, 0.0 ) + rt * vQ.x * 0.5 * d + vec3( 0.0, vQ.y * 0.5 * len, 0.0 ); al = min( 0.7, 0.20 + 0.012 / len ); } }
+  else { float u = t - hang - tf; if ( u < 0.0 || u > 0.22 || H < 0.4 ) return; float f = u / 0.22, w = 0.012 + 0.05 * sqrt( f ); o = vec3( 0.0, - H + 0.002, 0.0 ) + rt * vQ.x * w + vec3( 0.0, ( vQ.y * 0.5 + 0.5 ) * ( 0.01 + 0.10 * f * ( 1.1 - f ) ), 0.0 ); al = 0.4 * ( 1.0 - f ); D = d; vS = vec2( 1.0, sd * 50.0 + floor( uTime / per ) ); if ( w < px ) return; }
   vec3 wp = p + o; vC = vec4( 0.25 * uSky[ 0 ] + 0.6 * horizon( v ) + 0.1 * uSky[ 5 ] + lampLight( wp, v, 6.0 ) * 0.12, al * D / d * smoothstep( 0.0, 0.15, uAmount ) ); gl_Position = projectionMatrix * viewMatrix * vec4( wp, 1.0 );
 }`;
+const DRIP_FS = SPLASH_FS.replace('void main() {', 'void main() { if ( vS.x < 0.5 ) { float r = dot( vQ, vQ ); if ( r > 1.0 ) discard; float b = vC.a * ( 1.0 - r * r ); gl_FragColor = vec4( vC.rgb * b, b ); return; }');

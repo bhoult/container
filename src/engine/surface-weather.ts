@@ -52,6 +52,7 @@ function habit(name: string): THREE.Vector4 {
   return new THREE.Vector4(0.22, 1, 0.8, 1);
 }
 const BODY = /* glsl */`
+float wxGloss = 0.0;
 if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
   vec3 wxN = normalize( vWn ); if ( ! gl_FrontFacing ) wxN = - wxN; float wxUp = wxN.y, wxFlat = smoothstep( 0.80, 0.97, wxUp );
   vec3 wxQ = vWp + wxN * vec3( 0.09, 0.02, 0.09 ); vec2 wxT = wxFlat > 0.5 ? vWp.xz : abs( wxN.x ) > abs( wxN.z ) ? vWp.zy : vWp.xy; float wxPx = length( fwidth( vWp ) );
@@ -59,14 +60,14 @@ if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
     vec2 wob = ( vec2( wxNoise( vWp.xz * 5.0 + vWp.y * 3.0 ), wxNoise( vWp.zx * 5.0 + 9.0 - vWp.y * 3.0 ) ) - 0.5 ) * 0.22; vec3 q = wxQ + vec3( wob.x, 0.0, wob.y ) * wxFlat;
     float reach = max( rainReach( q ), 0.65 * openAbove( q ) ) * smoothstep( -0.75, -0.1, wxUp ); float soak = clamp( uWet * 1.6 * reach - 0.6 * ( 1.0 - uWet ) * wxNoise( vWp.xz * 2.3 + vWp.y * 2.0 ), 0.0, 1.0 );
     float pud = 0.0; if ( wxFlat > 0.0 && uHabit.z > 0.0 ) { float low = wxNoise( vWp.xz * 1.15 + 4.0 ) * 0.62 + wxNoise( vWp.xz * 3.1 ) * 0.28 + wxNoise( vWp.xz * 11.0 ) * 0.10; pud = smoothstep( 0.50, 0.60, low - 0.35 * ( 1.0 - uWet ) ) * wxFlat * uHabit.z * soak; }
-    diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.93 ), vec3( 0.50, 0.47, 0.45 ), uHabit.x ), soak ) * mix( 1.0, 0.72, pud );
-    float film = soak * mix( 0.75, 0.55 + 0.45 * wxFlat, uHabit.x ); roughnessFactor = mix( roughnessFactor, mix( 0.13, 0.30, uHabit.x * ( 1.0 - 0.3 * wxFlat ) ), film ); roughnessFactor = mix( roughnessFactor, 0.035, pud ); metalnessFactor *= 1.0 - 0.5 * pud;
+    wxGloss = soak; diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.93 ), vec3( 0.50, 0.47, 0.45 ), uHabit.x ), soak ) * mix( 1.0, 0.72, pud );
+    float film = soak * mix( 0.75, 0.55 + 0.45 * wxFlat, uHabit.x ); roughnessFactor = mix( roughnessFactor, mix( 0.13, 0.32, uHabit.x * ( 1.0 - 0.62 * wxFlat ) ), film ); roughnessFactor = mix( roughnessFactor, 0.035, pud ); metalnessFactor *= 1.0 - 0.5 * pud;
     vec3 flatV = normalize( ( viewMatrix * vec4( wxN, 0.0 ) ).xyz );
-    if ( wxFlat > 0.0 && soak > 0.05 ) { float nearK = smoothstep( 0.012, 0.003, wxPx ); vec2 rg = rainRings( vWp.xz, uTime ) * uRain * nearK * soak * wxFlat; normal = normalize( mix( normal, flatV, max( pud, 0.35 * soak * wxFlat ) ) + ( viewMatrix * vec4( rg.x, 0.0, rg.y, 0.0 ) ).xyz * mix( 0.12, 0.5, pud ) ); }
+    if ( wxFlat > 0.0 && soak > 0.05 ) { float nearK = smoothstep( 0.012, 0.003, wxPx ); vec2 rg = rainRings( vWp.xz, uTime ) * uRain * nearK * soak * wxFlat; normal = normalize( mix( normal, flatV, max( pud, 0.55 * soak * wxFlat ) ) + ( viewMatrix * vec4( rg.x, 0.0, rg.y, 0.0 ) ).xyz * mix( 0.12, 0.5, pud ) ); }
     // beads and runs on paint and metal: only where a pixel is small enough to show them
     float bd = uHabit.y * soak * ( 1.0 - wxFlat ) * smoothstep( 0.0035, 0.0009, wxPx ); if ( bd > 0.0 ) {
       vec3 ax = abs( wxN.x ) > abs( wxN.z ) ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 ); vec2 g2 = vec2( 0.0 ); float cov = 0.0;
-      for ( int k = 0; k < 2; k ++ ) { float cs = k == 0 ? 0.006 : 0.013; vec2 g = wxT / cs + float( k ) * 17.0, b = floor( g ), h = wxHash2( b ); vec2 d = g - b - 0.3 - 0.4 * h; float r = 0.10 + 0.22 * wxHash( b + 5.0 ), z = length( d ); if ( h.x * h.y < 0.42 ) { float in1 = smoothstep( r, r * 0.75, z ); g2 += d / r * in1; cov = max( cov, in1 ); } }
+      for ( int k = 0; k < 2; k ++ ) { float cs = k == 0 ? 0.0065 : 0.015; vec2 g = ( k == 0 ? vec2( wxT.x * 0.83 - wxT.y * 0.56, wxT.x * 0.56 + wxT.y * 0.83 ) : vec2( wxT.x * 0.42 + wxT.y * 0.91, wxT.y * 0.42 - wxT.x * 0.91 ) ) / cs + float( k ) * 17.0; g += 0.5 * vec2( sin( g.y * 0.9 ), sin( g.x * 1.1 ) ); vec2 b = floor( g ), h = wxHash2( b ); vec2 d = g - b - 0.25 - 0.5 * h; float q1 = wxHash( b + 5.0 ), r = 0.07 + 0.19 * q1 * q1, z = length( d ); d = k == 0 ? vec2( d.x * 0.83 + d.y * 0.56, d.y * 0.83 - d.x * 0.56 ) : vec2( d.x * 0.42 - d.y * 0.91, d.x * 0.91 + d.y * 0.42 ); if ( wxHash( b + 9.0 ) < 0.5 ) { float in1 = smoothstep( r, r * 0.75, z ); g2 += d / r * in1; cov = max( cov, in1 ); } }
       float col = floor( wxT.x / 0.055 ), ch = wxHash( vec2( col, 3.0 ) ), sp = 0.10 + 0.22 * ch, yy = wxT.y + uTime * sp * uRain + ch * 9.0, seg = floor( yy / 0.9 ), f = fract( yy / 0.9 ) * 0.9; float wx0 = ( wxT.x / 0.055 - col - 0.3 - 0.4 * wxHash( vec2( col, seg ) ) ) * 0.055 + 0.004 * sin( wxT.y * 23.0 + ch * 40.0 ) + 0.002 * sin( wxT.y * 61.0 );
       float run = smoothstep( 0.0028, 0.0012, abs( wx0 ) ) * smoothstep( 0.0, 0.01, f ) * smoothstep( 0.75, 0.05, f ) * step( 0.35, wxHash( vec2( col, seg + 7.0 ) ) ); g2 = mix( g2, vec2( wx0 / 0.0022, 0.0 ), run ); cov = max( cov, run );
       normal = normalize( normal + ( ( viewMatrix * vec4( ax, 0.0 ) ).xyz * g2.x + ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz * g2.y ) * 0.75 * bd ); roughnessFactor = mix( roughnessFactor, 0.05, cov * bd );
@@ -81,11 +82,18 @@ if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
   }
 }
 `;
+/** What wet surfaces mirror low down is not sky but trees and hills: sine of the height up to which the place is closed in, and how bright that is. */
+export const around = { uAround: { value: new THREE.Vector2(0.5, 0.25) } };
+const MIRROR = /* glsl */`
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+if ( wxGloss > 0.0 ) { vec3 r = normalize( ( vec4( reflect( - geometryViewDir, geometryNormal ), 0.0 ) * viewMatrix ).xyz ); float az = atan( r.z, r.x ) * 9.0; float line = uAround.x * ( 0.75 + 0.35 * wxNoise( vec2( az, 1.0 ) ) + 0.3 * wxNoise( vec2( az * 4.3, 7.0 ) ) ), s = 0.03 + material.roughness * 0.7; radiance *= mix( 1.0, mix( uAround.y, 1.0, smoothstep( line - s, line + s, r.y ) ), wxGloss ); }
+#endif
+`;
 /** How hard it rains right now (0..1), for moving water. Lying water is lighting.shared.wet. */
 export const falling = { uRain: { value: 0 } };
 /** Add weather to a patched physical shader. `mode` is the light mode of lighting.ts; the ground (4) looks after itself. */
 export function applySurface(s: THREE.WebGLProgramParametersWithUniforms, mode: number, m: THREE.Material) {
-  if (mode === 0 || mode === 4 || m.transparent || m.userData.noWeather) return; Object.assign(s.uniforms, shelter, falling, { uTime: lighting.shared.time, uWet: lighting.shared.wet, uSnow: lighting.shared.snow, uHabit: { value: habit(m.name) } });
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime, uWet, uSnow, uRain; uniform vec4 uHabit;\n${WX_NOISE}${SHELTER_GLSL}`).replace('#include <emissivemap_fragment>', `${BODY}\n#include <emissivemap_fragment>`);
+  if (mode === 0 || mode === 4 || m.transparent || m.userData.noWeather) return; Object.assign(s.uniforms, shelter, falling, around, { uTime: lighting.shared.time, uWet: lighting.shared.wet, uSnow: lighting.shared.snow, uHabit: { value: habit(m.name) } });
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime, uWet, uSnow, uRain; uniform vec4 uHabit; uniform vec2 uAround;\n${WX_NOISE}${SHELTER_GLSL}`).replace('#include <emissivemap_fragment>', `${BODY}\n#include <emissivemap_fragment>`).replace('#include <lights_fragment_end>', `${MIRROR}\n#include <lights_fragment_end>`);
 }
 lighting.surface.key = 'wx'; lighting.surface.apply = applySurface;
