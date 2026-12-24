@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Walk through shipping-container homes in real time, in the browser.",
   "scripts": {
+    "start": "tools/serve.sh",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -14,8 +15,7 @@
   "dependencies": {
     "n8ao": "^2.1.2",
     "postprocessing": "^6.39.6",
-    "three": "^0.187.0",
-    "three-mesh-bvh": "^0.10.1"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5",

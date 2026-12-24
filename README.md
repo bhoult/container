@@ -1,0 +1,72 @@
+# container
+
+Walk through homes built from shipping containers, in the browser, in real time.
+
+There are 18 homes made of one to five containers, 20 ft and 40 ft. Pick one from the gallery and the picture turns into a flight around and through it. Every home is furnished, with a kitchen, a bathroom, places to sleep, a laundry, and heating by stove or fireplace where the plan has one.
+
+## Start
+
+```
+npm start
+```
+
+Then open http://localhost:4180. The first start builds the program, later ones only when something has changed. It runs on this computer only; nothing is sent anywhere.
+
+- `npm start -- --lan` also lets phones, tablets and televisions on the home network open it. The address is printed.
+- `npm start -- --no-build` starts at once with the last build.
+
+It needs a browser with WebGL 2 and a graphics card. Chrome is what it was tested with.
+
+## What you can do
+
+- **Homes**: filter by number and size of containers, compare homes side by side, mark the ones either of you likes.
+- **Place**: pine forest, mountain creek, desert, meadow, lake.
+- **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.
+- **Photo or wireframe**: `V` switches. The wireframe shows structure, windows, furniture, lamps and plants in their own colours.
+- **Camera**: take it at any moment by dragging or with `W A S D`. The tour waits, and `Space` goes on with it.
+
+| Key | |
+|---|---|
+| Space | Play or pause the tour |
+| Drag | Look around |
+| W A S D | Move |
+| Q E | Down and up, when flying |
+| Double-click | Walk to that spot |
+| Shift | Move faster |
+| G | Hold to pass through walls |
+| 1 2 3 4 | Tour, walk, orbit, fly |
+| V | Photo or wireframe |
+| M | Floor plan |
+| P | Place and weather |
+| L | Lamps on or off |
+| I | About this home |
+| K | Save a picture |
+| F | Full screen |
+| [ ] | Previous or next home |
+| Esc | Close a panel, or back to all homes |
+| ? | The list of keys |
+
+## The plans are ideas, not building documents
+
+The homes follow real container sizes, and stairs, doors and passages were checked against common dimensions. Nobody has checked the structure, the insulation, the foundations or your local rules. Costs shown in the program are rough. Before building, an engineer and the building office have to look at it.
+
+## How it is made
+
+| Part | Where |
+|---|---|
+| The homes, one text file each | `designs/`, explained in `docs/DESIGNS.md` |
+| Walls, floors, openings, plan checks (Rust, runs in the browser as WebAssembly) | `crates/core` |
+| Light inside the rooms, calculated ahead of time (Rust) | `crates/bake` |
+| Picture, light, streaming of textures (three.js) | `src/engine`, `src/house` |
+| Places, sky, rain and snow | `src/world` |
+| Tour, walking, collision | `src/camera` |
+| Gallery and controls | `src/ui` |
+| Making models and textures (Blender, Python) | `assets-src`, `tools` |
+
+After changing a home, `npm start` calculates its light again; that takes from ten seconds to a few minutes. `cargo run --release -p bake -- --check` tells whether the plan holds together.
+
+`public/assets` (models, textures, light, gallery pictures, about 300 MB) is not in git. Keep a copy of that folder: making everything again takes hours and needs Blender 5.3.
+
+Building needs Linux with systemd, Node 24, Rust 1.90 with the `wasm32-unknown-unknown` target, and wasm-bindgen 0.2.130 in `~/.local/opt/wasm-bindgen`.
+
+Sources of the downloaded models and textures: `docs/CREDITS.md`.
