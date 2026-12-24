@@ -237,7 +237,7 @@ def save(name, parts, category, tags=(), anchor='floor', tints=None, proxy=None,
     def colours(mat):
         base, _, slot = mat.partition('@'); s = base.replace('lib_', ''); c = tints.get(slot) or PLAIN.get(s, '#b8b2a6'); metal = 1 if s in ('brass', 'chrome', 'steel_brushed', 'copper') else 0; return srgb(c), .35 if metal else .8, metal
     write_glb(os.path.join(RAW, name + '.glb'), parts, colours); lo = np.min([p.lo for p in parts], 0); hi = np.max([p.hi for p in parts], 0)
-    side = dict(name=name, category=category, anchor=anchor, tags=list(tags), **({'tints': tints} if tints else {}), **extra); json.dump(side, open(os.path.join(MODELS, name + '.json'), 'w'), indent=1)
+    side = dict(name=name, category=category, anchor=anchor, tags=list(tags), **({'tints': tints} if tints else {}), **extra); json.dump(side, open(os.path.join(RAW, name + '.json'), 'w'), indent=1)
     json.dump(dict(proxy=proxy or 500), open(os.path.join(RAW, name + '.opt'), 'w')); by = {}
     for p in parts: by[p.mat] = by.get(p.mat, 0) + p.tris
     print(f'RAW {name}: {sum(by.values())} tris, x {lo[0]:.3f}..{hi[0]:.3f}  y {lo[1]:.3f}..{hi[1]:.3f}  z {lo[2]:.3f}..{hi[2]:.3f}  {by}', flush=True)

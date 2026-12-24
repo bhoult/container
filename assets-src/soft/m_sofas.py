@@ -63,7 +63,7 @@ def sectional():
     P += [pad(xc + W / 2, D - .02, .165, r=.022, mat=L, x=(xc - W / 2) / 2, y=ym, z=.11, n=(9, 5, 1), wob=.002, seg=3), pad(W / 2 - xc, C - .02, .165, r=.022, mat=L, x=(xc + W / 2) / 2, z=.11, n=(5, 9, 1), wob=.002, seg=3)]
     P += [pad(aw, D, .50, r=.036, mat=L, x=-W / 2 + aw / 2, y=ym, z=.11, n=(2, 9, 5), wob=.004, crown=(.008, .005, .005), seg=3), pad(aw, D, .50, r=.036, mat=L, x=W / 2 - aw / 2, y=ym, z=.11, n=(2, 9, 5), wob=.004, seed=2, crown=(.008, .005, .005), seg=3), pad(W - 2 * aw - .004, .16, .62, r=.04, mat=L, y=yb0 - .08, z=.11, n=(18, 2, 6), wob=.004, seed=3, crown=(0, .008, .008), seg=3)]
     x0 = -W / 2 + aw; cw = (xc - x0) / 2; chw = W / 2 - aw - xc; S = []
-    for i in range(2): S += group(boxcushion(cw - .005, D - .165, .15, seed=31 + i, mat=L, piping=(.004, 54), tris=2100), x=x0 + cw * (i + .5), y=yb0 - .16 - (D - .165) / 2, z=.268)
+    for i in range(2): S += group(boxcushion(cw - .005, D - .165, .15, seed=31 + i, mat=L, piping=(.004, 54), tris=1950), x=x0 + cw * (i + .5), y=yb0 - .16 - (D - .165) / 2, z=.268)
     S += group(boxcushion(chw + aw - .008, .72, .15, seed=34, mat=L, piping=(.004, 50), tris=1500), x=(xc + W / 2) / 2, y=-C / 2 + .362, z=.268) + group(boxcushion(chw - .006, C - .16 - .725, .15, seed=35, mat=L, piping=(.004, 50), tris=1500), x=xc + chw / 2, y=(-C / 2 + .726 + yb0 - .16) / 2, z=.268)
     top = .268 + .168; yb = yb0 - .155; S += backrow([x0 + cw * .5, x0 + cw * 1.5, xc + chw / 2], cw + .02, .48, .036, yb, top - .03, L, seed=16, lean=16, tris=1200)
     S += scatter([(-.86, .48, .48, .0135, 'lib_velvet@b', 28, -11, 3, .035, .16, 3), (-.55, .45, .45, .0125, 'lib_boucle@c', 34, 4, -3, .015, .235, 1), (.80, .48, .48, .0135, 'lib_velvet@b', 28, 10, -3, .03, .16, 0)], yb, top - .008)

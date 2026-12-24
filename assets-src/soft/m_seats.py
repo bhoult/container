@@ -42,7 +42,7 @@ def save_ph(n, obs, category, tags, turn=0, scale=1, proxy=500, **extra):
     for o in obs: o.matrix_world = M @ o.matrix_world
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(RAW, n + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_image_format='JPEG', export_jpeg_quality=92)
-    json.dump(dict(name=n, category=category, anchor='floor', tags=tags, **extra), open(os.path.join(MODELS, n + '.json'), 'w'), indent=1); json.dump(dict(proxy=proxy), open(os.path.join(RAW, n + '.opt'), 'w')); print('RAW', n, 'from Poly Haven, size', np.round(hi - lo, 3))
+    json.dump(dict(name=n, category=category, anchor='floor', tags=tags, **extra), open(os.path.join(RAW, n + '.json'), 'w'), indent=1); json.dump(dict(proxy=proxy), open(os.path.join(RAW, n + '.opt'), 'w')); print('RAW', n, 'from Poly Haven, size', np.round(hi - lo, 3))
 def simplemat(name, h, rough=.8):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = next(q for q in m.node_tree.nodes if q.type == 'BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value = (*srgb(h), 1); b.inputs['Roughness'].default_value = rough; return m
 def to_ob(p, h):

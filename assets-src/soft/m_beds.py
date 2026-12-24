@@ -58,11 +58,11 @@ def bed_king(n):
     for i in range(k): cw = (fw + .06) / k; F.append(pad(cw - .001, .11, 1.0, r=.045, mat=u, x=(i - (k - 1) / 2) * cw, y=yb + .055, z=.09, n=(2, 1, 6), seg=2, crown=(0, .012, .006), wob=.003, seed=i))
     F += [rbox(.05, .05, .09, x=s * (fw / 2 - .12), y=y, mat='lib_walnut', bevel=.006) for s in (-1, 1) for y in (-ml / 2 + .1, ml / 2 - .1)]
     m = mattress(mw, ml, .27, h - .27); base = rbox(fw, ml + .08, .22, y=-.03, z=.09)
-    d = duvet(mw, ml, h, [m, base], yf=.38, flap=.30, side=.21, foot=.20, skew=.04, seed=11, corner=.22, mats=('lib_linen@a', 'lib_cotton'), tris=11500, res=.023)
+    d = duvet(mw, ml, h, [m, base], yf=.38, flap=.30, side=.21, foot=.20, skew=.04, seed=11, corner=.22, mats=('lib_linen@a', 'lib_cotton'), tris=8600, res=.023)
     pl = stack(h, yb + .01, (-.455, .455), w=.82, d=.48, vol=(.029, .0265), seed=2, sheet=(mw, 0.22, ml / 2 - .02), mat=('lib_cotton', 'lib_linen@a'))
     cu = []
-    for x, wd, dd, v, mt, ln, rz, sd in ((-.24, .46, .46, .0125, 'lib_velvet@c', 34, -5, 3), (.22, .46, .46, .0125, 'lib_velvet@c', 34, 6, 1), (0, .60, .32, .009, 'lib_boucle@b', 42, 1, 2)): cu += prop(fill(wd, dd, v, seed=sd, mat=mt, tris=800), x, yb - .235 - (.08 if wd > .5 else 0), h, lean=ln, rz=rz, chop=.02 if wd < .5 else 0, squash=1.35)
-    th = throw(2.36, .60, [m, base] + d, lay_at(h, -.66, .03), seed=12, mat='lib_knit@c', t=.01, res=.024, tris=2000, shrink=0, big=.006, small=0, bend=.8, smooth=4)
+    for x, wd, dd, v, mt, ln, rz, sd in ((-.24, .46, .46, .0125, 'lib_velvet@c', 34, -5, 3), (.22, .46, .46, .0125, 'lib_velvet@c', 34, 6, 1), (0, .60, .32, .009, 'lib_boucle@b', 42, 1, 2)): cu += prop(fill(wd, dd, v, seed=sd, mat=mt, tris=560), x, yb - .235 - (.08 if wd > .5 else 0), h, lean=ln, rz=rz, chop=.02 if wd < .5 else 0, squash=1.35)
+    th = throw(2.36, .60, [m, base] + d, lay_at(h, -.66, .03), seed=12, mat='lib_knit@c', t=.01, res=.024, tris=1600, shrink=0, big=.006, small=0, bend=.8, smooth=4)
     d = cull(d, [m, base] + d + th); th = cull(th, [m] + d + th); save(n, mid(F, [m.m('lib_cotton')], fit(d + th + pl, x=1.098, y0=-1.103), cu), 'bed', ['king', 'upholstered', 'linen'], tints=dict(a='#c9c0b1', b='#ddd5c8', c='#8a5a44'), top=round(h, 2), proxy=800)
 
 @model('bed_double')

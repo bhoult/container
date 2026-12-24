@@ -39,7 +39,7 @@ def r160(n):
 def r200(n):
     """Large flat rug with a double border line."""
     def f(x, y): e = min(1.0 - abs(x), 1.5 - abs(y)); return 'lib_rug_wool@b' if .11 < e < .15 or .175 < e < .188 else W_
-    save(n, rug(2.0, 3.0, W_, t=.013, seed=3, res=.08, paint=f, lines=(.11, .15, .175, .188)), 'rug', ['rug', 'wool'], tints=dict(a='#b9b2a3', b='#6f6759'), proxy=80)
+    save(n, rug(2.0, 3.0, W_, t=.013, seed=3, res=.08, paint=f, lines=(.11, .15, .175, .188)), 'rug', ['rug', 'wool'], tints=dict(a='#b9b2a3', b='#6f6759'), proxy=300)
 @model('rug_kilim_160x230')
 def rk(n): save(n, rug(1.6, 2.3, 'lib_rug_kilim', t=.006, seed=4, wave=.009, lift=.004, fringe=.07, fmat='lib_rug_wool@a', pitch=.024), 'rug', ['rug', 'kilim'], tints=dict(a='#e4dac6'), proxy=80)
 @model('rug_persian_160x230')
@@ -117,7 +117,7 @@ def cu_c(n): upright(n, 'lib_knit@a', dict(a='#e9e2d5'), vol=.0135, seed=3, tags
 @model('pillow_floor')
 def pf(n):
     """Tufted floor cushion 0.70 x 0.70."""
-    S = boxcushion(.70, .70, .13, seed=61, mat='lib_linen@a', tris=3000, res=.022, piping=(.0045, 80), crown=.030, bulge=1.06, corner=.06, smooth=2); q = S[0]; B = [(x, y) for x in (-.15, .15) for y in (-.15, .15)]
+    S = boxcushion(.70, .70, .13, seed=61, mat='lib_linen@a', tris=3000, res=.022, piping=(.0045, 80), crown=.030, bulge=1.06, corner=.06, smooth=2); S = [p.at(z=-min(q.lo[2] for q in S)) for p in S]; q = S[0]; B = [(x, y) for x in (-.15, .15) for y in (-.15, .15)]
     for x, y in B: q.V[:, 2] -= np.where(q.V[:, 2] > .07, .034 * np.exp(-np.hypot(q.V[:, 0] - x, q.V[:, 1] - y) / .055), 0)
     q.N = corner_normals(q.V, q.F, 80); t = BVHTree.FromPolygons(q.V.tolist(), q.F.tolist()); S = list(S) + [lathe([(.012, -.004), (.013, .001), (.009, .005), (.0001, .007)], 'lib_linen@a', seg=12, x=x, y=y, z=t.ray_cast(Vector((x, y, .4)), Vector((0, 0, -1)))[0].z) for x, y in B]; save(n, S, 'textile', ['floor cushion'], tints=dict(a='#a65f45'), top=.16, proxy=150)
 @model('throw_folded')
