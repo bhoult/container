@@ -8,9 +8,9 @@
    "rug_1": {"a":"#d8d3c5","b":"#42586a"}, "rug_2": {"a":"#d8d3c5","b":"#42586a"}, "rug_runner": {"a":"#d8d3c5","b":"#42586a"}, "bed_": {"a":"#aebac2","b":"#f6f3ea","c":"#d39b2a"}, "daybed": {"a":"#5f7485","b":"#e9e5da","c":"#d39b2a"}, "cushion_": {"a":"#d39b2a","b":"#e9e5da","c":"#42586a"}, "vanity_": {"a":"#42586a"}, "wardrobe_": {"a":"#e9e5da","c":"#2b2f33"}, "curtain_": {"a":"#eeeae0"},
    "dining_set_out": {"b":"#e9e5da"}, "lounge_chair_out": {"b":"#e9e5da"}, "towel": {"c":"#d39b2a","b":"#e9e5da"}, "bath_": {"c":"#d39b2a"}, "side_table_a": {"a":"#d39b2a"}, "nightstand_b": {"a":"#42586a"}, "adirondack": {"c":"#d39b2a"} } },
  "containers": [
-  {"id":"B","size":40,"x":-6.096,"z":-1.219,"y":0.45,"dir":"x","clad":[{"side":"west","set":"pine_boards"},{"side":"east","set":"pine_boards"}]},
-  {"id":"A","size":20,"x":-9.1,"z":-3.657,"y":0.45,"dir":"x","clad":[{"side":"east","set":"pine_boards"}]},
-  {"id":"C","size":20,"x":3.042,"z":1.219,"y":0.45,"dir":"x","clad":[{"side":"west","set":"pine_boards"}]} ],
+  {"id":"B","size":40,"x":-6.096,"z":-1.219,"y":0.45,"dir":"x","skirt":"slats","clad":[{"side":"west","set":"pine_boards"},{"side":"east","set":"pine_boards"}]},
+  {"id":"A","size":20,"x":-9.1,"z":-3.657,"y":0.45,"dir":"x","skirt":"slats","clad":[{"side":"east","set":"pine_boards"}]},
+  {"id":"C","size":20,"x":3.042,"z":1.219,"y":0.45,"dir":"x","skirt":"slats","clad":[{"side":"west","set":"pine_boards"}]} ],
  "openings": [
   {"c":"B","side":"north","type":"open","span":[-4.75,-3.8],"head":2.1},
   {"c":"B","side":"south","type":"open","span":[3.35,4.25],"head":2.1},
@@ -35,7 +35,7 @@
   {"c":"B","from":[4.4,-1.219],"to":[4.4,1.219],"openings":[{"type":"door","span":[-0.45,0.3],"swing":1,"hinge":"a"}]},
   {"c":"C","from":[5.0,1.219],"to":[5.0,3.657],"openings":[{"type":"door","span":[1.4,2.2],"swing":1,"hinge":"a"}]} ],
  "rooms": [
-  {"id":"living","name":"Living room","type":"living","c":"B","rect":[-6.096,-1.219,-0.85,1.219]},
+  {"id":"living","name":"Living room","type":"living","c":"B","rect":[-6.096,-1.219,-0.85,1.219],"ceiling_style":"battens","panels":[{"side":"north","span":[-5.96,-4.88],"y":[0,2.5],"set":"brick_white"}]},
   {"id":"kitchen","name":"Kitchen and dining","type":"kitchen","c":"B","rect":[-0.85,-1.219,4.4,1.219],"panels":[{"side":"north","span":[1.75,3.75],"y":[0.91,1.4],"set":"tile_subway","tint":"#eceae2"}]},
   {"id":"wc","name":"Guest shower room","type":"bath","c":"B","rect":[4.4,-1.219,6.096,1.219],"floor":{"set":"floor_hex"},"wall":{"set":"tile_subway","tint":"#f0eee6"}},
   {"id":"bed","name":"Bedroom","type":"bedroom","c":"A","rect":[-9.1,-3.657,-5.55,-1.219],"accent":{"west":{"set":"plaster","tint":"#6f8595"}}},

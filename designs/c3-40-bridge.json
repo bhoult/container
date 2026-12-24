@@ -46,7 +46,7 @@
  "rooms": [
   {"id":"stair","name":"Entrance and spiral stair","type":"hall","c":"A","rect":[-6.096,-6.096,-3.658,-3.6]},
   {"id":"kitchen","name":"Kitchen and dining","type":"kitchen","c":"A","rect":[-6.096,-3.6,-3.658,2.2],"panels":[{"side":"west","span":[-2.2,0.4],"y":[0.91,1.4],"set":"tile_subway","tint":"#d9d5cc"}]},
-  {"id":"living","name":"Living room","type":"living","c":"A","rect":[-6.096,2.2,-3.658,6.096]},
+  {"id":"living","name":"Living room","type":"living","c":"A","rect":[-6.096,2.2,-3.658,6.096],"panels":[{"side":"south","span":[-4.72,-3.76],"y":[0,2.5],"set":"corten"},{"side":"east","span":[5.04,5.99],"y":[0,2.5],"set":"corten"}]},
   {"id":"laundry","name":"Laundry and workshop","type":"laundry","c":"B","rect":[3.658,-6.096,6.096,-3.45]},
   {"id":"hall","name":"Guest entrance","type":"hall","c":"B","rect":[3.658,-3.45,4.65,-0.55]},
   {"id":"gbath","name":"Guest bathroom","type":"bath","c":"B","rect":[4.65,-3.45,6.096,-0.55],"wall":{"set":"tile_subway","tint":"#eceae4"}},

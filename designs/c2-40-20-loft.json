@@ -9,7 +9,7 @@
    "lounge_chair_out": {"b":"#d9cfbd"}, "dining_set_out": {"b":"#d9cfbd"}, "towel": {"c":"#b4532f","b":"#d9cfbd"}, "bath_": {"c":"#b4532f"}, "side_table_a": {"a":"#2f373b"}, "nightstand_b": {"a":"#2f373b"}, "adirondack": {"c":"#b4532f"} } },
  "steel": [ {"from":[-0.04,0.62,-1.05],"to":[-0.04,3.05,-1.05],"size":0.1,"shape":"box"},{"from":[-0.04,0.62,1.06],"to":[-0.04,3.05,1.06],"size":0.1,"shape":"box"},{"from":[-0.04,3.05,-1.1],"to":[-0.04,3.05,1.1],"size":0.12,"shape":"i"} ],
  "containers": [
-  {"id":"A","size":40,"x":-6.096,"z":-1.219,"y":0.45,"dir":"x"},
+  {"id":"A","size":40,"x":-6.096,"z":-1.219,"y":0.45,"dir":"x","skirt":"slats"},
   {"id":"B","size":20,"x":-6.096,"z":-1.219,"y":3.346,"dir":"x","color":"#23292d","clad":[{"side":"south","set":"cedar_clad"},{"side":"north","set":"cedar_clad"},{"side":"west","set":"cedar_clad"},{"side":"east","set":"cedar_clad"}]} ],
  "openings": [
   {"c":"A","side":"south","type":"slider","span":[3.3,5.7],"head":2.25,"panes":2},
@@ -25,7 +25,7 @@
  "partitions": [
   {"c":"A","from":[-3.42,-1.219],"to":[-3.42,1.219],"openings":[{"type":"door","span":[0.1,0.85],"swing":-1,"hinge":"b"}]} ],
  "rooms": [
-  {"id":"living","name":"Living room","type":"living","c":"A","rect":[3.05,-1.219,6.096,1.219],"accent":{"north":{"set":"walnut"}}},
+  {"id":"living","name":"Living room","type":"living","c":"A","rect":[3.05,-1.219,6.096,1.219],"accent":{"north":{"set":"walnut"}},"panels":[{"side":"north","span":[5.02,5.99],"y":[0,2.5],"set":"stone_stack"},{"side":"east","span":[-1.119,-0.2],"y":[0,2.5],"set":"stone_stack"}]},
   {"id":"kitchen","name":"Kitchen and dining","type":"kitchen","c":"A","rect":[0.35,-1.219,3.05,1.219],"panels":[{"side":"south","span":[0.38,3.0],"y":[0.91,1.4],"set":"tile_zellige","tint":"#d8cfbf"}]},
   {"id":"hall","name":"Entrance, stair and laundry","type":"hall","c":"A","rect":[-3.42,-1.219,0.35,1.219]},
   {"id":"bath","name":"Bathroom","type":"bath","c":"A","rect":[-6.096,-1.219,-3.42,1.219],"floor":{"set":"floor_slate"},"wall":{"set":"tile_large","tint":"#e9e3d6"},"accent":{"west":{"set":"tile_zellige","tint":"#b9643f"}}},
