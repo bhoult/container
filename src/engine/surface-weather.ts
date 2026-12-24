@@ -59,7 +59,7 @@ if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
   vec3 wxN = normalize( vWn ); if ( ! gl_FrontFacing ) wxN = - wxN; float wxUp = wxN.y, wxFlat = smoothstep( 0.80, 0.97, wxUp );
   vec3 wxQ = vWp + wxN * vec3( 0.09, 0.02, 0.09 ); vec2 wxT = wxFlat > 0.5 ? vWp.xz : abs( wxN.x ) > abs( wxN.z ) ? vWp.zy : vWp.xy; float wxPx = length( fwidth( vWp ) );
   if ( uWet > 0.001 ) {
-    vec2 wob = ( vec2( wxNoise( vWp.xz * 5.0 + vWp.y * 3.0 ), wxNoise( vWp.zx * 5.0 + 9.0 - vWp.y * 3.0 ) ) - 0.5 ) * 0.22; wob += ( wxHash2( floor( vWp.xz * 230.0 ) ) - 0.5 ) * 0.11 * smoothstep( 0.009, 0.003, wxPx ); /* the edge of the wet is made of single drops */ vec3 q = wxQ + vec3( wob.x, 0.0, wob.y ) * wxFlat;
+    vec2 wob = ( vec2( wxNoise( vWp.xz * 5.0 + vWp.y * 3.0 ), wxNoise( vWp.zx * 5.0 + 9.0 - vWp.y * 3.0 ) ) - 0.5 ) * 0.22; wob += ( wxHash2( floor( vWp.xz * 230.0 ) ) - 0.5 ) * 0.03 * smoothstep( 0.009, 0.003, wxPx ); /* the edge of the wet is made of single drops */ vec3 q = wxQ + vec3( wob.x, 0.0, wob.y ) * wxFlat;
     float reach = max( rainReach( q ), 0.65 * openAbove( q ) ) * smoothstep( -0.75, -0.1, wxUp ); float soak = clamp( uWet * 1.6 * reach - 0.6 * ( 1.0 - uWet ) * wxNoise( vWp.xz * 2.3 + vWp.y * 2.0 ), 0.0, 1.0 );
     float pud = 0.0; if ( wxFlat > 0.0 && uHabit.z > 0.0 ) { float low = wxNoise( vWp.xz * 1.15 + 4.0 ) * 0.62 + wxNoise( vWp.xz * 3.1 ) * 0.28 + wxNoise( vWp.xz * 11.0 ) * 0.10; pud = smoothstep( 0.50, 0.60, low - 0.35 * ( 1.0 - uWet ) ) * wxFlat * uHabit.z * soak; }
     wxGloss = soak; diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.93 ), vec3( 0.50, 0.47, 0.45 ), uHabit.x ), soak ) * mix( 1.0, 0.72, pud );
