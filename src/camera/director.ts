@@ -21,7 +21,7 @@ interface World extends WorldLike { waterAt?(x: number, z: number): number; obst
 type Free = 'walk' | 'orbit' | 'fly';
 
 export class Director implements DirectorLike {
-  stops: TourStop[] = []; duration = 0; playing = true; speed = 1; controls: Controls; /** Metres to what is looked at, for depth of field. */ focus = 6; /** Resolves when the tour of the present home is planned. */ ready: Promise<void> = Promise.resolve(); notes: string[] = []; /** Called when the picture jumps (seeking): set it to `() => post.snap()`. */ onCut: (() => void) | null = null;
+  stops: TourStop[] = []; duration = 0; playing = true; speed = 1; controls: Controls; /** Resolves when the tour of the present home is planned. */ ready: Promise<void> = Promise.resolve(); notes: string[] = []; /** Called when the picture jumps (seeking): set it to `() => post.snap()`. */ onCut: (() => void) | null = null;
   private time = 0; private rate = 0; /** After a jump to a chapter the camera looks at the room for a moment before it goes on. */ private linger = 0; private stopAt = -1; private tour?: Track; private doors: [number, number, number, number][] = []; private leaves: Leaf[] = []; private home: Home | null = null; private land: World | null = null; private walker?: Walker; private worker?: Worker; private calls = new Map<number, (m: any) => void>(); private n = 0; private gen = 0; private held: Home | null = null; /** Only for tests: so many of the next plans crash the planner. */ breakPlans = 0;
   private who: 'tour' | 'trip' | 'free' = 'tour'; private free: Free = 'walk'; private trip?: { track: Track; t: number; then: 'tour' | Free; wait?: boolean }; private asked = 0; private peek = false;
   private now = pose(); private tmp = pose(); private hero = look({ x: 9, y: 2, z: 10 }, { x: 0, y: 1.5, z: 0 }, 50);
@@ -166,7 +166,6 @@ export class Director implements DirectorLike {
     if (this.who === 'tour' && this.time < 0.3 && r.k === 0 && Math.abs(cam.fov - fov) > 0.05 && Math.hypot(cam.position.x - x, cam.position.y - y, cam.position.z - z) < 0.05) { r.x = r.y = r.z = r.yaw = r.pitch = 0; r.fov = cam.fov - fov; r.k = 1; } // the ui starts wide windows on a tighter picture
     if (r.k > 0) { const k = smooth(r.k); x += r.x * k; y += r.y * k; z += r.z * k; yaw += r.yaw * k; pitch += r.pitch * k; fov += r.fov * k; }
     cam.position.set(x, y, z); cam.rotation.set(pitch, yaw, 0, 'YXZ'); if (Math.abs(cam.fov - fov) > 1e-4) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    if (this.walker) { const f = this.ahead(c); let t = this.walker.look(x, y, z, f.x, f.y, f.z, 60); if (f.y < -0.02) t = Math.min(t, (y - this.low(x, z)) / -f.y); this.focus *= Math.exp((Math.log(Math.max(0.4, t)) - Math.log(this.focus)) * (1 - Math.exp(-dt * 3))); }
     this.swing(x, y, z);
   }
   /** How far a leaf opens for someone on side `v` of it: away from them, but only up to the coats on the wall; towards them if there is no room behind; as built if there is none at all. */

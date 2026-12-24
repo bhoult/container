@@ -1,5 +1,5 @@
 // The picture after the scene, like a camera: contact shadows and light shafts, lens blur, antialiasing, exposure (eye.ts), dodge and burn, glow, tone curve.
-// Steps, in order: scene, ao, air, dof, taa, meter, bloom, develop, upscale. What each quality level uses: look-settings.ts.
+// Steps, in order: scene, ao, air, taa, meter, bloom, develop, upscale. What each quality level uses: look-settings.ts.
 import * as THREE from 'three';
 import { N8AOPostPass } from 'n8ao';
 import type { Ctx } from '../state';
@@ -28,7 +28,6 @@ const STOPS = 'float stops( vec3 c, float e ) { return clamp( log2( max( dot( c,
 export class Post {
   /** What older code asks of a composer: no passes to time (see mark), and the target the scene is drawn into. */ get composer() { return { passes: [] as unknown[], inputBuffer: this.scene }; }
   /** Called before each step with its name, for timing. */ mark: (step: string) => void = () => {};
-  /** Lens focus for close-ups: distance in metres (null: everything sharp) and f-number of a 35 mm lens. */ focus: { distance: number | null; stop: number } = { distance: null, stop: 2.8 };
   /** Exposure correction in stops, by hand. */ bias = 0;
   upscale = new UpscalePass(); eye: Eye; look!: LookSettings; private over: Partial<LookSettings> = {};
   scene!: RT; private aoT = target({ type: THREE.UnsignedByteType }); private shaftT = target(); private a = target(); private b = target(); private hist = [target(), target()]; private ldr = target(TEN);
@@ -72,11 +71,6 @@ export class Post {
     void main() { vec3 r = worldAt( vUv, textureLod( tDepth, vUv, 0.0 ).r ) - eyePos; float d = length( r ); vec3 v = r / d; float far = min( d, 64.0 ), n = floor( steps ), j = ign( gl_FragCoord.xy + 5.588238 * seed ), a = 0.0, before = 1.0, g = uAir[ 2 ].w, q = 1.0 + g * g - 2.0 * g * dot( v, uAir[ 2 ].xyz );
       for ( float i = 1.0; i <= n; i ++ ) { float t1 = far * pow( i / n, 1.6 ), t0 = far * pow( ( i - 1.0 ) / n, 1.6 ), after = mistThrough( v, t1, eyePos ); a += ( open( eyePos + v * mix( t0, t1, j ) ) - 1.0 ) * ( before - after ); before = after; }
       gl_FragColor = vec4( a * uAir[ 3 ].rgb * ( 1.0 - g * g ) / ( 12.5664 * q * sqrt( q ) ), d ); }`);
-  private mDof = shader('dof', { tIn: tex(), tDepth: tex(), px: { value: this.px }, nf: v2(), focus: num(1), scale: num(), seed: num() }, /* glsl */`uniform sampler2D tIn, tDepth; uniform vec2 px, nf; uniform float focus, scale, seed; ${IGN}
-    float dist( vec2 uv ) { float z = textureLod( tDepth, uv, 0.0 ).r * 2.0 - 1.0; return 2.0 * nf.x * nf.y / ( nf.y + nf.x - z * ( nf.y - nf.x ) ); } float coc( float d ) { return min( abs( scale * ( 1.0 / focus - 1.0 / d ) ), 18.0 ); }
-    void main() { float d0 = dist( vUv ), c0 = coc( d0 ), ph = ign( gl_FragCoord.xy + 5.588238 * seed ) * 6.2831853; vec4 s = vec4( texture2D( tIn, vUv ).rgb, 1.0 );
-      for ( int i = 0; i < 40; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 40.0 ) * 18.0, a = float( i ) * 2.399963 + ph; vec2 uv = vUv + vec2( cos( a ), sin( a ) ) * r * px; float d = dist( uv ), c = coc( d ); if ( d > d0 ) c = min( c, c0 ); s += vec4( textureLod( tIn, uv, 0.0 ).rgb, 1.0 ) * smoothstep( r - 1.0, r + 1.0, c ) * min( max( c0 * c0, 1.0 ) / max( c * c, 1.0 ), 4.0 ); }
-      gl_FragColor = vec4( s.rgb / s.a, texture2D( tIn, vUv ).a ); }`);
   /** Temporal antialiasing: this frame, a little shifted, joins the ones before it where they still show the same thing. */
   private mTaa = shader('taa', { tIn: tex(), tOld: tex(), tDepth: tex(), px: { value: this.px }, toOld: { value: new THREE.Matrix4() }, reset: num(1), tMeter: tex(), ev: num() }, /* glsl */`uniform sampler2D tIn, tOld, tDepth; uniform vec2 px; uniform mat4 toOld; uniform float reset; ${EV}
     float X; vec3 enc( vec3 c ) { c = max( c, 0.0 ) * X; c /= 1.0 + lum( c ); return vec3( dot( c, vec3( 0.25, 0.5, 0.25 ) ), 0.5 * ( c.r - c.b ), dot( c, vec3( - 0.25, 0.5, - 0.25 ) ) ); } vec3 dec( vec3 y ) { float t = y.x - y.z; vec3 c = max( vec3( t + y.y, y.x + y.z, t - y.y ), 0.0 ); return c / max( 1.0 - lum( c ), 1e-3 ) / X; }
@@ -121,7 +115,6 @@ export class Post {
     const ao = q.ao !== 'off', shafts = q.shafts > 0 && air[4] > 2e-4 && air[12] + air[13] > 0.02; if (ao) { this.mark('ao'); this.ao.setDepthTexture(depth); this.ao.render(r, this.scene, this.aoT); } if (ao || shafts) this.mark('air');
     if (shafts) { const u = this.mShaft.uniforms; u.tDepth.value = depth; u.steps.value = q.shafts; u.seed.value = seed; this.draw(this.mShaft, this.shaftT); }
     if (ao || shafts) { const u = this.mAir.uniforms, t = other(); u.tIn.value = img.texture; u.tAo.value = this.aoT.texture; u.tShaft.value = this.shaftT.texture; u.useAo.value = +ao; u.useShaft.value = +shafts; u.behind.value = this.veiled(); u.tMeter.value = meter; u.ev.value = ev; u.tDepth.value = depth; this.draw(this.mAir, t); img = t; }
-    if (q.dof && this.focus.distance) { this.mark('dof'); const u = this.mDof.uniforms, t = other(); u.tIn.value = img.texture; u.tDepth.value = depth; u.nf.value.set(cam.near, cam.far); u.focus.value = this.focus.distance; u.scale.value = 0.5 * 0.035 / this.focus.stop * 0.035 / 0.024 * this.h; u.seed.value = seed; this.draw(this.mDof, t); img = t; }
     { cam.clearViewOffset(); this.mark('taa'); const u = this.mTaa.uniforms; u.tIn.value = img.texture; u.tOld.value = this.hist[0].texture; u.tDepth.value = depth; u.toOld.value.copy(this.vp).invert().premultiply(this.vpOld); u.reset.value = +this.fresh; u.tMeter.value = meter; u.ev.value = ev; this.draw(this.mTaa, this.hist[1]); this.hist.reverse(); img = this.hist[0]; this.fresh = false; }
     this.mark('meter'); this.measure(img, ev, dt); const m2 = this.meters[0].texture; if (q.bloom) { this.mark('bloom'); this.shine(img, ev, m2); }
     this.mark('develop'); const u = this.mDevelop.uniforms; u.tIn.value = img.texture; u.tBloom.value = q.bloom ? this.up[0].texture : null; u.glow.value = q.bloom ? 0.09 : 0; u.tBase.value = this.g2.texture; u.local.value = q.local ? 0.5 + 0.25 * this.eye.inside : 0; u.hue.value.copy(this.eye.hue); u.tint.value = this.eye.tint; u.inside.value = this.eye.inside; u.rods.value = this.eye.rods; u.tMeter.value = m2; u.ev.value = ev; this.draw(this.mDevelop, this.ldr);
