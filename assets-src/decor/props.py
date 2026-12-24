@@ -3,9 +3,11 @@ from kit import *
 import json as _j
 mat('books', 'c9bda8', .62, tex='books.png'); mat('soil', '4a3a2e', .95, tex='soil.png', normal='soil_n.png'); mat('bark', '87745c', .85, tex='bark.png', normal='bark_n.png')
 for _n, _c, _r in (('fig', '4e7034', .38), ('rubber', '283f2a', .28), ('monstera', '335a2e', .4), ('snake', '6f8763', .42), ('pothos', '4f7f36', .42), ('olive', '6d8058', .55), ('euc', '7f9689', .6)): mat(f'leaf_{_n}', _c, _r, tex=f'leaf_{_n}.png', normal=f'leaf_{_n}_n.png', double=True, nscale=.8)
-mat('stem_green', '5d7a3c', .6); mat('stem_dry', 'b59b6e', .85); mat('dry_plume', 'd8c5a0', .95, double=True)
-mat('ceramic_sand', 'c9b594', .55); mat('ceramic_ink', '2c3437', .35); mat('ceramic_terracotta', 'b0673f', .8); mat('ceramic_sage', '8b9a83', .5); mat('ceramic_stone', '9a948a', .75); mat('ceramic_cream', 'e8dfcd', .5)
+mat('dry_plume', 'd8c5a0', .95, double=True)
 
+mat('basket_weave', '9c7c50', .85, tex='basket.png', normal='basket_n.png')
+def uvk(p, k): p.UV = [[(a * k, b * k) for a, b in q] for q in p.UV]; return p
+BK = 1 / .19
 _B = _j.loads((TEX / 'books.json').read_text())
 LIGHT = [i for i, s in enumerate(_B['spines']) if sum(lin(s['col'])) > 1.3]; DARK = [i for i, s in enumerate(_B['spines']) if sum(lin(s['col'])) < .5]; ALL = list(range(48))
 def cell(c, u, v, pad=1.5): x0, y0, x1, y1 = c; return ((x0 + pad + (x1 - x0 - 2 * pad) * u) / 1024, 1 - (y1 - pad - (y1 - y0 - 2 * pad) * v) / 1024)

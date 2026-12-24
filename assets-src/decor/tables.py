@@ -42,14 +42,13 @@ def _(m):
 def _(m):   # shown open: wall rail, hinged leaf, two swing brackets; surface 0.44 above the bottom of the wall panel
     m.box(-.45, .45, .0, .46, 0, .018, PLY, .002, 'x'); m.box(-.45, .45, .40, .422, .018, .118, PLY, .002, 'x'); m.box(-.45, .45, .422, .44, .0, .118, PLY, .002, 'x')
     m.add(tube([(-.44, .431, .121), (.44, .431, .121)], .0045, 8), 'lib_steel_brushed')
-    with m.hinge('leaf', (0, .431, .121)): m.add(prism(fillet([(-.45, .124), (.45, .124), (.45, .60), (-.45, .60)], [0, 0, .05, .05], 6, True), .018, .002), PLY, at=(0, .422, 0))
+    with m.hinge('leaf', (0, .431, .121), 'x', 90): m.add(prism(fillet([(-.45, .124), (.45, .124), (.45, .60), (-.45, .60)], [0, 0, .05, .05], 6, True), .018, .002), PLY, at=(0, .422, 0))
     for s in (-1, 1):
-        with m.hinge(f'bracket_{"lr"[s > 0]}', (s * .30, .2, .026)): m.add(prism([(.020, .06), (.020, .418), (.46, .418), (.46, .385), (.052, .06)], .018, .002, 'x', 'z'), PLY, at=(s * .30 - .009, 0, 0)); [m.add(tube([(s * .30, y, .022), (s * .30, y + .05, .022)], .005, 8), 'lib_steel_brushed') for y in (.09, .33)]
+        with m.hinge(f'bracket_{"lr"[s > 0]}', (s * .30, .2, .026), 'y', -90 * s): m.add(prism([(.020, .06), (.020, .418), (.46, .418), (.46, .385), (.052, .06)], .018, .002, 'x', 'z'), PLY, at=(s * .30 - .009, 0, 0)); [m.add(tube([(s * .30, y, .022), (s * .30, y + .05, .022)], .005, 8), 'lib_steel_brushed') for y in (.09, .33)]
 
 @model('coffee_table_a', 'floor', 'table', tags=['coffee', 'round', 'walnut', 'fluted'], top=.36)
 def _(m):
-    R = .37; m.add(prism(ellipse(R + .008, R + .008, 64), .026, .006, seg=2, top_r=.004), WAL, at=(0, .334, 0)); m.add(cyl(R - .016, .31, 64, .002), WAL, at=(0, .024, 0)); m.add(cyl(R - .05, .024, 40, .001), 'lib_plastic_black'); n = 72
-    for i in range(n): a = 360 * i / n; w = tau * R / n * .5 * .96; p = lathe([(w, 0), (w, .306)], 6, arc=pi); p.rot(0, -90, 0); m.add(p.flip() if False else p, WAL, at=(R - .016) and tuple(np.array([sin(rad(a)), 0, cos(rad(a))]) * (R - .016) + np.array([0, .027, 0])), rot=(0, a + 180, 0))
+    R = .37; m.add(prism(ellipse(R + .008, R + .008, 64), .026, .006, seg=2, top_r=.004), WAL, at=(0, .334, 0)); m.add(cyl(R - .016, .31, 64, .002), WAL, at=(0, .024, 0)); m.add(cyl(R - .05, .024, 40, .001), 'lib_plastic_black'); m.add(prism(flute_ring(R - .016, 72, .012, 5), .306, .001, grain='y'), WAL, at=(0, .026, 0), smooth=40)
 @model('coffee_table_b', 'floor', 'table', tags=['coffee', 'oak', 'shelf'], top=.38)
 def _(m):
     top_slab(m, 1.0, .52, .352, .028, rc=.02, r=.004, n=4, corner=4)

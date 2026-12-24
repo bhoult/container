@@ -1,6 +1,6 @@
 """Framed prints. The pictures come from tex.py."""
 from props import *
-mat('art_mount', 'f3f0e8', .45); mat('art_linen', 'e9e3d6', .8, normal='weave_n.png')
+mat('art_linen', 'e9e3d6', .8, normal='weave_n.png')
 for _n in 'abcdefgh': mat(f'art_print_{_n}', '9a9488', .42, tex=f'art_{_n}.png')
 mat('art_gallery', '9a9488', .42, tex='gallery.png')
 def framed(m, w, h, pic, asp, fr='lib_oak_light', fw=.018, d=.026, mount=.06, x=0, y=0, uv=None, bottom=0.):

@@ -65,6 +65,12 @@ mat('glass_clear', 'f4f8f8', .03, alpha=.14); mat('glass_smoke', '6a5a4a', .04, 
 mat('emit_bulb', 'fff4e0', .4, emit='ffd9a0', power=6); mat('emit_panel', 'fff8ee', .5, emit='ffe6c4', power=3); mat('emit_flame', 'ffd080', .5, emit='ffb050', power=6)
 mat('emit_shade', 'f1e7d6', .9, emit='ffd6a0', power=.9, emit_tex='shade.png'); mat('emit_paper', 'f6efe2', .9, emit='ffdcb0', power=.9, emit_tex='paper_glow.png')
 
+# many small coloured things share one material: a swatch texture (colour + roughness); a part is given a constant UV on its swatch
+PALETTE = dict(ceramic_sand=('c9b594', .5), ceramic_ink=('2c3437', .3), ceramic_terracotta=('a8694a', .8), ceramic_sage=('8b9a83', .45), ceramic_stone=('9a948a', .75), ceramic_cream=('e8dfcd', .4), stem_green=('5d7a3c', .6), stem_dry=('a98f63', .85), art_mount=('f3f0e8', .45), white=('f2f0ea', .5), black=('1b1b1c', .5), black_matte=('1f1f20', .85), charcoal=('3a3c3d', .7), grey=('8d8f8f', .6), navy=('2a3441', .8), denim=('4d5f70', .9), olive=('5f604a', .85), rust=('94553c', .75), ochre=('b8934e', .75), blush=('d2b5aa', .8), cream=('e6dcc8', .8), camel=('ad8a63', .85), forest=('34473c', .8), brown=('5a3d29', .7), tan=('a07a54', .6), red=('8f3a30', .6), sky=('93a9b5', .8), stone=('bdb5a6', .85), wax=('efe6d2', .55), soil_dark=('3a2c22', .95), wood_light=('cda878', .6), wood_dark=('5b3b27', .5), yellow=('d0a94e', .5), teal=('3a6165', .55), pebble=('a49c8e', .8), straw=('cdb283', .85))
+PALI = {n: i for i, n in enumerate(PALETTE)}
+def pal_uv(n): i = PALI[n]; return ((i % 8 + .5) / 8, 1 - (i // 8 + .5) / 8)
+mat('palette', '8f8674', .6, tex='palette.png', orm='palette_orm.png'); mat('palette_cloth', '8f8674', .9, tex='palette.png', double=True)
+
 class Part:
     """Vertices, polygons and per-corner UVs. Every shape function returns one; Model.add places it."""
     def __init__(s, V, F, UV=None): s.V = np.asarray(V, float).reshape(-1, 3); s.F = [tuple(f) for f in F]; s.UV = UV; s.mats = None
@@ -160,7 +166,7 @@ def cyl(r, h, n=24, bev=.0015, r2=None, uv='cyl', off=None):
     """Solid cylinder (or cone) standing on y = 0."""
     r2 = r if r2 is None else r2; b = min(bev, h / 3, r / 2, r2 / 2); return lathe([(0, 0), (r - b, 0), (r, b), (r2, h - b), (r2 - b, h), (0, h)], n, uv, off)
 
-def tube(pts, r, n=8, cap=True, closed=False, flat=1., up=None):
+def tube(pts, r, n=8, cap=True, closed=False, flat=1., up=None, uvk=1.):
     """Sweep a round (or flattened) section along points. r: radius or one per point."""
     P = np.array(pts, float); N = len(P); R = np.full(N, r) if not hasattr(r, '__len__') else np.array(r, float); V, F, UV = [], [], []
     T = np.zeros_like(P)
@@ -178,6 +184,7 @@ def tube(pts, r, n=8, cap=True, closed=False, flat=1., up=None):
         for j in range(n): q = (j + 1) % n; F.append((i * n + j, i * n + q, k * n + q, k * n + j)); v0, v1 = j / n * C, (j + 1) / n * C; UV.append([(L[i] + o[0], v0 + o[1]), (L[i] + o[0], v1 + o[1]), (lk + o[0], v1 + o[1]), (lk + o[0], v0 + o[1])])
     if cap and not closed:
         for ring, rev in ((0, True), (N - 1, False)): f = [ring * n + j for j in range(n)]; f = f[::-1] if rev else f; F.append(tuple(f)); UV.append([(o[0] + R[ring] * cos(tau * j / n), o[1] + R[ring] * sin(tau * j / n)) for j in range(n)])
+    if uvk != 1: UV = [[(a * uvk, b * uvk) for a, b in q] for q in UV]
     return Part(V, F, UV)
 
 def arc_pts(c, r, a0, a1, n, plane='xy'):
@@ -213,6 +220,12 @@ def prism(poly, h, r=.0015, axis='y', grain='auto', off=None, seg=1, top_r=None,
     p.V = p.V if axis == 'z' else (np.stack([p.V[:, 0], p.V[:, 2], p.V[:, 1]], 1) if axis == 'y' else np.stack([p.V[:, 2], p.V[:, 1], p.V[:, 0]], 1))
     if axis in 'yx': p.F = [f[::-1] for f in p.F]
     return p.uvbox(grain, off)
+def flute_ring(R, n, depth=None, k=4):
+    """Outline of a reeded drum: n half-round reeds around radius R."""
+    w = pi * R / n; d = depth or w * .8; out = []
+    for i in range(n):
+        for j in range(k): t = j / k; a = tau * (i + t) / n; r = R + d * sin(pi * t); out.append((r * cos(a), r * sin(a)))
+    return out
 def rrect(w, d, r, n=4):
     """Rounded rectangle outline around the origin; r may be one radius per corner."""
     q = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]; return fillet(q, r, n, True)
@@ -266,12 +279,13 @@ def cushion(w, h, d, r=None, n=8, puff=.0, wrinkle=0., seed=0, sag=0., pinch=0.)
 
 # ---------------------------------------------------------------- the model being built
 class Model:
-    def __init__(s, name): s.name = name; s.nodes = {'': []}; s.origin = {'': (0, 0, 0)}; s.cur = ''; s.lights = []; s.side = {}; s.M = [np.eye(4)]; s.stats = {}
+    def __init__(s, name): s.name = name; s.nodes = {'': []}; s.origin = {'': (0, 0, 0)}; s.cur = ''; s.lights = []; s.hinges = {}; s.M = [np.eye(4)]; s.stats = {}
     def add(s, p, m, at=(0, 0, 0), rot=None, scale=None, smooth=50, col=None):
         p = p.copy()
         if p.UV is None: p.uvbox()
         if scale is not None: p.scale(*(scale if hasattr(scale, '__len__') else (scale,)))
         if rot: p.rot(*rot)
+        if m.split(':')[0] in PALI: n, _, k = m.partition(':'); p.UV = [[pal_uv(n)] * len(f) for f in p.F]; m = 'palette_cloth' if k == 'cloth' else 'palette'
         p.move(*at); p.T(s.M[-1]); s.nodes[s.cur].append((p, m, smooth)); return p
     def box(s, x0, x1, y0, y1, z0, z1, m, r=.0015, grain='auto', off=None, seg=1, world=False):
         p = rbox(x1 - x0, y1 - y0, z1 - z0, r, seg, grain, off).move((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
@@ -295,7 +309,9 @@ class Model:
         def __init__(s, m, n, o): s.m, s.n, s.o = m, n, o
         def __enter__(s): s.prev = s.m.cur; s.m.cur = s.n; s.m.nodes.setdefault(s.n, []); s.m.origin[s.n] = tuple((s.m.M[-1] @ np.array([*s.o, 1.]))[:3])
         def __exit__(s, *a): s.m.cur = s.prev
-    def hinge(s, name, origin): return Model._Node(s, 'hinge_' + name, origin)
+    def hinge(s, name, origin, axis='y', move=0):
+        """Moving part. move: degrees about the axis from the modelled position to the other one (open door, folded leaf); 360 = turns freely."""
+        s.hinges['hinge_' + name] = dict(axis=axis, move=move); return Model._Node(s, 'hinge_' + name, origin)
 
     def save(s, anchor, **meta):
         allv = np.concatenate([p.V for ps in s.nodes.values() for p, *_ in ps]); lo, hi = allv.min(0), allv.max(0); c = (lo + hi) / 2
@@ -325,13 +341,15 @@ class Model:
             me = bpy.data.meshes.new(node or s.name); me.from_pydata(B.tolist(), [], F); ob = bpy.data.objects.new(node or s.name, me); bpy.context.scene.collection.objects.link(ob)
             for n in names: me.materials.append(get_mat(n))
             me.polygons.foreach_set('material_index', MI); uvl = me.uv_layers.new(name='UVMap'); uvl.data.foreach_set('uv', np.array(UV, float).ravel()); me.polygons.foreach_set('use_smooth', [True] * len(F)); me.normals_split_custom_set(NB.tolist())
-            ob.location = (org[0], -org[2], org[1]); ob.select_set(True); objs.append(ob)
+            ob.select_set(True); objs.append(ob)
+            if node:   # an empty holds the hinge origin: the packer's quantisation rewrites the transform of the mesh node itself
+                ob.name = me.name = 'part_' + node[6:]; e = bpy.data.objects.new(node, None); bpy.context.scene.collection.objects.link(e); e.location = (org[0], -org[2], org[1]); ob.parent = e; e.select_set(True); objs.append(e)
         for l in s.lights: l['p'] = [round(l['p'][i] + float(sh[i]), 4) for i in range(3)]
         RAW.mkdir(parents=True, exist_ok=True); OUT.mkdir(parents=True, exist_ok=True)
         bpy.ops.export_scene.gltf(filepath=str(RAW / f'{s.name}.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_animations=False, export_image_format='AUTO', export_tangents=False)
-        side = {'name': s.name, 'category': meta.pop('cat'), 'anchor': 'wall' if anchor == 'back' else anchor, 'tags': meta.pop('tags', []), **({'lights': s.lights} if s.lights else {}), **meta}
+        side = {'name': s.name, 'category': meta.pop('cat'), 'anchor': 'wall' if anchor == 'back' else anchor, 'tags': meta.pop('tags', []), **({'lights': s.lights} if s.lights else {}), **({'hinges': s.hinges} if s.hinges else {}), **meta}
         (OUT / f'{s.name}.json').write_text(json.dumps(side, indent=1) + '\n'); tris = sum(len(f) - 2 for ps in s.nodes.values() for p, *_ in ps for f in p.F); print(f'BUILT {s.name} {tris} tris')
-        for o in objs: d = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(d)
+        for o in objs: d = o.data; bpy.data.objects.remove(o); d and bpy.data.meshes.remove(d)
 
 def model(name, anchor, cat, pack='', **meta):
     """Register a builder. pack: extra options for tools/pack-glb.mjs."""

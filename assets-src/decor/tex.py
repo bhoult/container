@@ -195,16 +195,16 @@ def wallpaper():
     save(a, 'wallpaper.png')
 
 # ------------------------------------------------------------ leaves (length along u) and small materials
-def leaf_tex(name, base, vein, dark, nv=9, veinw=.012, mott=.10, h=256, w=512, slope=.55, mid=.022, band=None, edge=None, quilt=.5):
+def leaf_tex(name, base, vein, dark, nv=9, veinw=.012, mott=.10, h=256, w=512, slope=.55, mid=.022, band=None, edge=None, quilt=.5, vk=.30):
     v, u = np.mgrid[-1:1:h * 1j, 0:1:w * 1j]; m = 1 - smooth(mid * .5, mid * 1.6, np.abs(v)); s = np.zeros((h, w)); hgt = np.zeros((h, w)); ph = (u - slope * np.abs(v) * .45 - .06 * v * v) * nv; fr = np.abs((ph % 1) - .5) * 2; s = smooth(1 - veinw * nv * 2.2, 1, fr) * smooth(1., .7, np.abs(v)) if nv else s; hgt = -(fr ** 3) * quilt if nv else hgt
     c = mix(np.ones((h, w, 3)) * hx(base), hx(dark), np.clip(.45 + mott * 4 * noise(h, w, 90, 3, 4) + .25 * np.abs(v), 0, 1))
     if band is not None: b = smooth(-.1, .35, noise(h, w * 2, 40, 9, 3)[:, ::2] * .5 + np.sin(u * 70 + 3 * noise(h, w, 120, 4)) * .55); c = mix(c, hx(band), b * .7)
-    c = mix(c, hx(vein), np.clip(s * .55 + m * .85, 0, 1)); 
+    c = mix(c, hx(vein), np.clip(s * vk + m * .7, 0, 1)); 
     if edge: c = mix(c, hx(edge), smooth(.80, .86, np.abs(v) + .02 * noise(h, w, 60, 6)))
     save(c * (1 + .03 * noise(h, w, 6, 7, 2))[..., None], f'{name}.png'); save(normal_from(blur(hgt - m * .8 - s * .3, 2.), 3.5, False), f'{name}_n.png')
 @tex
 def leaves():
-    leaf_tex('leaf_fig', '5f8240', 'c3cf92', '3c5f2a', 7, .010); leaf_tex('leaf_rubber', '2f4a30', '7d8f5e', '1f3324', 16, .003, .06, quilt=.12); leaf_tex('leaf_monstera', '3f6b36', '9db878', '274a26', 6, .008); leaf_tex('leaf_snake', '4d6b48', '4d6b48', '33503a', 0, 0, .12, band='a9b898', edge='c9c27a', mid=.0001)
+    leaf_tex('leaf_fig', '587a3a', 'a9bb74', '3a5a28', 7, .007, vk=.32); leaf_tex('leaf_rubber', '2f4a30', '7d8f5e', '1f3324', 16, .003, .06, quilt=.12); leaf_tex('leaf_monstera', '3f6b36', '9db878', '274a26', 6, .008); leaf_tex('leaf_snake', '4d6b48', '4d6b48', '33503a', 0, 0, .12, band='a9b898', edge='c9c27a', mid=.0001)
     leaf_tex('leaf_pothos', '5d8f3e', '9bbb6a', '3f6d2e', 5, .004); leaf_tex('leaf_olive', '7d8f68', 'b9c2a0', '5d7050', 0, 0, .1); leaf_tex('leaf_euc', '8fa596', 'c2cfc0', '6e877b', 5, .004)
 @tex
 def small():
@@ -231,5 +231,16 @@ def globe():
             for t in range(n): f = t / n; j = 0 if flat or abs(a[0]) > 178 else 1.1; p.append((a[0] + (b[0] - a[0]) * f + r.uniform(-j, j), a[1] + (b[1] - a[1]) * f + r.uniform(-j, j)))
         d.polygon([((x + 180) / 360 * w * k, (90 - y) / 180 * h * k) for x, y in p], fill=255)
     L = np.asarray(m.filter(ImageFilter.GaussianBlur(2)).resize((w, h), Image.LANCZOS), float) / 255; L = smooth(.4, .6, L); sea = np.ones((h, w, 3)) * hx('40606b'); glow = blur(L, 7); sea = mix(sea, hx('8fb0b2'), np.clip(glow * .9, 0, 1) * (1 - L)); land = mix(np.ones((h, w, 3)) * hx('d8c398'), hx('a9915e'), np.clip(.4 + .6 * noise(h, w, 60, 4, 5), 0, 1)); a = mix(sea, land, L); g = np.zeros((h, w), bool); g[::h // 12] = True; g[:, ::w // 24] = True; a = np.where(g[..., None], a * .82, a); e = np.abs(L - .5) < .3; a = np.where(e[..., None], a * .72, a); save(a, 'globe.png')
+@tex
+def basket():   # seagrass weave, tiles every 0.24 m: strands run along u, over and under upright stakes
+    n = 512; rows, st = 16, 12; yy, xx = np.mgrid[0:n, 0:n] / n; r = np.random.default_rng(6); row = (yy * rows).astype(int); fy = yy * rows - row; par = row % 2; wave = np.sin((xx * st + par) * math.pi); body = np.sqrt(np.clip(1 - (2 * fy - 1) ** 2, 0, 1)); hgt = body * (.55 + .45 * wave); stake = np.sqrt(np.clip(1 - ((((xx * st) % 1) - .5) * 3.6) ** 2, 0, 1)) * .62; H = np.maximum(hgt, stake); fib = noise(n * 2, n, 5, 3, 3, .6, True)[:n * 2:2] ; twist = .5 + .5 * np.sin((xx * 90 + fy * 5 + r.uniform(0, 6, rows)[row]) * 2)
+    tone = r.uniform(-.5, .5, rows)[row] * .5 + .35 * noise(n, n, 60, 8, 3, .6, True) + .25 * fib + .25 * (twist - .5); c = mix(np.ones((n, n, 3)) * hx('cfb588'), hx('a48658'), np.clip(.42 - tone * .8, 0, 1)); c *= (.42 + .58 * smooth(.0, .60, H))[..., None]; save(c, 'basket.png'); save(normal_from(blur(H, 1.6) * 7 + twist * .4 + fib * .3, .9), 'basket_n.png')
+@tex
+def rattan(): a = noise(64, 512, 40, 2, 4, .6, True); f = np.asarray(Image.fromarray(noise(64, 64, 8, 3, 3).astype(np.float32)).resize((512, 64), Image.BICUBIC)); save(mix(np.ones((64, 512, 3)) * hx('d0aa74'), hx('9a7040'), np.clip(.35 + .35 * a + .35 * f, 0, 1)), 'rattan.png')
+@tex
+def palette():   # swatches for kit.PALETTE: 8 x 8 cells of 8 pixels
+    src = (pathlib.Path(__file__).parent / 'kit.py').read_text(); P = eval(src[src.index('PALETTE = ') + 10:src.index('\nPALI')]); c = np.full((64, 64, 3), .5); o = np.zeros((64, 64, 3)); o[..., 0] = 1; o[..., 1] = .6
+    for i, (h, r) in enumerate(P.values()): y, x = i // 8 * 8, i % 8 * 8; c[y:y + 8, x:x + 8] = hx(h); o[y:y + 8, x:x + 8] = (1, r, 0)
+    save(c, 'palette.png'); save(o, 'palette_orm.png')
 if __name__ == '__main__':
     for n in (sys.argv[1:] or FN): FN[n]()

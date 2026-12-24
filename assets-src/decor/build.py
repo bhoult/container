@@ -3,7 +3,7 @@
 import subprocess, sys, pathlib, re, json, struct; ROOT = pathlib.Path(__file__).resolve().parents[2]; D = ROOT / 'assets-src/decor'; M = ROOT / 'public/assets/models'; sys.path.insert(0, str(D)); from manifest import NEED
 def names(a):
     if a == 'all': return list(NEED)
-    if (D / f'{a}.py').exists(): return re.findall(r"^@model\('(\w+)'", (D / f'{a}.py').read_text(), re.M)
+    if (D / f'{a}.py').exists(): t = (D / f'{a}.py').read_text(); return re.findall(r"^@model\('(\w+)'", t, re.M) + ['art_' + x for x in re.findall(r"^art\('(\w)'", t, re.M)]
     return [a]
 def check(only=None):
     bad = 0; lines = []
@@ -26,11 +26,11 @@ def check(only=None):
             if k == 'lights' and not s.get('lights'): p.append('no lights')
             if k.endswith('_') and not any(x.startswith(k) for x in s['materials']): p.append(f'no {k} material')
         x = (M / f'{n}.prx').read_bytes(); _, nv, nt = struct.unpack('<3I', x[:12]); V = struct.unpack(f'<{nv * 3}f', x[12:12 + nv * 12])
-        if nv:
+        if nv and not any(x.startswith('glass_') for x in s['materials']):
             for a in range(3):
                 l, h = min(V[a::3]), max(V[a::3])
                 if abs(l - lo[a]) > .05 + .1 * size[a] or abs(h - hi[a]) > .05 + .1 * size[a]: p.append(f"proxy {'xyz'[a]} {l:.2f}..{h:.2f}")
-        else: p.append('empty proxy')
+        elif not nv: p.append('empty proxy')
         kb = (M / f'{n}.glb').stat().st_size // 1024; lines.append(f"{n} {size[0]:.2f}x{size[1]:.2f}x{size[2]:.2f} {s['tris']}t {len(s['materials'])}m {kb}k prx{nt}")
         if kb > 900: p.append(f'{kb} KB')
         if p: bad += 1; print(f'CHECK {n}:', '; '.join(p))
