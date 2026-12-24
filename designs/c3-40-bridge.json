@@ -4,7 +4,7 @@
  "sleeps": 4, "order": 320, "cost": [290, 430],
  "palette": { "shell": "#1f2123", "trim": "#141516", "wall": {"set":"plaster","tint":"#ece8e0"}, "floor": {"set":"floor_concrete"}, "ceiling": {"set":"plywood_birch"},
   "item_tints": {
-   "k_": {"a":"#34393b","b":"#dcd9d2","c":"#8e8f8d"}, "sofa_out": {"b":"#cfc9bd","c":"#a63d28"}, "sofa_": {"a":"#8b8d8a","b":"#a63d28","c":"#d8d2c5"}, "armchair_": {"a":"#a63d28","b":"#a63d28","c":"#d8d2c5"}, "lounge_chair": {"a":"#5b4433","b":"#cfc9bd"},
+   "k_": {"a":"#34393b","b":"#dcd9d2","c":"#8e8f8d"}, "sofa_out": {"b":"#a63d28","c":"#d8d2c5"}, "sofa_": {"a":"#8b8d8a","b":"#a63d28","c":"#d8d2c5"}, "armchair_": {"a":"#a63d28","b":"#a63d28","c":"#d8d2c5"}, "lounge_chair": {"a":"#5b4433","b":"#cfc9bd"},
    "rug_1": {"a":"#bdb8ad","b":"#34393b"}, "rug_2": {"a":"#bdb8ad","b":"#34393b"}, "rug_runner": {"a":"#bdb8ad","b":"#34393b"}, "bed_": {"a":"#b9b6ae","b":"#f2efe8","c":"#a63d28"}, "cushion_": {"a":"#a63d28","b":"#d8d2c5","c":"#34393b"}, "vanity_": {"a":"#34393b"}, "wardrobe_": {"a":"#ece8e0","c":"#141516"}, "curtain_": {"a":"#dcd6ca"},
    "dining_set_out": {"b":"#cfc9bd"}, "towel": {"c":"#a63d28","b":"#d8d2c5"}, "bath_": {"c":"#a63d28"}, "side_table_a": {"a":"#34393b"}, "nightstand_b": {"a":"#34393b"}, "adirondack": {"c":"#a63d28"}, "laundry_": {"a":"#34393b"} } },
  "containers": [

@@ -4,7 +4,7 @@
  "sleeps": 3, "order": 340, "cost": [220, 330],
  "palette": { "shell": "#42586a", "trim": "#f0ede5", "wall": {"set":"plaster","tint":"#f2efe7"}, "floor": {"set":"floor_cork"}, "ceiling": {"set":"plywood_birch"},
   "item_tints": {
-   "k_": {"a":"#e9e5da","b":"#eeeae0","c":"#2b2f33"}, "sofa_out": {"b":"#e9e5da","c":"#d39b2a"}, "sofa_": {"a":"#5f7485","b":"#d39b2a","c":"#e9e5da"}, "armchair_": {"a":"#d39b2a","b":"#d39b2a","c":"#e9e5da"},
+   "k_": {"a":"#e9e5da","b":"#eeeae0","c":"#2b2f33"}, "sofa_out": {"b":"#d39b2a","c":"#e9e5da"}, "sofa_": {"a":"#5f7485","b":"#d39b2a","c":"#e9e5da"}, "armchair_": {"a":"#d39b2a","b":"#d39b2a","c":"#e9e5da"},
    "rug_kilim": {"a":"#9db0bd"}, "rug_1": {"a":"#d8d3c5","b":"#42586a"}, "rug_2": {"a":"#d8d3c5","b":"#42586a"}, "rug_runner": {"a":"#d8d3c5","b":"#42586a"}, "bed_": {"a":"#aebac2","b":"#f6f3ea","c":"#d39b2a"}, "daybed": {"a":"#5f7485","b":"#e9e5da","c":"#d39b2a"}, "cushion_": {"a":"#d39b2a","b":"#e9e5da","c":"#42586a"}, "vanity_": {"a":"#42586a"}, "wardrobe_": {"a":"#e9e5da","c":"#2b2f33"}, "curtain_": {"a":"#eeeae0"},
    "dining_set_out": {"b":"#e9e5da"}, "lounge_chair_out": {"b":"#e9e5da"}, "towel": {"c":"#d39b2a","b":"#e9e5da"}, "bath_": {"c":"#d39b2a"}, "side_table_a": {"a":"#d39b2a"}, "nightstand_b": {"a":"#42586a"}, "adirondack": {"c":"#d39b2a"} } },
  "containers": [

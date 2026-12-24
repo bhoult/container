@@ -4,7 +4,7 @@
  "sleeps": 4, "order": 210, "cost": [190, 280],
  "palette": { "shell": "#e4e0d3", "trim": "#27302f", "wall": {"set":"shiplap","tint":"#f0ece2"}, "floor": {"set":"floor_oak"}, "ceiling": {"set":"shiplap","tint":"#f3f0e8"},
   "item_tints": {
-   "k_": {"a":"#8fa8ab","b":"#efece4","c":"#a98b52"}, "sofa_out": {"b":"#e9e3d5","c":"#7f9fa5"}, "sofa_": {"a":"#d8cfbd","b":"#7f9fa5","c":"#b99a6b"}, "armchair_": {"a":"#7a5a3e","b":"#7a5a3e","c":"#d8cfbd"},
+   "k_": {"a":"#8fa8ab","b":"#efece4","c":"#a98b52"}, "sofa_out": {"b":"#7f9fa5","c":"#e9e3d5"}, "sofa_": {"a":"#d8cfbd","b":"#7f9fa5","c":"#b99a6b"}, "armchair_": {"a":"#7a5a3e","b":"#7a5a3e","c":"#d8cfbd"},
    "rug_1": {"a":"#cfd3c8","b":"#8fa8ab"}, "rug_2": {"a":"#cfd3c8","b":"#8fa8ab"}, "rug_runner": {"a":"#cfd3c8","b":"#8fa8ab"}, "bed_": {"a":"#ebe6da","b":"#f6f3ec","c":"#7f9fa5"}, "cushion_": {"a":"#7f9fa5","b":"#e9e3d5","c":"#b99a6b"}, "vanity_": {"a":"#8fa8ab"}, "wardrobe_": {"a":"#f0ece2","c":"#a98b52"}, "curtain_": {"a":"#f0ece2"},
    "adirondack": {"c":"#8fa8ab"}, "lounge_chair_out": {"b":"#e9e3d5"}, "dining_set_out": {"b":"#e9e3d5"}, "towel": {"c":"#7f9fa5","b":"#e9e3d5"}, "bath_": {"c":"#7f9fa5"}, "side_table_a": {"a":"#27302f"}, "nightstand_b": {"a":"#8fa8ab"}, "desk_wall": {"a":"#f0ece2"} } },
  "containers": [
@@ -58,7 +58,7 @@
   {"m":"curtain_single_60","p":[-1.9,2.38,5.62],"r":-90},{"m":"ceiling_disc","p":[-3.0,0,3.4]},{"m":"plant_mid_a","p":[-1.45,0,-4.3]},
   {"m":"washer_dryer_stack","p":[-2.35,0,-5.896],"r":0},{"m":"coat_hooks","p":[-3.005,0.95,-5.3],"r":90},{"m":"boots","p":[-2.86,0,-5.3],"r":90},
   {"m":"toilet_wall","p":[-3.62,0,-5.896]},{"m":"basin_corner_40","p":[-4.138,0,-4.45],"r":90},{"m":"mirror_round_60","p":[-4.138,1.2,-4.45],"r":90},{"m":"toilet_roll","p":[-3.095,0.65,-5.25],"r":-90},{"m":"plant_small_b","p":[-3.42,1.12,-5.77]},{"m":"art_b","p":[-3.095,1.15,-5.3],"r":-90},
-  {"m":"wardrobe_150","p":[3.38,0,2.955],"r":180},{"m":"bed_platform_queen","p":[3.33,0,4.13]},{"m":"rug_160x230","p":[2.98,0,5.1],"r":90},
+  {"m":"wardrobe_150","p":[3.38,0,2.955],"r":180},{"m":"bed_platform_queen","p":[3.33,0,4.13]},{"m":"rug_160x230","p":[2.76,0,4.72],"r":0},
   {"m":"mirror_arch","p":[4.138,0.95,1.95],"r":-90},{"m":"sconce_a","p":[2.72,1.35,3.045]},{"m":"sconce_a","p":[4.0,1.35,3.045]},{"m":"art_c","p":[3.35,1.35,3.045]},{"m":"plant_mid_b","p":[3.9,0,5.72]},{"m":"curtain_pair_240","p":[1.9,2.38,4.5],"r":90,"s":[0.93,1.0,1.0]},{"m":"ceiling_disc","p":[3.0,0,4.4]},{"m":"downlight","p":[2.8,0,2.0]},{"m":"downlight","p":[3.6,0,2.0]},
   {"m":"shower_120x80","p":[3.5,0,-1.405]},{"m":"vanity_90","p":[4.138,0,0.0],"r":-90},{"m":"mirror_rect_90","p":[4.138,1.2,0.0],"r":-90},{"m":"toilet_wall","p":[4.138,0,0.92],"r":-90},{"m":"toilet_roll","p":[3.6,0.65,1.405],"r":180},{"m":"towel_rail","p":[2.845,0.6,0.95],"r":90},{"m":"bath_mat","p":[3.35,0,-0.28],"r":0},{"m":"bath_stool","p":[3.05,0,-0.42],"r":90},
   {"m":"rug_runner_70x240","p":[2.3,0,0.0]},{"m":"art_b","p":[2.755,1.2,-0.85],"r":-90},{"m":"art_h","p":[2.755,1.15,0.95],"r":-90},
