@@ -9,9 +9,9 @@ for n in sys.argv[1:]:
     wid = .60 if s['width'] >= .60 else s['width']
     for t in s['treads']:
         q = np.array(t[1:]).reshape(4, 2); c = q.mean(0); hit = np.ones(len(S), bool)
-        if 'sweep' in s and len(set(map(tuple, q))) == 4 and abs(q).max() < .69: r = np.hypot(S[:, 0], S[:, 2]); a = np.unwrap(np.arctan2(q[1:3, 0], q[1:3, 1])); ac = a.mean(); d = np.angle(np.exp(1j * (np.arctan2(S[:, 0], S[:, 2]) - ac))); hit = (r > .075) & (r < .645) & (abs(d) < (a.max() - a.min()) / 2 * .8)
+        if 'sweep' in s and len(set(map(tuple, q))) == 4 and abs(q).max() < .74: r = np.hypot(S[:, 0], S[:, 2]); a = np.unwrap(np.arctan2(q[1:3, 0], q[1:3, 1])); ac = a.mean(); d = np.angle(np.exp(1j * (np.arctan2(S[:, 0], S[:, 2]) - ac))); hit = (r > .075) & (r < .70) & (abs(d) < (a.max() - a.min()) / 2 * .8)
         else: hit = (abs(S[:, 0] - c[0]) < min(wid, np.ptp(q[:, 0]) - .06) / 2) & (abs(S[:, 2] - c[1]) < np.ptp(q[:, 1]) / 2 - .01)
-        hit &= (S[:, 1] > t[0] + (.45 if 'alt' in n else .22)) & (S[:, 1] < t[0] + (1.95 if 'sweep' in s else 2.0)); bad += hit.sum()
+        hit &= (S[:, 1] > t[0] + (.45 if 'alt' in n else .27 if 'sweep' in s else .22)) & (S[:, 1] < t[0] + (1.95 if 'sweep' in s else 2.0)); bad += hit.sum()
         if hit.any() and worst is None: worst = (t[0], S[hit][0].round(2).tolist())
     top = [np.min(np.abs(S[(np.hypot(S[:, 0] - np.mean(t[1::2]), S[:, 2] - np.mean(t[2::2])) < .08), 1] - t[0]), initial=9) for t in s['treads']]
     print(n, nt, 'tris; samples in the walking space:', int(bad), worst or '', '; treads present in proxy:', sum(d < .02 for d in top), 'of', len(top))

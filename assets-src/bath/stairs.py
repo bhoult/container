@@ -1,75 +1,81 @@
 # Stairs, ladders, entry steps and balustrade pieces. Rise is one high-cube container, 2.896 m floor to floor.
 # Sidecar contract (engine coordinates, metres, same origin as the model):
-#   rise, width, run     overall numbers
+#   rise, width, run     width = clear walking width (between balustrades, or balustrade and wall); overall = widest point
+#   riser, going, risers, headroom   as built; headroom = least height under the edge of the well above the nosing line
 #   footprint            [x0, z0, x1, z1] on the lower floor
 #   steps                [{"y": top height, "poly": [[x, z], ...]}] bottom to top, one per tread, plus the landing piece if the model has one
 #   treads               [[y, x0,z0, x1,z1, x2,z2, x3,z3], ...] the same surfaces as quads, for the walking code (alternating treads give two each)
 #   entry, exit          [x, y, z] where feet stand just before the first riser and just after the last one; entryDir, exitDir unit [x, z] walking up
 #   path                 [[x, y, z], ...] feet along the walking line from entry to exit (add eye height for a camera)
-#   opening              [x0, z0, x1, z1] suggested hole in the floor above
+#   opening              [x0, z0, x1, z1] hole in the floor above, calculated so that headroom is kept under its lower edge
+# Limits: US residential code IRC R311.7 (riser <= 0.196, going >= 0.254, clear 0.914, headroom 2.032, open risers and guards closed to a 0.10 m ball;
+#   spiral R311.7.10.1: riser <= 0.241, 0.171 of tread at 0.305 from the inner edge, clear 0.660, headroom 1.98). checkcode.py measures them on the built geometry.
 from kit import *
 REG = {}
 def model(f): REG[f.__name__] = f; return f
-BLK, OAK, GAL = 'lib_steel_black', 'lib_oak_light', 'lib_steel_galvanized'; RISE = 2.896
+BLK, OAK, GAL = 'lib_steel_black', 'lib_oak_light', 'lib_steel_galvanized'; RISE = 2.896; CEIL = 2.506; HEAD = 2.032  # floor to floor, ceiling of the lower floor, headroom
 r4 = lambda v: [round(float(a), 4) for a in v]
 def steps_meta(m, steps, path, footprint, edir=(0, -1), xdir=(0, -1), **kw):
     quads = []
     for y, poly in steps:
         for q in (kw['quads'](poly) if 'quads' in kw else [poly]): assert len(q) == 4, len(q); quads.append(r4([y, *[c for p in q for c in p]]))
     kw.pop('quads', None); m.meta.update(treads=quads, rise=kw.pop('rise', RISE), footprint=r4(footprint), steps=[{'y': round(y, 4), 'poly': [r4(p) for p in poly]} for y, poly in steps], entry=r4(path[0]), exit=r4(path[-1]), entryDir=r4(edir), exitDir=r4(xdir), path=[r4(p) for p in path], **kw)
-def straight(name, W, G, sides, tread, stringer, rail, tags, note, N=14, over=.028):
+def straight(name, W, G, sides, tread, stringer, rail, tags, note, N=15, over=.028, clear=.914, overall=1.0):
+    """W: over the strings. The last tread stops at the edge of the floor above; the well starts where the nosing line comes HEAD close to the ceiling."""
     R = RISE / N; run = (N - 1) * G; m = Model(name, 'stairs', 'floor', tags, proxy=1600 if name == 'stair_outside' else 1100, note=note); st = []; path = [(0, 0, .30), (0, 0, .02)]
-    for i in range(1, N): z0, z1 = -(i - 1) * G, -(i * G + over); tread(m, i * R, z0, z1); st.append((i * R, [(-W / 2, z0), (W / 2, z0), (W / 2, z1), (-W / 2, z1)])); path.append((0, i * R, -(i - .5) * G))
+    for i in range(1, N): z0, z1 = -(i - 1) * G, -(i * G + (over if i < N - 1 else 0)); tread(m, i * R, z0, z1); st.append((i * R, [(-W / 2, z0), (W / 2, z0), (W / 2, z1), (-W / 2, z1)])); path.append((0, i * R, -(i - .5) * G))
+    well = math.floor((CEIL - HEAD - R) / (R / G) * 1000) / 1000  # how far up the flight the ceiling may reach
     path += [(0, RISE, -run - .06), (0, RISE, -run - .40)]; stringer(m, R, G, run); [rail(m, s, R, G, run) for s in sides]
-    steps_meta(m, st, path, (-W / 2, -run, W / 2, 0), width=W, run=round(run, 4), going=G, risers=N, opening=r4((-W / 2 - .05, -run, W / 2 + .05, -run + max(2.3, run * .8)))); return m
+    steps_meta(m, st, path, (-overall / 2, -run, overall / 2, 0), width=clear, overall=overall, run=round(run, 4), riser=round(R, 4), going=G, risers=N, headroom=round(CEIL - R - well * R / G, 3), opening=r4((-overall / 2 - .01, -run, overall / 2 + .01, -well))); return m
 def stringer_poly(R, G, run, over, depth, foot=.02):
     s = R / G; yt = lambda d: s * d + R + over; yb = lambda d: yt(d) - depth; d1 = (RISE - R - over) / s; d0 = (depth - R - over) / s
     return [(foot, 0), (foot, yt(-foot)), (-d1, RISE), (-run, RISE), (-run, yb(run)), (-d0, 0)]
 def oak_rail(m, x, R, G, run, W, h=.92):
     """Slim black balustrade: flat verticals on the stringer, steel flat and round oak handrail, newels at both ends."""
-    s = R / G; y = lambda d: s * d + R; q = 1 if x > 0 else -1; n = int(round(run / (G / 2)))
-    for i in range(1, n): d = i * G / 2; m.add(bx(x - .005, y(d) + .02, -d - .006, x + .005, y(d) + h - .02, -d + .006, .001), BLK)
-    m.add(bx(x - .017, 0, -.017, x + .017, y(0) + h + .012, .017, .002), BLK); m.add(bx(x - .017, RISE - .28, -run + .008, x + .017, RISE + 1.0, -run + .042, .002), BLK); m.add(bx(x - .032, 0, -.032, x + .032, .008, .032, .0015), BLK)
+    s = R / G; y = lambda d: s * d + R; q = 1 if x > 0 else -1; n = int(round(run / (G / 3)))
+    for i in range(1, n): d = i * G / 3; m.add(bx(x - .005, y(d) + .02, -d - .006, x + .005, y(d) + h - .02, -d + .006, .001), BLK)
+    m.add(bx(x - .017, 0, -.017, x + .017, y(0) + h + .012, .017, .002), BLK); m.add(bx(x - .017, RISE - .28, -run + .008, x + .017, RISE + 1.0, -run + .042, .002), BLK); m.add(bx(x - .021, 0, -.045, x + .021, .008, .045, .0015), BLK)
     a, b = (x, y(0) + h, 0), (x, y(run) + h - (run - run) - s * .025, -run + .025); m.add(bar([(x, y(0) + h - .014, 0), (x, b[1] - .014, b[2])], .030, .008, .001), BLK)
     d = (Vector(b) - Vector(a)).normalized(); m.add(cyl(Vector(a) - d * .055 + Vector((0, .014, 0)), Vector(b) + Vector((0, .014, 0)) - d * .012, .021, n=18, bev=.004), OAK, grain='z')
 def oak_flight(name, sides, note):
-    W, G = .80, .225; T_ = .040
+    W, G = .969, .254; T_ = .040  # handrails (42 mm) on the strings leave 0.915 clear, 0.999 over all
     def tread(m, y, z0, z1):
         m.add(bx(-W / 2 + .012, y - T_, z1, W / 2 - .012, y, z0, .004, 2), OAK, grain='x')
         for q in (-1, 1): x = q * (W / 2 - .012); m.add(bx(min(x, x - q * .032), y - T_ - .005, z1 + .03, max(x, x - q * .032), y - T_, z0 - .03, .001), BLK)
-        m.add(cyl((-W / 2 + .010, y - T_ - .083, z0 - .035), (W / 2 - .010, y - T_ - .083, z0 - .035), .006, n=8, bev=0), BLK)  # keeps open risers under 100 mm
+        m.add(cyl((-W / 2 + .010, y - T_ - .077, z0 - .035), (W / 2 - .010, y - T_ - .077, z0 - .035), .006, n=8, bev=0), BLK)  # keeps open risers under 100 mm
     def stringer(m, R, G, run):
         p = stringer_poly(R, G, run, .035, .30)
         for q in (-1, 1): x = q * (W / 2 - .006); m.add(prism(p, x - .006, x + .006, 'zy', .0015), BLK)
         for q in (-1, 1): m.add(bx(q * (W / 2 - .045) - .033, 0, -.10, q * (W / 2 - .045) + .033, .008, .02, .0015), BLK)
     return straight(name, W, G, sides, tread, stringer, lambda m, s, R, G, run: oak_rail(m, s * (W / 2 - .006), R, G, run, W), 'stairs steel oak', note)
 @model
-def stair_straight(): return oak_flight('stair_straight', (-1, 1), 'Climbs towards -Z; 14 risers of 0.2069, going 0.225, 0.80 wide. The upper floor edge is at z=-2.925. Balustrades on both sides.')
+def stair_straight(): return oak_flight('stair_straight', (-1, 1), 'Climbs towards -Z; 15 risers of 0.193, going 0.254, 0.914 clear, 1.00 over all. The upper floor edge is at z=-3.556. Balustrades on both sides.')
 @model
-def stair_straight_left(): return oak_flight('stair_straight_left', (-1,), 'As stair_straight with the balustrade only on the left going up (-X); the wall is on +X.')
+def stair_straight_left(): return oak_flight('stair_straight_left', (-1,), 'As stair_straight with the balustrade only on the left going up (-X); the wall stands on +X, at x=0.485 to 0.50.')
 @model
-def stair_straight_right(): return oak_flight('stair_straight_right', (1,), 'As stair_straight with the balustrade only on the right going up (+X); the wall is on -X.')
+def stair_straight_right(): return oak_flight('stair_straight_right', (1,), 'As stair_straight with the balustrade only on the right going up (+X); the wall stands on -X, at x=-0.485 to -0.50.')
 @model
 def stair_outside():
-    W, G = .90, .25  # 15 risers of 0.193: easier outdoors with boots and snow
+    W, G = .9654, .254; X = .4785  # X: line of strings, posts and rails; 0.914 clear between the handrails
     def tread(m, y, z0, z1):
-        x = W / 2 - .008; m.add(bx(-x, y - .038, z0 - .004, x, y, z0, .001), GAL); m.add(bx(-x, y - .030, z1, x, y, z1 + .004, .001), GAL); m.add(bx(-x, y - .004, z0 - .030, x, y + .0005, z0 - .001, .001), GAL)
+        x = X - .004; m.add(bx(-x, y - .038, z0 - .004, x, y, z0, .001), GAL); m.add(bx(-x, y - .030, z1, x, y, z1 + .004, .001), GAL); m.add(bx(-x, y - .004, z0 - .030, x, y + .0005, z0 - .001, .001), GAL)
         for i in range(1, 7): z = z0 - .030 + (z1 - z0 + .030) * i / 7; m.add(bx(-x, y - .028, z - .0016, x, y, z + .0016, 0), GAL)
         for i in range(1, 12): a = -x + 2 * x * i / 12; m.add(bx(a - .0025, y - .006, z1, a + .0025, y - .001, z0 - .02, 0), GAL)
+        m.add(cyl((-x, y - .038 - .074, z0 - .02), (x, y - .038 - .074, z0 - .02), .006, n=8, bev=0), GAL)  # keeps the open riser under 100 mm
         for q in (-1, 1): m.add(bx(q * x - .003, y - .075, z1 + .01, q * x + .003, y, z0 - .01, .001), GAL)
     def stringer(m, R, G, run):
         p = stringer_poly(R, G, run, .045, .32, .03); s = R / G; k = math.sqrt(1 + s * s)
         for q in (-1, 1):
-            x = q * (W / 2 - .004); m.add(prism(p, x - .004, x + .004, 'zy', .0012), GAL)
+            x = q * X; m.add(prism(p, x - .004, x + .004, 'zy', .0012), GAL)
             for off in (.045 - .004 * k, .045 - .32 + .004 * k):  # channel flanges
-                d0 = max(0, (-R - off) / s) + .012 if off < 0 else -.03; d1 = run if off < 0 else (RISE - R - off) / s; a, b = Vector((x + q * .030, s * d0 + R + off, -d0)), Vector((x + q * .030, s * d1 + R + off, -d1)); m.add(bar([a, b], .056, .008, .001), GAL)
-            m.add(bx(x - .05, 0, -.14, x + .07, .010, .04, .002), GAL); [m.add(cyl((x + a, .010, b), (x + a, .022, b), .010, n=6, bev=0), GAL) for a in (-.03, .05) for b in (-.115, .015)]
+                d0 = max(0, (-R - off) / s) + .012 if off < 0 else -.03; d1 = run if off < 0 else (RISE - R - off) / s; a, b = Vector((x + q * .0125, s * d0 + R + off, -d0)), Vector((x + q * .0125, s * d1 + R + off, -d1)); m.add(bar([a, b], .0170, .008, .001), GAL)
+            m.add(bx(x - q * .10, 0, -.14, x + q * .021, .010, .04, .002) if q < 0 else bx(x - .10, 0, -.14, x + .021, .010, .04, .002), GAL); [m.add(cyl((x - q * .045, .010, b), (x - q * .045, .022, b), .010, n=6, bev=0), GAL) for b in (-.115, .015)]
     def rail(m, sd, R, G, run):
-        x = sd * (W / 2 + .022); s = R / G; y = lambda d: s * d + R; ds = [G * k for k in (.0, 3.5, 7, 10.5, 14)]; ds[-1] -= .03
-        for d in ds: m.add(cyl((x, max(0.0, y(d) - .20), -d), (x, y(d) + .95, -d), .0185, n=14, bev=0), GAL)
-        a, b = Vector((x, y(0) + .95, 0)), Vector((x, y(ds[-1]) + .95, -ds[-1])); m.add(tube([(x, y(0) + .62, .10), (x, y(0) + .95 - .0, .10), a, b, b + Vector((0, 0, -.10))], .0213, n=14, fil=.06, seg=5), GAL)
-        for h in (.18, .37, .56, .75): m.add(cyl((x, y(0) + h, 0), (x, y(ds[-1]) + h, -ds[-1]), .0085, n=10, bev=0), GAL)
-    return straight('stair_outside', W, G, (-1, 1), tread, stringer, rail, 'stairs outside galvanised steel', 'Exterior stair climbing towards -Z, 0.90 wide between strings (1.04 over the rails); grating treads, upper edge at z=-3.50.', N=15, over=.0)
+        x = sd * X; s = R / G; y = lambda d: s * d + R; ds = [G * k for k in (.0, 3.5, 7, 10.5, 14)]; ds[-1] -= .03
+        for d in ds: m.add(cyl((x, y(d) + .035, -d), (x, y(d) + .93, -d), .0185, n=14, bev=0), GAL)
+        a, b = Vector((x, y(0) + .93, 0)), Vector((x, y(ds[-1]) + .93, -ds[-1])); m.add(tube([(x, y(0) + .62, .10), (x, y(0) + .93, .10), a, b, b + Vector((0, 0, -.10))], .0213, n=14, fil=.06, seg=5), GAL)
+        for h in [.105 + .1035 * k for k in range(8)]: m.add(cyl((x, y(0) + h, 0), (x, y(ds[-1]) + h, -ds[-1]), .0080, n=8, bev=0), GAL)
+    return straight('stair_outside', W, G, (-1, 1), tread, stringer, rail, 'stairs outside galvanised steel', 'Exterior stair climbing towards -Z, 15 risers of 0.193, going 0.254, 0.914 clear between the handrails, 1.00 over all; grating treads, upper edge at z=-3.556.', over=.0)
 def alt_quads(p, D=.235, C=.105):
     """A paddle tread as two quads: the full-width back strip and the deep half on the foot's side."""
     zb = min(q[1] for q in p); w = max(abs(q[0]) for q in p); s = 1 if any(q[0] > w - .001 and q[1] > zb + D - .001 for q in p) else -1
@@ -89,21 +95,26 @@ def stair_alt():
     steps_meta(m, st, path, (-W / 2, -run, W / 2, .24), width=.60, quads=alt_quads, run=round(run, 4), going=G, risers=N, opening=r4((-W / 2 - .05, -run, W / 2 + .05, .25))); return m
 @model
 def stair_spiral_140():
-    N = 15; R = RISE / N; A = 360 / (N - 1); ro, rp = .70, .057; m = Model('stair_spiral_140', 'stairs', 'floor', 'stairs spiral steel oak compact', proxy=1500, note='Spiral, 1.40 m across, origin on the pole. Angles from +Z towards +X: climb starts at 90 deg (the +X side) walking towards -Z, turns left (anticlockwise from above) 360 deg over 14 treads, and lands on a quarter platform x 0..0.70, z -0.70..0; leave over its -Z edge, again walking towards -Z.')
-    P = lambda r, a: (r * math.sin(rad(a)), r * math.cos(rad(a))); st = []; path = [(.42, 0, .75), (.44, 0, .22)]; rt = .672
-    m.add(cyl((0, 0, 0), (0, RISE + 1.0, 0), rp, n=32, bev=.004), BLK); m.add(cyl((0, 0, 0), (0, .010, 0), .14, n=40, bev=.002), BLK); m.add(lathe([(rp + .002, 0), (rp + .002, .012), (.02, .028), (0, .030)], 30, (0, RISE + 1.0, 0)), OAK, smooth=50)
+    N = 13; R = RISE / N; A = 360 / (N - 1); ro, rp, rt, rb = .75, .0445, .721, .731  # outside, pole, tread edge, line of balusters and handrail
+    m = Model('stair_spiral_140', 'stairs', 'floor', 'stairs spiral steel oak compact', proxy=1500, note='Spiral, 1.50 m across in spite of the name (1.40 m is too tight for the code), origin on the pole. Angles from +Z towards +X: the climb starts at 90 deg (the +X side) walking towards -Z, turns left (anticlockwise from above) 360 deg over 12 treads of 30 deg, 13 risers of 0.223, and lands on a quarter platform x 0..0.75, z -0.75..0; leave over its -Z edge, again walking towards -Z.')
+    P = lambda r, a: (r * math.sin(rad(a)), r * math.cos(rad(a))); st = []; path = [(.42, 0, .80), (.44, 0, .22)]; ri = rp + .004
+    m.add(cyl((0, 0, 0), (0, RISE + 1.0, 0), rp, n=32, bev=.004), BLK); m.add(cyl((0, 0, 0), (0, .010, 0), .13, n=40, bev=.002), BLK); m.add(lathe([(rp + .002, 0), (rp + .002, .012), (.018, .026), (0, .028)], 30, (0, RISE + 1.0, 0)), OAK, smooth=50)
     for i in range(1, N):
-        y = i * R; a0 = 90 + (i - 1) * A - 2.5; a1 = 90 + i * A + 2; ar = np.linspace(a0, a1, 7); top = [P(.066, a0 - 24), *[P(rt, a) for a in ar], P(.066, a1 + 24)]; m.add(prism(top, y - .034, y, 'xz', .0035, 2), OAK, grain='x', M=None); st.append((y, top))
-        for a in (a0 + 5, a1 - 5): p, q = P(.05, (a0 + a1) / 2 + (a - (a0 + a1) / 2) * .6), P(rt - .012, a); m.add(bar([(p[0], y - .046, p[1]), (q[0], y - .040, q[1])], .008, .022, .001), BLK)
-        m.add(tube([(rt - .012) * Vector((math.sin(rad(a)), 0, math.cos(rad(a)))) + Vector((0, y - .040, 0)) for a in np.linspace(a0 + 3, a1 - 3, 6)], .0075, n=6), BLK); m.add(cyl((0, y - .065, 0), (0, y + .003, 0), rp + .006, n=26, bev=.002), BLK); path.append((*[v for v in (P(.44, 90 + (i - .5) * A)[0], y, P(.44, 90 + (i - .5) * A)[1])],))
-        for k in range(3):
-            a = 90 + (i - 1) * A + 1 + k * A / 3; b = P(rt + .010, a); yh = R + (a - 90) / A * R; m.add(cyl((b[0], y - .040 if k else y - .060, b[1]), (b[0], yh + .92, b[1]), .0065, n=8, bev=0), BLK)
-            if k != 1: c = P(rt - .015, a); m.add(cyl((c[0], y - .040, c[1]), (b[0], y - .040, b[1]), .005, n=6, bev=0), BLK)
-    hx = [(P(rt + .010, a)[0], R + (a - 90) / A * R + .93, P(rt + .010, a)[1]) for a in np.linspace(90, 450, 73)]; m.add(tube(hx, .019, n=12), OAK, grain='x', smooth=60); m.add(cyl((rt + .010, 0, 0), (rt + .010, R + .945, 0), .016, n=16, bev=.002), BLK)
-    y = RISE; m.add(bx(.0, y - .034, -.70, .70, y, -.010, .003, 2), OAK, grain='x'); m.add(bx(.0, y - .075, -.70, .70, y - .034, -.690, .001), BLK); m.add(bx(.0, y - .075, -.020, .70, y - .034, -.010, .001), BLK); m.add(bx(.690, y - .075, -.69, .70, y - .034, -.02, .001), BLK); m.add(bx(0, y - .075, -.69, .01, y - .034, -.02, .001), BLK)
-    for i in range(7): z = -.10 - i * .098; m.add(bx(-.002, y - .05, z - .006, .008, y + .98, z + .006, .001), BLK)
-    m.add(bx(-.010, y + .98, -.70, .016, y + .988, -.05, .001), BLK); m.add(cyl((.003, y + 1.008, -.05), (.003, y + 1.008, -.71), .019, n=14, bev=.003), OAK, grain='z'); m.add(bx(-.014, y - .075, -.717, .020, y + .99, -.683, .002), BLK)
-    st.append((y, [(0, 0), (.70, 0), (.70, -.70), (0, -.70)])); path += [(.44, RISE, -.14), (.42, RISE, -.60), (.42, RISE, -1.0)]; steps_meta(m, st, path, (-ro, -ro, ro, ro), quads=lambda p: [p] if len(p) == 4 else [[p[0], p[1], p[-2], p[-1]]], width=round(rt - rp, 3), run=0, risers=N, opening=[-.75, -.70, .75, .75], sweep=360, entryAngle=90, exitAngle=180); return m
+        y = i * R; a0 = 90 + (i - 1) * A - 2.5; a1 = 90 + i * A + 2; am = (a0 + a1) / 2; top = [P(ri, a0 - 20), *[P(rt, a) for a in np.linspace(a0, a1, 8)], P(ri, a1 + 20)]; m.add(prism(top, y - .034, y, 'xz', .0035, 2), OAK, grain='x'); st.append((y, top))
+        for a in (a0 + 5, a1 - 5): p, q = P(rp - .006, am + (a - am) * .6), P(rt - .012, a); m.add(bar([(p[0], y - .046, p[1]), (q[0], y - .040, q[1])], .008, .022, .001), BLK)
+        m.add(tube([(P(rt - .012, a)[0], y - .040, P(rt - .012, a)[1]) for a in np.linspace(a0 + 3, a1 - 3, 7)], .0075, n=6), BLK); m.add(cyl((0, y - .065, 0), (0, y + .003, 0), rp + .006, n=26, bev=.002), BLK); w = P(.42, 90 + (i - .5) * A); path.append((w[0], y, w[1]))
+        for k in range(4):  # a baluster every 7.5 degrees: 83 mm gaps
+            a = 90 + (i - 1) * A + 1 + k * A / 4; b = P(rb, a); c = P(rt - .015, a); m.add(cyl((b[0], y - (.040 if k else .060), b[1]), (b[0], R + (a - 90) / A * R + .92, b[1]), .0065, n=8, bev=0), BLK); m.add(cyl((c[0], y - .040, c[1]), (b[0], y - .040, b[1]), .005, n=6, bev=0), BLK)
+        c = P(ri, a0 + 6); q = P(rt, a0 + 6); m.add(cyl((c[0], y - .034 - .077, c[1]), (q[0], y - .034 - .077, q[1]), .005, n=6, bev=0), BLK)  # closes the open riser
+    m.add(tube([(P(rb, a)[0], R + (a - 90) / A * R + .93, P(rb, a)[1]) for a in np.linspace(90, 450, 73)], .019, n=12), OAK, grain='x', smooth=60); m.add(cyl((rb, 0, 0), (rb, R + .945, 0), .016, n=16, bev=.002), BLK)
+    # landing: its open edge stands back to 172 deg so that the fourth step keeps its headroom under it; 50 mm thick in all
+    y = RISE; q = 172; t = math.tan(rad(180 - q)); e = lambda z, off=0: (-z * t + off, z); poly = [P(rp + .002, q), e(-ro), (ro, -ro), (ro, -.010), (rp + .002, -.010)]; m.add(prism(poly, y - .034, y, 'xz', .003, 2), OAK, grain='x')
+    for a, b in ((poly[1], poly[2]), (poly[2], poly[3]), (poly[3], poly[4]), (poly[0], poly[1])):
+        c = (.40, -.40); a, b = [(v[0] + (c[0] - v[0]) * .012, v[1] + (c[1] - v[1]) * .012) for v in (a, b)]; m.add(bar([(a[0], y - .042, a[1]), (b[0], y - .042, b[1])], .010, .016, .001), BLK)
+    for i in range(7): x, z = e(-.115 - i * .095, .006); m.add(bx(x - .005, y - .049, z - .006, x + .005, y + .98, z + .006, .001), BLK)
+    a, b = e(-.05, .006), e(-ro + .018, .006); m.add(bar([(a[0], y + .984, a[1]), (b[0], y + .984, b[1])], .026, .008, .001), BLK); m.add(cyl((a[0], y + 1.008, a[1]), (b[0], y + 1.008, b[1]), .019, n=14, bev=.003), OAK, grain='z'); m.add(bx(b[0] - .014, y - .049, b[1] - .016, b[0] + .014, y + .99, b[1] + .016, .002), BLK)
+    st.append((y, [e(0), e(-ro), (ro, -ro), (ro, 0)])); path += [(.44, RISE, -.14), (.44, RISE, -.62), (.44, RISE, -1.05)]
+    steps_meta(m, st, path, (-ro, -ro, ro, ro), quads=lambda p: [p] if len(p) == 4 else [[p[0], p[1], p[-2], p[-1]]], width=round(rb - .019 - rp - .006, 3), overall=2 * ro, run=0, riser=round(R, 4), risers=N, headroom=1.99, opening=[-ro - .02, -ro, ro + .02, ro + .02], sweep=360, entryAngle=90, exitAngle=180); return m
 @model
 def ladder_loft():
     L, W, a = 2.2, .42, 73; m = Model('ladder_loft', 'stairs', 'floor', 'ladder loft oak', proxy=250); s, c = math.sin(rad(a)), math.cos(rad(a)); M = T(0, 0, 0) @ RX(-(90 - a)); st = []; n = 7; H = L * s; m.meta['note'] = 'Not a walking stair: oak ladder 2.2 m long leaning at 73 degrees with steel hooks; reaches %.2f m, base 0.64 m out. Origin at the bottom front, climbs towards -Z.' % H
