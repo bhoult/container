@@ -10,7 +10,7 @@ import { Gallery } from './gallery';
 import { thumb } from './facts';
 import { isDark } from './setting';
 import type { Models } from './plan';
-import type { Cam, Design, Setting, Summary } from './summary';
+import { ready, type Cam, type Design, type Setting, type Summary } from './summary';
 import { Viewer } from './viewer';
 
 type What = 'likes' | 'compare' | 'pick' | 'open'; const KEYS: (keyof Setting)[] = ['biome', 'season', 'weather', 'hour'];
@@ -24,7 +24,7 @@ export class Ui {
   /** Listen for as long as an element is on the page. */
   watch(e: Element, w: What, f: () => void) { let was = false; const off = this.on(w, () => { if (e.isConnected) was = true; else if (was) { off(); return; } f(); }); }
   find(id: string) { return this.list.find(s => s.id === id) ?? null; }
-  design(id: string) { let p = this.files.get(id); if (!p) this.files.set(id, p = fetch(`${BASE}designs/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); })); return p; }
+  design(id: string) { let p = this.files.get(id); if (!p) this.files.set(id, p = fetch(`${BASE}designs/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(ready)); return p; }
   models(): Promise<Models> { return this.modelsP ??= fetch(asset('models/index.json')).then(r => r.ok ? r.json() : {}).then((m: Models) => this.modelsNow = m); }
   likes(id: string): [boolean, boolean] { return this.liked.get()[id] ?? [false, false]; }
   like(id: string, i: number) { const l = [...this.likes(id)] as [boolean, boolean]; l[i] = !l[i]; this.liked.set({ ...this.liked.get(), [id]: l }); this.emit('likes'); }

@@ -24,15 +24,15 @@ export class Stage {
   private rect(e: Element): R { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }
   /** Show a home's picture over everything, growing out of `from` if given. */
   async show(small: string | null, large: string | null, from: Element | null) {
-    this.el.getAnimations({ subtree: true }).forEach(a => a.cancel()); this.src(small, large); this.still.hidden = true; this.el.hidden = false; const [c, i] = this.lay(); this.clip.style.transform = c; this.img.style.transform = i;
+    this.el.getAnimations({ subtree: true }).forEach(a => a.cancel()); this.src(small, large); this.still.hidden = true; this.clip.style.visibility = ''; this.el.classList.remove('under'); this.el.hidden = false; const [c, i] = this.lay(); this.clip.style.transform = c; this.img.style.transform = i;
     if (from && !calm()) { const p = await this.run(this.rect(from), { x: 0, y: 0, w: innerWidth, h: innerHeight }, 720); p.forEach(a => a.cancel()); } else await this.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm() ? 150 : 420, easing: 'ease' }).finished.catch(() => {});
   }
   /** Shrink back into the card. */
   async shrink(to: Element | null) { this.quiet(); if (to && !calm()) (await this.run({ x: 0, y: 0, w: innerWidth, h: innerHeight }, this.rect(to), 620)).forEach(a => { this.el.hidden = true; a.cancel(); }); else { await this.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).finished.catch(() => {}); this.el.hidden = true; } }
   /** Lay the current frame over the view, so that a change that needs loading is never seen half done. `draw` must draw a frame. */
-  freeze(view: HTMLCanvasElement, draw: () => void) { draw(); const k = Math.min(1, 1920 / view.width); this.still.width = view.width * k; this.still.height = view.height * k; this.still.getContext('2d')!.drawImage(view, 0, 0, this.still.width, this.still.height); this.still.hidden = false; this.clip.style.visibility = 'hidden'; this.el.hidden = false; }
+  freeze(view: HTMLCanvasElement, draw: () => void) { draw(); const k = Math.min(1, 1920 / view.width); this.still.width = view.width * k; this.still.height = view.height * k; this.still.getContext('2d')!.drawImage(view, 0, 0, this.still.width, this.still.height); this.still.hidden = false; this.clip.style.visibility = 'hidden'; this.el.classList.add('under'); this.el.hidden = false; }
   /** Give way to the live view. */
-  async lift(ms = 900) { this.quiet(); await frames(2); await this.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm() ? 200 : ms, easing: 'cubic-bezier(.4,0,.3,1)' }).finished.catch(() => {}); this.el.hidden = true; this.still.hidden = true; this.clip.style.visibility = ''; }
+  async lift(ms = 900) { this.quiet(); await frames(2); await this.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm() ? 200 : ms, easing: 'cubic-bezier(.4,0,.3,1)' }).finished.catch(() => {}); this.el.hidden = true; this.still.hidden = true; this.clip.style.visibility = ''; this.el.classList.remove('under'); }
   /** Quiet sign of progress: the home's containers fill in one after the other. It shows only when loading takes a moment. */
   progress(s: Summary | null, label: string) { this.quiet(); this.timer = window.setTimeout(() => { this.sign.replaceChildren(...(s ? [svg(axo(s, 0.42, 'rem', 'fillup'))] : []), h('span', null, label)); this.sign.classList.add('on'); }, 850); this.at(0); }
   at(f: number) { this.sign.style.setProperty('--f', f.toFixed(3)); }
