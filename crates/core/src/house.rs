@@ -15,9 +15,9 @@ pub struct ModelInfo { pub category: String, pub anchor: String, pub min: [f32; 
 pub struct SetInfo { pub avg: [f32; 3], pub tintable: bool }
 /// What the generator needs to know about the asset library (textures/index.json and models/index.json).
 #[derive(Default)]
-pub struct Library { pub sets: HashMap<String, SetInfo>, pub models: HashMap<String, ModelInfo> }
+pub struct Library { pub sets: HashMap<String, SetInfo>, pub models: HashMap<String, ModelInfo>, pub planned: std::collections::HashSet<String> } // planned: model names that are promised (docs/MODELS.md), for the checker
 impl Library {
-    pub fn parse(sets: &str, models: &str) -> Result<Library, String> { Ok(Library { sets: serde_json::from_str(sets).map_err(|e| format!("textures index: {e}"))?, models: serde_json::from_str(models).map_err(|e| format!("models index: {e}"))? }) }
+    pub fn parse(sets: &str, models: &str) -> Result<Library, String> { Ok(Library { sets: serde_json::from_str(sets).map_err(|e| format!("textures index: {e}"))?, models: serde_json::from_str(models).map_err(|e| format!("models index: {e}"))?, ..Default::default() }) }
     pub fn albedo(&self, f: &Finish) -> Vec3 { let base = self.sets.get(&f.set).map_or(Vec3::splat(0.55), |s| Vec3::from(s.avg)); match &f.tint { Some(t) => base * hex(t) / if self.sets.get(&f.set).is_some_and(|s| s.tintable) { 1.0 } else { 1.0 }, None => base }.min(Vec3::splat(0.85)) }
 }
 pub fn hex(h: &str) -> Vec3 { let v = u32::from_str_radix(h.trim_start_matches('#'), 16).unwrap_or(0x999999); let f = |s: u32| { let c = (v >> s & 255) as f32 / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) } }; Vec3::new(f(16), f(8), f(0)) }
@@ -67,6 +67,13 @@ pub fn holes(d: &Design, ci: usize, s: Side) -> Vec<Hole> {
     for (i, o) in d.openings.iter().enumerate() { if o.c == c.id && o.side == s { add(i, o, r0 + 0.02, r1 - 0.02, true); } } for (j, a, b, _) in neighbours(d, ci, s) { let n = &d.containers[j]; for (i, o) in d.openings.iter().enumerate() { if o.c == n.id && o.side == opposite(s) { add(i, o, a, b, false); } } } v
 }
 pub fn part_t(p: &Partition) -> f32 { p.t.unwrap_or(PART_T) }
+
+/// Height of whatever an item stands on.
+pub fn item_floor(d: &Design, it: &Item) -> f32 { match it.on.as_deref() { Some("ground") => 0.0, Some(id) => d.rooms.iter().find(|r| r.id == id).map_or(0.0, |r| d.room_floor(r)), None => d.rooms.iter().filter(|r| !r.outdoor).chain(d.rooms.iter().filter(|r| r.outdoor)).find(|r| it.p[0] >= r.rect[0] && it.p[0] <= r.rect[2] && it.p[2] >= r.rect[1] && it.p[2] <= r.rect[3]).map_or_else(|| d.decks.iter().find(|k| it.p[0] >= k.rect[0] && it.p[0] <= k.rect[2] && it.p[2] >= k.rect[1] && it.p[2] <= k.rect[3] && !k.on_roof).map_or(0.0, |k| k.y), |r| d.room_floor(r)) } }/// The room an item belongs to and the height of its origin.
+pub fn item_spot(d: &Design, lib: &Library, it: &Item) -> (Option<usize>, f32) {
+    let floor = item_floor(d, it); let anchor = lib.models.get(&it.m).map_or("floor", |i| i.anchor.as_str()); let ground = it.on.as_deref() == Some("ground"); let mut room = if ground { None } else { match &it.on { Some(id) => d.rooms.iter().position(|r| &r.id == id), None => d.room_at(it.p[0], floor + 1.0, it.p[2]) } }; if room.is_none() && !ground { room = d.rooms.iter().position(|r| !r.outdoor && it.p[0] >= r.rect[0] - 0.02 && it.p[0] <= r.rect[2] + 0.02 && it.p[2] >= r.rect[1] - 0.02 && it.p[2] <= r.rect[3] + 0.02 && (d.room_floor(r) - floor).abs() < 0.1); }
+    (room, if anchor == "ceiling" && it.p[1] == 0.0 { room.map_or(floor + 2.5, |r| if d.rooms[r].outdoor { floor + 2.5 } else { d.room_ceil(&d.rooms[r]) }) } else { floor + it.p[1] })
+}
 
 struct Gen<'a> { d: &'a Design, lib: &'a Library, b: Builder, rooms: Vec<RoomInfo>, panes: Vec<Pane> }
 impl Gen<'_> {
@@ -147,7 +154,7 @@ impl Gen<'_> {
     fn wells(&self, y: f32) -> Vec<([f32; 4], bool)> {
         let mut v = vec![]; for it in &self.d.items { if !(it.m.starts_with("stair_") && !it.m.contains("outside")) { continue; } let Some(m) = self.lib.models.get(&it.m) else { continue }; let Some(r) = self.d.room_at(it.p[0], self.item_floor(it) + 1.0, it.p[2]) else { continue }; let Some(c) = self.d.container(&self.d.rooms[r].c) else { continue }; let (s, co) = it.r.to_radians().sin_cos(); let mut bb = [f32::MAX, f32::MAX, f32::MIN, f32::MIN]; for (x, z) in [(m.min[0], m.min[2]), (m.max[0], m.min[2]), (m.min[0], m.max[2]), (m.max[0], m.max[2])] { let (wx, wz) = (it.p[0] + x * co + z * s, it.p[2] - x * s + z * co); bb = [bb[0].min(wx), bb[1].min(wz), bb[2].max(wx), bb[3].max(wz)]; } if (c.y - y).abs() < 0.1 { v.push((bb, false)); } if (c.y + H - y).abs() < 0.1 { v.push((bb, true)); } } v
     }
-    fn item_floor(&self, it: &Item) -> f32 { let d = self.d; match it.on.as_deref() { Some("ground") => 0.0, Some(id) => d.rooms.iter().find(|r| r.id == id).map_or(0.0, |r| d.room_floor(r)), None => d.rooms.iter().filter(|r| !r.outdoor).chain(d.rooms.iter().filter(|r| r.outdoor)).find(|r| it.p[0] >= r.rect[0] && it.p[0] <= r.rect[2] && it.p[2] >= r.rect[1] && it.p[2] <= r.rect[3]).map_or_else(|| d.decks.iter().find(|k| it.p[0] >= k.rect[0] && it.p[0] <= k.rect[2] && it.p[2] >= k.rect[1] && it.p[2] <= k.rect[3] && !k.on_roof).map_or(0.0, |k| k.y), |r| d.room_floor(r)) } }
+    fn item_floor(&self, it: &Item) -> f32 { item_floor(self.d, it) }
     fn partitions(&mut self) {
         let all = self.d.partitions.clone(); for p in &all { let Some(c) = self.d.container(&p.c).cloned() else { continue }; let along_x = (p.from[1] - p.to[1]).abs() < 0.01; let i = if along_x { 0 } else { 1 }; let t = part_t(p) / 2.0; let q = p.from[1 - i]; let r = [p.from[i].min(p.to[i]), p.from[i].max(p.to[i])]; let (fy, cy) = (c.floor(), p.h.map_or(c.ceil(), |h| c.floor() + h)); let hr: Vec<[f32; 4]> = p.openings.iter().map(|o| [o.span[0].min(o.span[1]), fy + o.sill, o.span[0].max(o.span[1]), fy + o.head]).collect();
             // other partitions that end against this one hide a strip of its face; the frames below treat each face as a container side
@@ -199,7 +206,7 @@ impl Gen<'_> {
 }
 
 /// Let partitions end at the finished wall face instead of running through the outside wall.
-fn clip_partitions(d: &mut Design) {
+pub fn clip_partitions(d: &mut Design) {
     let cs = d.containers.clone(); for p in &mut d.partitions { let Some(lv) = cs.iter().find(|c| c.id == p.c).map(|c| c.y) else { continue }; let i = if (p.from[1] - p.to[1]).abs() < 0.01 { 0 } else { 1 }; let q = p.from[1 - i];
         let mut iv: Vec<[f32; 2]> = cs.iter().filter(|c| (c.y - lv).abs() < 0.1).filter_map(|c| { let (a, b) = ([c.x, c.z], [c.x1(), c.z1()]); (q > a[1 - i] + INSET - 0.03 && q < b[1 - i] - INSET + 0.03).then_some([a[i] + INSET, b[i] - INSET]) }).collect(); iv.sort_by(|a, b| a[0].total_cmp(&b[0])); let mut m: Vec<[f32; 2]> = vec![]; for v in iv { match m.last_mut() { Some(l) if v[0] - l[1] < 0.4 => l[1] = l[1].max(v[1]), _ => m.push(v) } }
         let mid = (p.from[i] + p.to[i]) / 2.0; if let Some(v) = m.iter().find(|v| mid > v[0] && mid < v[1]) { p.from[i] = p.from[i].clamp(v[0], v[1]); p.to[i] = p.to[i].clamp(v[0], v[1]); } }
@@ -216,8 +223,7 @@ pub fn build(design: &Design, lib: &Library) -> House {
 fn place(g: &Gen) -> (Vec<Placed>, Vec<Lamp>) {
     let d = g.d; let mut out: Vec<Placed> = vec![]; let mut lamps = vec![]; let mut lit = vec![false; d.rooms.len()];
     let mut put = |m: &str, mat: Mat4, room: i32, tint: BTreeMap<String, String>, collide: bool, lamps: &mut Vec<Lamp>| { if let Some(info) = g.lib.models.get(m) { for l in &info.lights { let dir = l.dir.map_or(-Vec3::Y, Vec3::from); lamps.push(Lamp { p: mat.transform_point3(l.p.into()).into(), dir: mat.transform_vector3(dir).normalize().into(), lm: l.lm, k: if l.k > 0.0 { l.k } else { 2700.0 }, cone: if l.kind == "spot" { l.cone.unwrap_or(60.0) / 2.0 } else { 0.0 }, fire: l.fire, room }); } } out.push(Placed { m: m.into(), mat: mat.to_cols_array(), room, tint, collide }); };
-    for it in &d.items { let info = g.lib.models.get(&it.m); let floor = g.item_floor(it); let anchor = info.map_or("floor", |i| i.anchor.as_str()); let ground = it.on.as_deref() == Some("ground"); let mut room = if ground { None } else { match &it.on { Some(id) => d.rooms.iter().position(|r| &r.id == id), None => d.room_at(it.p[0], floor + 1.0, it.p[2]) } }; if room.is_none() && !ground { room = d.rooms.iter().position(|r| !r.outdoor && it.p[0] >= r.rect[0] - 0.02 && it.p[0] <= r.rect[2] + 0.02 && it.p[2] >= r.rect[1] - 0.02 && it.p[2] <= r.rect[3] + 0.02 && (d.room_floor(r) - floor).abs() < 0.1); }
-        let y = if anchor == "ceiling" && it.p[1] == 0.0 { room.map_or(floor + 2.5, |r| if d.rooms[r].outdoor { floor + 2.5 } else { d.room_ceil(&d.rooms[r]) }) } else { floor + it.p[1] }; if anchor == "ceiling" && let Some(r) = room { lit[r] = true; }
+    for it in &d.items { let (room, y) = item_spot(d, g.lib, it); if g.lib.models.get(&it.m).is_some_and(|i| i.anchor == "ceiling") && let Some(r) = room { lit[r] = true; }
         let mat = Mat4::from_translation(Vec3::new(it.p[0], y, it.p[2])) * Mat4::from_rotation_y(it.r.to_radians()) * Mat4::from_scale(it.s.map_or(Vec3::ONE, Vec3::from)); let mut tint = it.tint.clone(); for (pre, t) in &d.palette.item_tints { if it.m.starts_with(pre.as_str()) { for (k, v) in t { tint.entry(k.clone()).or_insert(v.clone()); } } } for (k, v) in &d.palette.tints { tint.entry(k.clone()).or_insert(v.clone()); }
         put(&it.m, mat, room.map_or(-1, |r| r as i32), tint, it.collide, &mut lamps); }
     for (i, r) in d.rooms.iter().enumerate() { if lit[i] || r.outdoor || matches!(r.kind.as_str(), "closet") && false { continue; } let q = &g.rooms[i]; let (w, h) = (q.hi[0] - q.lo[0], q.hi[2] - q.lo[2]); let (nx, nz) = ((w / 1.7).round().max(1.0), (h / 1.7).round().max(1.0)); for a in 0..nx as i32 { for b in 0..nz as i32 { let p = Vec3::new(q.lo[0] + w * (a as f32 + 0.5) / nx, q.hi[1], q.lo[2] + h * (b as f32 + 0.5) / nz); put("downlight", Mat4::from_translation(p), i as i32, BTreeMap::new(), false, &mut lamps); } } }

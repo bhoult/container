@@ -1,9 +1,11 @@
 //! Bake the light of designs: `bake [--spp 512] [--force] [design-id...]` (all designs when none is named).
+//! `bake --check [design-id or path.json...]` bakes nothing and prints what is wrong with the designs instead (crates/core/src/check.rs).
 //! Reads designs/*.json and public/assets, writes public/assets/bake/<id>.gib.gz.
 use container_core::{gi::{self, PROBE, TEXEL}, house, spec::Design};
 use rayon::prelude::*;
 use std::{collections::HashMap, fs, io::Write, time::Instant};
 fn main() {
+    if std::env::args().any(|a| a == "--check") { return check(); }
     let args: Vec<String> = std::env::args().skip(1).collect(); let spp = args.iter().position(|a| a == "--spp").map_or(512, |i| args[i + 1].parse().expect("--spp number")); let force = args.iter().any(|a| a == "--force"); let mut names: Vec<String> = args.iter().enumerate().filter(|(i, a)| !a.starts_with("--") && (*i == 0 || args[i - 1] != "--spp")).map(|(_, a)| a.clone()).collect(); let threads = std::env::var("BAKE_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(8); rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
     if names.is_empty() { names = fs::read_dir("designs").unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".json").map(String::from)).filter(|n| n != "index").collect(); names.sort(); }
     let a = "public/assets"; let read = |p: String| fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}")); let lib = house::Library::parse(&read(format!("{a}/textures/index.json")), &read(format!("{a}/models/index.json"))).unwrap(); fs::create_dir_all(format!("{a}/bake")).unwrap(); let mut bad = 0;
@@ -13,4 +15,13 @@ fn main() {
         let pr = gi::probes(&h); let mut prb: Vec<f32> = pr.par_iter().enumerate().flat_map_iter(|(i, p)| scene.probe(*p, spp, i as u64)).collect(); gi::clean_probes(&h, &mut prb); debug_assert_eq!(prb.len(), pr.len() * PROBE);
         let raw = gi::save(&h, &tex, &prb); let mut e = flate2::write::GzEncoder::new(vec![], flate2::Compression::new(9)); e.write_all(&raw).unwrap(); let z = e.finish().unwrap(); fs::write(&out, &z).unwrap(); fs::write(&sf, stamp.to_string()).unwrap(); println!("{n}: atlas {}x{}, {} texels, {} probes, {} triangles, {} lamps, {:.1} MB, {:.1} s", h.atlas.0, h.atlas.1, tx.at.len(), pr.len(), scene.tris.len(), h.lamps.len(), z.len() as f64 / 1e6, t0.elapsed().as_secs_f64()); }
     if bad > 0 { std::process::exit(1); }
+}
+/// Print the problems of designs in plain English. Exit code 1 when anything but notes was found.
+fn check() {
+    let a = "public/assets"; let read = |p: &str| fs::read_to_string(p).unwrap_or_else(|e| { eprintln!("{p}: {e}"); std::process::exit(2) }); let mut lib = house::Library::parse(&read(&format!("{a}/textures/index.json")), &read(&format!("{a}/models/index.json"))).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+    if let Ok(t) = fs::read_to_string("docs/MODELS.md") { lib.planned = t.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).filter(|w| w.contains('_') || w.len() > 3).map(String::from).collect(); let wood: Vec<String> = lib.planned.iter().filter(|w| w.starts_with("k_")).map(|w| format!("{w}_wood")).collect(); lib.planned.extend(wood); }
+    let mut ids: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--")).collect(); if ids.is_empty() { ids = fs::read_dir("designs").map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".json").map(String::from)).filter(|n| n != "index").collect()).unwrap_or_default(); ids.sort(); }
+    let mut bad = false; for n in ids { let p = if n.ends_with(".json") { n.clone() } else { format!("designs/{n}.json") }; let v = match fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Design::parse(&t)) { Ok(d) => container_core::check::check(&d, &lib), Err(e) => vec![format!("cannot be read: {e}")] }; let (notes, probs): (Vec<_>, Vec<_>) = v.into_iter().partition(|l| l.starts_with("note: ")); bad |= !probs.is_empty();
+        println!("{n}: {}", if probs.is_empty() && notes.is_empty() { "all good".into() } else { format!("{} problem{}, {} note{}", probs.len(), if probs.len() == 1 { "" } else { "s" }, notes.len(), if notes.len() == 1 { "" } else { "s" }) }); for l in probs.iter().chain(&notes) { println!("  {}", if l.starts_with("note: ") { l.clone() } else { format!("FIX   {l}") }); } }
+    if bad { std::process::exit(1); }
 }

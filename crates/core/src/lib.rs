@@ -1,4 +1,5 @@
 pub mod bvh;
+pub mod check;
 pub mod gi;
 pub mod house;
 pub mod mesh;
