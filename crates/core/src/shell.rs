@@ -37,7 +37,7 @@ impl Gen<'_> {
         let c = self.d.containers[ci].clone(); if c.link.is_some() { return self.link(ci); }
         let steel = Finish { set: "steel_painted".into(), tint: Some(self.paint(&c)) }; let al = self.lib.albedo(&steel); let k = self.key(&steel, -1, LIGHT_AO, "shell"); let (y0, y1) = (c.y, c.y + H);
         for s in SIDES {
-            let f = Frame::of(&c, s); let (r0, r1) = c.range(s); let hs = holes(self.d, ci, s); let long = long_side(&c, s); let is_doors = c.doors == Some(s); let nb = neighbours(self.d, ci, s);
+            let f = Frame::of(&c, s); let (r0, r1) = c.range(s); let hs = holes(self.d, ci, s); let long = long_side(&c, s); let is_doors = c.doors == Some(s); let nb: Vec<_> = neighbours(self.d, ci, s).into_iter().filter(|n| c.open_air || !self.d.containers[n.0].open_air).collect(); // a wall towards an open-air box stays visible
             let hidden: Vec<[f32; 4]> = nb.iter().map(|n| [n.1, y0 - 1.0, n.2, y1 + 1.0]).collect(); let hid: Vec<[f32; 2]> = nb.iter().map(|n| [n.1, n.2]).collect(); let mut hr: Vec<[f32; 4]> = hs.iter().map(|h| [h.a[0], h.y[0], h.a[1], h.y[1]]).collect(); hr.extend(&hidden);
             // the chart: one flat rectangle for the whole side, which everything on it borrows its light from
             let mut ch = f.chart(r0, r1, y0, y1, 0.0, true, -1, 0.12); for r in cut([r0, y0, r1, y1], &hr) { let q = cell(&ch, &f, r[0], r[2], r[1], r[3]); ch.cells.push(q); } if ch.cells.is_empty() { continue; } ch.albedo = al; let id = self.b.charts.len(); self.b.charts.push(ch.clone()); self.outer.insert((ci, s), id);
@@ -58,13 +58,14 @@ impl Gen<'_> {
             if c.clad.iter().any(|cl| cl.side == s && cl.span.is_none()) { continue; }
             hr.extend(c.clad.iter().filter(|cl| cl.side == s).filter_map(|cl| cl.span).map(|q| [q[0].min(q[1]) + 0.01, y0 - 1.0, q[0].max(q[1]) - 0.01, y1 + 1.0]));
             let pts = if long { wave(a0, a1, 0.278, [0.072, 0.068, 0.070, 0.068], 0.036, 0.007) } else { wave(a0, a1, 0.250, [0.110, 0.018, 0.104, 0.018], 0.045, 0.006) }; self.sheet(&f, &k, id, &pts, [y0 + bot - 0.01, y1 - top + 0.01], 0.010, &hr, true);
+            if c.open_air { self.bare_wall(&f, &k, &pts, [r0, r1], [c.floor(), y1 - 0.06], &hr, al); }
         }
         // corner posts, except where the door frame brings its own
         for (ei, end) in (if c.dir == Dir::X { [Side::West, Side::East] } else { [Side::North, Side::South] }).into_iter().enumerate() { if c.doors == Some(end) { continue; }
             for (si, side) in (if c.dir == Dir::X { [Side::North, Side::South] } else { [Side::West, Side::East] }).into_iter().enumerate() { let Some(&id) = self.outer.get(&(ci, end)).or(self.outer.get(&(ci, side))) else { continue }; let l = if ei == 0 { [0.004, POST_L] } else { [c.len() - POST_L, c.len() - 0.004] }; let w = if si == 0 { [0.004, POST_W] } else { [W - POST_W, W - 0.004] };
                 let thin = |r: [f32; 2], low: bool| if c.open_air { r } else if low { [r[0], r[0] + INSET - 0.010] } else { [r[1] - INSET + 0.010, r[1]] };
                 for (l, w) in if c.open_air { vec![(l, w)] } else { vec![(l, thin(w, si == 0)), (thin(l, ei == 0), w)] } { let (lo, hi) = if c.dir == Dir::X { (Vec3::new(c.x + l[0], y0 + 0.116, c.z + w[0]), Vec3::new(c.x + l[1], y1 - 0.116, c.z + w[1])) } else { (Vec3::new(c.x + w[0], y0 + 0.116, c.z + l[0]), Vec3::new(c.x + w[1], y1 - 0.116, c.z + l[1])) }; self.b.block(&k, lo, hi, 0.012, Some(id)); } } }
-        self.roof_sheet(ci, &k, al); self.underside(ci);
+        self.roof_sheet(ci, &k, al); self.underside(ci); if c.open_air { self.bare_box(ci, &k, al); }
     }
     /// A corrugated sheet on a side, cut round `holes`; `d0` = depth of its outer face. Seen from outside, or from the room (`out` = false).
     pub fn sheet(&mut self, f: &Frame, k: &Key, id: usize, pts: &[(f32, f32, Vec2)], y: [f32; 2], d0: f32, holes: &[[f32; 4]], out: bool) {
@@ -72,6 +73,26 @@ impl Gen<'_> {
         for w in pts.windows(2) { let ((p, dp, np), (q, dq, nq)) = (w[0], w[1]); if q - p < 1e-5 { continue; } let dl = ((q - p).powi(2) + (dq - dp).powi(2)).sqrt(); let n = |v: Vec2| (f.a * v.x + f.n * v.y) * sg;
             for r in cut([p, y[0], q, y[1]], holes) { let (ta, tb) = ((r[0] - p) / (q - p), (r[2] - p) / (q - p)); let at = |t: f32, x: f32, h: f32| f.at(x, h, d0 + dp + (dq - dp) * t); let (na, nb) = (n(np.lerp(nq, ta)).normalize(), n(np.lerp(nq, tb)).normalize()); let (ua, ub) = (len + dl * ta, len + dl * tb);
                 self.b.quad_n(k, [at(ta, r[0], r[1]), at(tb, r[2], r[1]), at(tb, r[2], r[3]), at(ta, r[0], r[3])], [na, nb, nb, na], [Vec2::new(ua, r[1]), Vec2::new(ub, r[1]), Vec2::new(ub, r[3]), Vec2::new(ua, r[3])], na + nb, Some(id)); } len += dl; }
+    }
+    /// The inside of an open-air box's wall: the same sheet seen from the other side.
+    fn bare_wall(&mut self, f: &Frame, k: &Key, pts: &[(f32, f32, Vec2)], r: [f32; 2], y: [f32; 2], holes: &[[f32; 4]], al: Vec3) {
+        let mut ch = f.chart(r[0], r[1], y[0], y[1], 0.056, false, -1, 0.12); ch.outside = true; ch.albedo = al; for q in cut([r[0], y[0], r[1], y[1]], holes) { if (q[2] - q[0]).min(q[3] - q[1]) > 0.02 { let c = cell(&ch, f, q[0], q[2], q[1], q[3]); ch.cells.push(c); } } if ch.cells.is_empty() { return; }
+        let id = self.b.charts.len(); self.b.charts.push(ch.clone()); for q in &ch.cells { self.b.occ_quad([ch.at(q[0], q[1]), ch.at(q[2], q[1]), ch.at(q[2], q[3]), ch.at(q[0], q[3])], al, id as i32); } self.sheet(f, k, id, pts, y, 0.013, holes, false);
+        // the wall is as thick as its corrugation: close it round the holes for the light
+        for h in holes { let q = [h[0].max(r[0]), h[1].max(y[0]), h[2].min(r[1]), h[3].min(y[1])]; if q[2] - q[0] < 0.02 || q[3] - q[1] < 0.02 { continue; } let mut e = |a: (f32, f32), b: (f32, f32)| self.b.occ_quad([f.at(a.0, a.1, 0.0), f.at(b.0, b.1, 0.0), f.at(b.0, b.1, 0.056), f.at(a.0, a.1, 0.056)], al, -1);
+            if h[0] > r[0] { e((q[0], q[1]), (q[0], q[3])); } if h[2] < r[1] { e((q[2], q[1]), (q[2], q[3])); } if h[1] > y[0] { e((q[0], q[1]), (q[2], q[1])); } if h[3] < y[1] { e((q[0], q[3]), (q[2], q[3])); } }
+        // a strip behind each end of the sheet, where it is welded to the post
+        for a in [pts[0].0, pts[pts.len() - 1].0] { for g in cut([a - 0.03, y[0], a + 0.03, y[1]], holes) { let (lo, hi) = f.cuboid(g[0], g[2], g[1], g[3], 0.014, 0.022); self.b.block(k, lo, hi, 0.0, Some(id)); } }
+        // the backs of the rails and posts
+        let (a, b) = (r[0] + 0.05, r[1] - 0.05); for h in [[y[0], y[0] + 0.004], [y[1] - 0.05, y[1]]] { for g in cut([a, h[0], b, h[1]], holes) { let (lo, hi) = f.cuboid(g[0], g[2], g[1], g[3], 0.056, 0.064); self.b.block(k, lo, hi, 0.0, Some(id)); } }
+    }
+    /// Floor and ceiling of an open-air box: decking (or what its outdoor room asks for) and the painted roof from below.
+    fn bare_box(&mut self, ci: usize, k: &Key, al: Vec3) {
+        let c = &self.d.containers[ci].clone();
+        let mid = [(c.x + c.x1()) / 2.0, (c.z + c.z1()) / 2.0]; let fin = self.d.rooms.iter().find(|r| r.c == c.id && mid[0] > r.rect[0] && mid[0] < r.rect[2] && mid[1] > r.rect[1] && mid[1] < r.rect[3]).and_then(|r| r.floor.clone()).unwrap_or(Finish { set: "wood_deck".into(), tint: None });
+        let e = |s: Side| if neighbours(self.d, ci, s).is_empty() { 0.012 } else { -0.005 }; let (n, s, ea, we) = (e(Side::North), e(Side::South), e(Side::East), e(Side::West)); // up to the wall it touches
+        let (w, h) = (c.dx() - ea - we, c.dz() - n - s); let ch = |y: f32, up: bool, al: Vec3| Chart { o: Vec3::new(c.x + we, y, if up { c.z1() - s } else { c.z + n }), u: Vec3::X, v: if up { -Vec3::Z } else { Vec3::Z }, w, h, room: -1, outside: true, cells: vec![[0.0, 0.0, w, h]], texel: 0.15, tw: 0, th: 0, ax: 0, ay: 0, albedo: al };
+        let kf = self.key(&fin, -1, LIGHT_AO, "deck"); let fa = self.lib.albedo(&fin); self.b.panel(&kf, ch(c.floor(), true, fa), fa, c.dir == Dir::Z); self.b.panel(k, ch(c.y + H - 0.07, false, al), al, false);
     }
     /// Steel tube welded into a cut in the sheet: `h` = [a0, y0, a1, y1], outer face at depth `d0`.
     fn tube(&mut self, f: &Frame, h: [f32; 4], d0: f32, k: &Key, id: usize, no_sill: bool) {
@@ -109,7 +130,7 @@ impl Gen<'_> {
     }
     /// Boards (or a smooth sheet) over the steel, with real gaps between them.
     pub fn cladding(&mut self) {
-        for (ci, c) in self.d.containers.clone().iter().enumerate() { for cl in &c.clad { if c.doors == Some(cl.side) { continue; } let f = Frame::of(c, cl.side); let (r0, r1) = c.range(cl.side); let (a0, a1) = cl.span.map_or((r0, r1), |s| (s[0].min(s[1]).max(r0), s[0].max(s[1]).min(r1))); let mut hr: Vec<[f32; 4]> = holes(self.d, ci, cl.side).iter().map(|h| [h.a[0], h.y[0], h.a[1], h.y[1]]).collect(); hr.extend(neighbours(self.d, ci, cl.side).iter().map(|n| [n.1, c.y - 1.0, n.2, c.y + H + 1.0]));
+        for (ci, c) in self.d.containers.clone().iter().enumerate() { for cl in &c.clad { if c.doors == Some(cl.side) { continue; } let f = Frame::of(c, cl.side); let (r0, r1) = c.range(cl.side); let (a0, a1) = cl.span.map_or((r0, r1), |s| (s[0].min(s[1]).max(r0), s[0].max(s[1]).min(r1))); let mut hr: Vec<[f32; 4]> = holes(self.d, ci, cl.side).iter().map(|h| [h.a[0], h.y[0], h.a[1], h.y[1]]).collect(); hr.extend(neighbours(self.d, ci, cl.side).iter().filter(|n| !self.d.containers[n.0].open_air).map(|n| [n.1, c.y - 1.0, n.2, c.y + H + 1.0]));
             // round a corner the boards of the south and north sides cover the edge of the others
             let turn = |s: Side| c.clad.iter().any(|k| k.side == s && k.span.is_none()); let ns = matches!(cl.side, Side::North | Side::South); let grow = |s: Side, e: f32, at: f32| if (e - at).abs() < 0.01 && ns && turn(s) { CLAD } else { 0.0 }; let (a0, a1) = (a0 - grow(Side::West, a0, r0), a1 + grow(Side::East, a1, r1));
             let id = match self.outer.get(&(ci, cl.side)) { Some(i) => *i, None => continue }; let al = self.lib.albedo(&Finish { set: cl.set.clone(), tint: cl.tint.clone() }); if cl.span.is_none() { self.b.charts[id].albedo = al; for o in &mut self.b.occ { if o.chart == id as i32 { o.albedo = al; } } }
