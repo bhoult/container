@@ -1,0 +1,47 @@
+// Puts the modules together and runs the frame. Owned by the integrator: ask before changing.
+import * as THREE from 'three';
+import { initLoaders } from './engine-assets';
+import { loadLibrary } from './engine/library';
+import { shared } from './engine/lighting';
+import { Post } from './engine/post';
+import { RoomProbes } from './engine/probes';
+import { Wire } from './engine/wireframe';
+import { QualityControl } from './engine/quality';
+import { Home } from './house/home';
+import { Atmosphere } from './world/atmosphere';
+import { Precipitation } from './world/weather';
+import { loadWorld } from './world/world';
+import { Director } from './camera/director';
+import { DEFAULTS, type Ctx, type Pin, type PrecipitationLike, type State, type WorldLike } from './state';
+
+export class App {
+  state: State = { ...DEFAULTS }; renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 1, 0.05, 6000);
+  post: Post; probes: RoomProbes; home: Home | null = null; world: WorldLike | null = null; air: Atmosphere; falling: PrecipitationLike; director: Director; wire: Wire; quality: QualityControl; ctx: Ctx; pinned = false; paused = false; frames = 0; lightAge = 1e9;
+  private subs = new Map<string, Set<(v?: any) => void>>(); private last = 0; private relit = false; private probeWait = 0; private busy: Promise<unknown> = Promise.resolve();
+  constructor(public canvas: HTMLCanvasElement) {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; initLoaders(r);
+    this.ctx = { renderer: r, scene: this.scene, camera: this.camera, canvas, state: this.state, home: () => this.home, world: () => this.world, quality: () => this.quality.level, on: (w, f) => { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }, emit: (w, v) => this.subs.get(w)?.forEach(f => f(v)) };
+    this.quality = new QualityControl(this.ctx); this.post = new Post(this.ctx); this.probes = new RoomProbes(r); this.air = new Atmosphere(this.ctx); this.falling = new Precipitation(this.ctx); this.director = new Director(this.ctx); this.wire = new Wire(this.ctx, this.post); this.resize(); addEventListener('resize', () => this.resize());
+  }
+  async start() { await loadLibrary(); const f = (t: number) => { requestAnimationFrame(f); if (!this.paused) this.frame(Math.min(0.1, Math.max(0.001, (t - this.last) / 1000))); this.last = t; }; requestAnimationFrame(f); }
+  resize() { const w = innerWidth, h = innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.quality.resize(w, h, this.post); }
+  /** Change any part of the state. Resolves when everything it needs has loaded. `snap` skips all crossfades and settles light and exposure (tests, thumbnails). */
+  set(change: Partial<State> & Pin = {}, snap = false): Promise<void> { const run = this.busy.then(() => this.apply(change, snap)); this.busy = run.catch(e => { console.error(e); }); return run; }
+  private async apply(change: Partial<State> & Pin, snap: boolean) {
+    const { eye, look, fov, ...rest } = change; const before = { ...this.state }; Object.assign(this.state, rest); const s = this.state; const newWorld = !this.world || this.world.biome !== s.biome, newHome = s.design !== before.design || (!!s.design && !this.home);
+    if (s.design && newHome) { this.ctx.emit('loading', 0); const [home, world] = await Promise.all([Home.load(s.design, f => this.ctx.emit('loading', f * 0.8)), newWorld ? loadWorld(this.ctx, s.biome) : this.world]); if (this.home) { this.scene.remove(this.home.group); this.home.dispose(); } this.home = home; this.scene.add(home.group); if (newWorld) this.swapWorld(world); this.world?.setHome(home); this.falling.setHome(home); this.director.setHome(home, this.world); this.ctx.emit('home', home); }
+    else if (newWorld && (s.design || this.home)) { this.swapWorld(await loadWorld(this.ctx, s.biome)); this.world!.setHome(this.home); this.director.setHome(this.home, this.world); }
+    if (this.world) { await this.air.target(s, this.world, snap || newHome || newWorld); if (this.home) await this.home.relight(this.air.conditions.light); this.relit = true; }
+    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, snap); if (newHome || newWorld) this.wire.refresh(); this.quality.apply(this.post);
+    if (eye) { this.pinned = true; this.camera.position.set(...eye); this.camera.lookAt(...(look ?? [0, 1.5, 0])); this.camera.fov = fov ?? 50; this.camera.updateProjectionMatrix(); } else if (rest.mode) this.pinned = false;
+    if (snap || newHome) { await this.falling.prepare?.(); this.settle(); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
+  }
+  private swapWorld(w: WorldLike | null) { if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.world = w; if (w) this.scene.add(w.group); }
+  /** Bring reflections, exposure and moving things to rest at once. */
+  settle() { this.air.update(0); this.world?.update(0.016, this.air.conditions); this.home?.update(0.016, this.camera, this.air.conditions); if (this.home) for (let i = 0; i < 2; i++) { this.probes.request(this.home.rooms, this.camera.position); while (this.probes.pending) this.probes.step(this.scene); } this.post.snap(); for (let i = 0; i < 4; i++) this.frame(0.016); }
+  frame(dt: number) {
+    this.frames++; this.renderer.info.reset(); shared.time.value += dt; this.quality.tick(dt, this.post); if (!this.pinned) this.director.update(dt); this.camera.updateMatrixWorld(); const moving = this.air.update(dt), c = this.air.conditions;
+    if (moving && this.home) { void this.home.relight(c.light); this.relit = true; this.probeWait = 0; } if (this.relit && !moving && this.home && ++this.probeWait > 3) { this.probes.request(this.home.rooms, this.camera.position); this.relit = false; }
+    shared.wet.value = c.wet; shared.snow.value = c.snow; this.world?.update(dt, c); this.falling.update(dt, c); this.home?.update(dt, this.camera, c); if (this.probes.pending && this.frames % 3 === 0 && !this.state.wire) this.probes.step(this.scene); this.wire.update(dt); if (!this.wire.render(dt)) this.post.render(dt);
+  }
+}

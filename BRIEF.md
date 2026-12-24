@@ -47,3 +47,40 @@ Names are fixed; the surfaces agent makes them. `(t)` = tintable, near-white neu
 - Plain: `ceramic_white` `plastic_white` `plastic_black` `rubber_black` `paint_satin` (t) `paint_matte` (t) `enamel` (t) `paper` (t) `wicker`
 - Ground: `ground_forest` `ground_desert` `ground_grass` `ground_dry_grass` `ground_rock` `ground_pebbles` `ground_snow` `ground_mud` `ground_gravel` `ground_moss` `ground_autumn`
 After adding any asset run `node tools/index-assets.mjs`.
+
+---
+# Part 2: the program (for everyone who writes code or designs)
+
+## How it works
+1. A **design** is a JSON file in `designs/` (schema: `crates/core/src/spec.rs`, guide: `docs/DESIGNS.md`).
+2. **Rust core** (`crates/core`) turns it into geometry: shells with real corrugation and cut openings, finished rooms, partitions, windows, doors, decks, roofs, plus placed items, lamps, doors that move, and a lightmap layout. It runs as wasm in the browser and natively in `crates/bake`.
+3. **Light.** `bake` ray-traces, for every lightmap texel and light-volume probe, how much light arrives from six parts of the sky and ground, from lamps and from fires. These layers do not depend on weather or hour. In the browser a worker (wasm) mixes them for the current sky and solves the **bounced sunlight live** for any sun direction. `src/engine/lighting.ts` patches three's physical material to use it (modes 0 to 4, described at the top of the file). Direct sun is a shadow-mapped light; reflections in a room come from that room's own probe (`src/engine/probes.ts`), box-corrected.
+4. Units: clear-noon sky irradiance = 1, sun about 4 to 5; exposure adapts like an eye (`src/engine/post.ts`).
+5. `src/app.ts` owns the frame and the order of things. `src/state.ts` is the contract between modules: **read it first**.
+
+`window.__app.set({...State, eye, look, fov})` changes anything and resolves when all is loaded and settled; the screenshot tool uses it. URL options: `?design=&biome=&season=&weather=&hour=&mode=&wire=1&noui`.
+
+## Who owns what
+| Area | Files |
+|---|---|
+| Integrator (main session) | `src/app.ts`, `src/state.ts`, `src/main.ts`, `index.html`, `vite.config.ts`, `BRIEF.md`, `tools/*.sh`, `tools/shot.mjs` |
+| **shell**: the built house | `crates/core/src/house.rs`, `mesh.rs`, and additions to `spec.rs` (add optional fields only) |
+| **interior**: light and life indoors | `crates/core/src/gi.rs`, `bvh.rs`, `wasm.rs`, `crates/bake`, `src/engine/lighting.ts`, `library.ts`, `probes.ts`, `src/house/*` |
+| **look**: sky, sun, camera image | `src/world/atmosphere.ts`, `sky.ts`, `sky-decode.ts`, `src/engine/post.ts` |
+| **land**: forest, meadow, desert | `src/world/world.ts`, `terrain.ts`, `scatter.ts`, `biomes/*`, `public/assets/world/` |
+| **water**: creek, lake, mountains | `src/world/water.ts`, `biomes/creek.ts`, `biomes/lake.ts` |
+| **weather**: rain, snow, wetness | `src/world/weather.ts`, `src/engine/surface-weather.ts` |
+| **camera**: tour, walking, collision | `crates/core/src/nav.rs`, `src/camera/*` |
+| **ui**: gallery, controls, plans | `src/ui/*`, `tools/thumbs.*`, `src/style.css` |
+| **wire and speed** | `src/engine/wireframe.ts`, `quality.ts` |
+| **designs** (three authors) | `designs/*.json` (each their own), `docs/DESIGNS.md` additions |
+
+Need something from another area? Message its owner by name if you can (`SendMessage`), or list it under needs; do not edit their files. If you find a bug in someone's area, tell them precisely (file, line, cause).
+
+## Working together
+- **Work in your own worktree**: `tools/wt.sh <name>` prints its path (`~/programming/container-wt/<name>`, branch `wt/<name>`). Assets are shared with the main checkout by links; baked light and thumbnails are your own copies. Never edit files in the main checkout.
+- **Land often** (`tools/land.sh`, after committing): it rebases on main, type-checks, runs the Rust tests and a smoke test, and fast-forwards main. Small, working steps; the first within your first hour, so others can build on it. To pick up others' work: `git rebase main`.
+- `tools/shot.sh` first brings wasm and baked light up to date in your worktree (`tools/prep.sh`), then takes pictures: `tools/shot.sh --states my.json --out shots/x --size 1280x720 [--fps]`. `tools/sheet.mjs` joins pictures into one contact sheet: **look at sheets, not single pictures**, at 1600 px wide at most.
+- Set `DESIGNS="id1 id2"` to bake only those; `BAKE_SPP=512` for cleaner light when judging.
+- Frame budget at 1920x1080 on this machine (RTX 5080): the whole frame under 7 ms at `high`, so that ordinary computers manage with lower settings. Measure with `--fps`.
+- Nothing may print errors or warnings in the console in normal use.

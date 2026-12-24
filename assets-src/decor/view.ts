@@ -1,0 +1,24 @@
+// Line-up viewer for this area: models side by side in front of a wall, room-like light, default tints from the sidecars, lamps lit.
+//   assets-src/decor/view.html?m=a,b,c &cols=6 &yaw=20 &pitch=12 &zoom=1 &fy=0.5 (look at this part of the height) &fx=0 &night=1 &gap=0.25 &tint=a:335544
+import * as THREE from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { initLoaders, loadGLB, asset } from '../../src/engine-assets';
+import { loadLibrary, libraryReady, applyLibrary } from '../../src/engine/library';
+const q = new URLSearchParams(location.search), num = (k: string, d: number) => q.has(k) ? +q.get(k)! : d; const names = q.get('m')!.split(','), cols = num('cols', names.length), night = q.has('night');
+const base = document.createElement('base'); base.href = '/'; document.head.append(base);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = night ? 1.0 : .8; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(r.domElement);
+initLoaders(r); await loadLibrary(); const A = (p: string) => '/assets/' + p; const env = await new HDRLoader().loadAsync(A('sky/_studio.hdr')); env.mapping = THREE.EquirectangularReflectionMapping;
+const rows = Math.ceil(names.length / cols), H = innerHeight / rows; r.setScissorTest(true); const over = Object.fromEntries((q.get('tint') || '').split(',').filter(Boolean).map(x => { const [k, v] = x.split(':'); return [k, '#' + v]; })), gap = num('gap', .25);
+for (let row = 0; row < rows; row++) {
+  const s = new THREE.Scene(); s.environment = env; s.environmentIntensity = night ? .05 : .55; s.background = new THREE.Color('#777'); let x = 0, top = .2, bot = 0, depth = 0, minz = 1e9; const all = new THREE.Group(); s.add(all);
+  for (const n of names.slice(row * cols, row * cols + cols)) {
+    const side = await fetch(A(`models/${n}.json`)).then(z => z.json()); const o = (await loadGLB(`models/${n}.glb`)).scene.clone(true); applyLibrary(o, { ...side.tints, ...over }); o.traverse(m => { if (m instanceof THREE.Mesh) { m.castShadow = !/^(glass|emit)/.test((m.material as THREE.Material).name); m.receiveShadow = true; } });
+    const b = new THREE.Box3().setFromObject(o); x += -b.min.x; o.position.x = x; if (side.anchor === 'ceiling') o.position.y = num('ceil', 0) || -b.min.y; else if (q.has('mount') && side.mount) o.position.y = side.mount; if (side.anchor === 'wall') o.position.z = num('wz', 0); x += b.max.x + gap; top = Math.max(top, b.max.y + o.position.y); depth = Math.max(depth, b.max.z); minz = Math.min(minz, b.min.z); all.add(o);
+    if (night) for (const l of side.lights || []) { const p = l.type === 'spot' ? new THREE.SpotLight(l.k > 3500 ? 0xfff4e8 : 0xffd6a4, l.lm / 60, 0, THREE.MathUtils.degToRad((l.cone || 60) / 2), .5) : new THREE.PointLight(0xffd6a4, l.lm / 220); p.position.set(...(l.p as [number, number, number])); o.add(p); if (p instanceof THREE.SpotLight) { p.target.position.copy(p.position).add(new THREE.Vector3(...(l.dir as [number, number, number]))); o.add(p.target); } }
+  }
+  const W = x - gap; all.position.x = -W / 2; const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.MeshStandardMaterial({ color: q.has('dark') ? '#4a4f4c' : '#d9d5cc', roughness: .95 })); wall.position.set(0, 0, Math.min(minz, 0) - .002); wall.receiveShadow = true; const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#a99c8b', roughness: .6 })); fl.rotation.x = -Math.PI / 2; fl.position.y = -.0005; fl.receiveShadow = true; s.add(wall, fl);
+  if (!night) { const l = new THREE.DirectionalLight(0xfff0dc, 3.2); l.position.set(-2.2, 3.4, 3.2).multiplyScalar(1 + top); l.castShadow = true; l.shadow.mapSize.set(4096, 4096); l.shadow.radius = 4; l.shadow.normalBias = .004; l.shadow.bias = -.0002; const c = l.shadow.camera, k = Math.max(W, top) * .75 + .3; c.left = c.bottom = -k; c.right = c.top = k; c.far = 60; l.target.position.set(0, top / 2, 0); s.add(l, l.target); }
+  const cam = new THREE.PerspectiveCamera(24, innerWidth / H, .02, 200), yaw = THREE.MathUtils.degToRad(num('yaw', 14)), pit = THREE.MathUtils.degToRad(num('pitch', 9)); const need = Math.max(top * 1.1, (W + .1) * 1.04 / cam.aspect), dist = need / 2 / Math.tan(THREE.MathUtils.degToRad(12)) / num('zoom', 1) + depth; const t = new THREE.Vector3(num('fx', 0) * W, num('fy', .5) * top, 0);
+  cam.position.set(t.x + dist * Math.sin(yaw) * Math.cos(pit), t.y + dist * Math.sin(pit), dist * Math.cos(yaw) * Math.cos(pit)); cam.lookAt(t); await libraryReady(); const y = innerHeight - (row + 1) * H; r.setViewport(0, y, innerWidth, H); r.setScissor(0, y, innerWidth, H); r.render(s, cam); r.render(s, cam);
+}
+(window as any).__ready = true;

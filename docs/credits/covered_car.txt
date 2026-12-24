@@ -1,0 +1,1 @@
+covered_car | model | MP | https://polyhaven.com/a/covered_car | CC0

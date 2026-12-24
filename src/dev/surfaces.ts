@@ -1,0 +1,24 @@
+// Preview of the shared texture sets: surfaces.html?s=oak_light,plaster (default: all)  &cols=6  &tint=8a3b2a (tintable sets)  &view=plane|both|rake|flip
+//   both: a 2 x 2 m wall and floor and a 1 m sphere, UVs in metres; plane: 2 x 2 m seen square on; near: 0.6 m from close by; rake: 6 x 6 m floor at a low angle (shows repeats)
+//   flip: left half normal, right half with V running down as in a .glb; relief must look lit from above in both
+import * as THREE from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { initLoaders, asset } from '../engine-assets';
+import { loadLibrary, libraryReady, libMaterial } from '../engine/library';
+const q = new URLSearchParams(location.search); const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.35; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.append(r.domElement);
+initLoaders(r); const idx = await loadLibrary(); const names = q.get('s') ? q.get('s')!.split(',') : Object.keys(idx); const view = q.get('view') || 'both';
+const env = await new HDRLoader().loadAsync(asset('sky/_studio.hdr')); env.mapping = THREE.EquirectangularReflectionMapping;
+const metres = (g: THREE.BufferGeometry, u: number, v: number) => { const a = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return g; };
+const views = names.map(n => {
+  const s = new THREE.Scene(); s.environment = env; s.environmentIntensity = 0.75; s.background = new THREE.Color('#b4b6b7'); const m = libMaterial(n, idx[n]?.tintable ? '#' + (q.get('tint') || 'ffffff') : undefined); const c = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+  const add = (g: THREE.BufferGeometry, f: (o: THREE.Mesh) => void = () => {}) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; f(o); s.add(o); return o; };
+  const l = new THREE.DirectionalLight(0xfff4e6, 2.4); l.position.set(-2.2, 3.2, 2.2); s.add(l); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.normalBias = 0.01; l.shadow.bias = -0.0005; const k = l.shadow.camera; k.left = k.bottom = -3; k.right = k.top = 3;
+  if (view === 'both') { add(metres(new THREE.PlaneGeometry(2, 2), 2, 2), o => o.position.y = 1); add(metres(new THREE.PlaneGeometry(2, 2), 2, 2), o => { o.rotation.x = -Math.PI / 2; o.position.z = 1; }); add(metres(new THREE.SphereGeometry(0.5, 64, 48), Math.PI, Math.PI / 2), o => o.position.set(0.35, 0.5, 0.75)); c.position.set(-0.7, 1.5, 5.6); c.lookAt(0, 0.82, 0.4); }
+  else if (view === 'rake') { add(metres(new THREE.PlaneGeometry(8, 12), 8, 12), o => { o.rotation.x = -Math.PI / 2; }); c.fov = 45; c.position.set(0, 1.6, 6.5); c.lookAt(0, 0, 1.5); }
+  else if (view === 'flip') { add(metres(new THREE.PlaneGeometry(1, 1), 1, 1), o => o.position.x = -0.51); add(metres(new THREE.PlaneGeometry(1, 1), 1, -1), o => o.position.x = 0.51); l.position.set(0, 3, 1); s.environmentIntensity = 0.3; c.position.z = 3; }
+  else { const w = view === 'near' ? 0.6 : 2; add(metres(new THREE.PlaneGeometry(w, w), w, w)); c.position.z = w * 1.9; }
+  return { s, c, n };
+}); await libraryReady();
+const cols = Number(q.get('cols')) || Math.ceil(Math.sqrt(names.length * innerWidth / innerHeight)), rows = Math.ceil(names.length / cols), W = innerWidth / cols, H = innerHeight / rows; r.setScissorTest(true);
+views.forEach((v, i) => { const x = (i % cols) * W, y = Math.floor(i / cols) * H; r.setViewport(x, innerHeight - y - H, W - 2, H - 2); r.setScissor(x, innerHeight - y - H, W - 2, H - 2); v.c.aspect = W / H; v.c.updateProjectionMatrix(); r.render(v.s, v.c); const d = document.createElement('div'); d.className = 't'; d.style.left = x + 'px'; d.style.top = y + 'px'; d.textContent = `${v.n} ${idx[v.n]?.size_m ?? '?'} m`; document.body.append(d); });
+(window as any).__ready = true;

@@ -1,0 +1,63 @@
+// The app's state, and the contracts between its modules. Every module is owned by one person (see BRIEF.md); this file is the agreement.
+import type * as THREE from 'three';
+import type { Home } from './house/home';
+import type { SkyLight } from './world/sky';
+
+export type Biome = 'forest' | 'desert' | 'creek' | 'meadow' | 'lake';
+export type Season = 'summer' | 'winter';
+export type Weather = 'sun' | 'cloud' | 'rain'; // rain falls as snow in winter
+export type Hour = 'morning' | 'noon' | 'golden' | 'dusk' | 'night';
+export type Mode = 'gallery' | 'tour' | 'walk' | 'orbit' | 'fly';
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+export const BIOMES: Biome[] = ['forest', 'desert', 'creek', 'meadow', 'lake'];
+export const HOURS: Hour[] = ['morning', 'noon', 'golden', 'dusk', 'night'];
+
+export interface State {
+  design: string | null; biome: Biome; season: Season; weather: Weather; hour: Hour;
+  lamps: 'auto' | 'on' | 'off'; fire: 'auto' | 'on' | 'off'; wire: boolean; quality: Quality | 'auto'; mode: Mode;
+}
+/** Only for tests and thumbnails: pin the camera. Coordinates are world metres. */
+export interface Pin { eye?: [number, number, number]; look?: [number, number, number]; fov?: number }
+export const DEFAULTS: State = { design: null, biome: 'forest', season: 'summer', weather: 'sun', hour: 'morning', lamps: 'auto', fire: 'auto', wire: false, quality: 'auto', mode: 'gallery' };
+
+/** What every module gets to work with. */
+export interface Ctx {
+  renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; canvas: HTMLCanvasElement; state: State;
+  home: () => Home | null; world: () => WorldLike | null; quality: () => Quality;
+  /** Listen to changes of the state. Returns a function that stops listening. */
+  on(what: 'state' | 'home' | 'loading' | 'stop' | 'mode', f: (v?: any) => void): () => void;
+  emit(what: 'state' | 'home' | 'loading' | 'stop' | 'mode', v?: any): void;
+}
+/** How the outside looks right now; moves smoothly from one setting to the next. */
+export interface Conditions { snow: number; wet: number; rain: number; snowfall: number; wind: number; night: number; sunDir: THREE.Vector3; sun: THREE.Color; light: SkyLight; haze: THREE.Color; hazeDensity: number }
+
+/** The land around the house. src/world/world.ts exports `loadWorld(ctx, biome): Promise<WorldLike>`. */
+export interface WorldLike {
+  biome: Biome; group: THREE.Group;
+  /** Ground height at a point. Exactly 0 on the pad: everywhere within 15 m of the house footprint's edge, except where water is. */
+  heightAt(x: number, z: number): number;
+  /** Albedo (linear) of the ground near the house and tint of the horizon seen from it, for the light in the sky's lower half. */
+  ground(season: Season): THREE.Color; horizon(season: Season): THREE.Color;
+  /** Best compass bearing of the sun for this place at an hour, degrees clockwise from north. */
+  sunAzimuth(hour: Hour): number;
+  /** Fit clearings, plants and the ground's contact shadow to a home. */
+  setHome(home: Home | null): void;
+  /** Called every frame. */
+  update(dt: number, c: Conditions): void;
+  /** Objects to skip or simplify in wireframe are the wireframe module's concern; it finds meshes by walking `group`. */
+  dispose(): void;
+}
+/** The sky, sun, haze and image-based light. src/world/atmosphere.ts exports class Atmosphere implements this. */
+export interface AtmosphereLike { conditions: Conditions; /** Aim for the current state; `snap` skips the crossfade. */ target(state: State, world: WorldLike | null, snap: boolean): Promise<void>; /** True while light is still moving. */ update(dt: number): boolean }
+/** Falling rain and snow, drops on glass, puddles. src/world/weather.ts exports class Precipitation. */
+export interface PrecipitationLike { setHome(home: Home | null): void; update(dt: number, c: Conditions): void; prepare?(): Promise<void> }
+export interface TourStop { label: string; t: number; room?: string }
+/** Who holds the camera. src/camera/director.ts exports class Director. */
+export interface DirectorLike {
+  /** Plan the tour for a home. The camera starts at the design's hero view. */
+  setHome(home: Home | null, world: WorldLike | null): void; heroPose(home: Home): { eye: THREE.Vector3; look: THREE.Vector3; fov: number };
+  stops: TourStop[]; progress: number; duration: number; playing: boolean; speed: number;
+  play(): void; pause(): void; seek(t: number): void; goRoom(id: string): void; setMode(m: Mode): void; update(dt: number): void;
+}
+/** Wireframe. src/engine/wireframe.ts exports class Wire. */
+export interface WireLike { set(on: boolean, snap: boolean): void; refresh(): void; update(dt: number): void; /** Draws the frame instead of the normal post chain when it returns true. */ render(dt: number): boolean }

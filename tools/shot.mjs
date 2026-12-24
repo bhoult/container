@@ -2,7 +2,7 @@
 //   tools/shot.sh --page 'model.html?m=sofa_a' --out shots/sofa.png [--size 1600x900]
 //   tools/shot.sh --page 'index.html' --states states.json --out shots/run    -> shots/run-<name>.png per state
 //       states.json: [{ "name":"a", "state":{...passed to window.__app.set()} , "js":"optional code", "wait":ms }]
-//   --js '<code>' runs in the page after ready (its value is printed); --fps prints average frame time over 3 s; --url uses a running server
+//   --js '<code>' runs in the page after ready (its value is printed); --fps lifts the frame cap and prints frame times over 3 s; --url uses a running server
 // A page signals readiness with window.__ready = true, and after __app.set() resolves.
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'vite';
@@ -14,18 +14,18 @@ for (let i = 0; i < av.length; i++) if (av[i].startsWith('--')) a[av[i].slice(2)
 const [w, h] = (a.size || '1600x900').split('x').map(Number);
 const out = a.out || 'shots/shot.png'; mkdirSync(dirname(out), { recursive: true });
 let server, base = a.url;
-if (!base) { server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false, watch: null } }); await server.listen(); base = `http://127.0.0.1:${server.httpServer.address().port}/`; }
+if (!base) { server = await createServer({ logLevel: 'silent', server: { forwardConsole: false, port: 0, hmr: false, watch: null } }); await server.listen(); base = `http://127.0.0.1:${server.httpServer.address().port}/`; }
 const prof = mkdtempSync(join(tmpdir(), 'container-chrome-'));
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome', headless: true, userDataDir: prof, protocolTimeout: 280000,
-  args: ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist', '--mute-audio', '--disable-audio-output', '--no-first-run', '--hide-scrollbars', `--window-size=${w},${h}`, '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--force-color-profile=srgb'],
+  args: ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist', '--mute-audio', '--disable-audio-output', '--no-first-run', '--hide-scrollbars', `--window-size=${w},${h}`, '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--force-color-profile=srgb', ...(a.fps ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])],
 });
-let bad = 0;
+let bad = 0; const said = new Map(); const say = t => { const k = t.slice(0, 160).replace(/\d+/g, '#'); const n = (said.get(k) || 0) + 1; said.set(k, n); if (n === 1 && said.size <= 25) console.log(t.length > 900 && !a.verbose ? t.slice(0, 900) + ' ...' : t); };
 try {
   const cdp = await browser.target().createCDPSession(); await cdp.send('Browser.setDownloadBehavior', { behavior: 'deny' });
   const page = await browser.newPage(); await page.setViewport({ width: w, height: h, deviceScaleFactor: Number(a.dpr || 1), hasTouch: !!a.touch, isMobile: !!a.touch });
-  page.on('console', m => { const t = m.type(); if (t === 'error' || t === 'warn' || a.verbose) { console.log(`[${t}] ${m.text().slice(0, 1200)}`); if (t === 'error') bad++; } });
-  page.on('pageerror', e => { console.log('[pageerror]', e.stack || e.message); bad++; });
+  page.on('console', m => { const t = m.type(); if (t === 'error' || t === 'warn' || a.verbose) { say(`[${t}] ${m.text()}`); if (t === 'error') bad++; } });
+  page.on('pageerror', e => { say('[pageerror] ' + (e.stack || e.message)); bad++; });
   page.on('requestfailed', r => console.log('[requestfailed]', r.url(), r.failure()?.errorText));
   page.on('response', r => { if (r.status() >= 400) { console.log('[http', r.status() + ']', r.url()); } });
   await page.goto(new URL(a.page || 'index.html', base).href, { waitUntil: 'load', timeout: 120000 });
@@ -45,5 +45,6 @@ try {
   } else { await settle(Number(a.wait || 500)); await page.screenshot({ path: out }); console.log(out, a.fps ? JSON.stringify(await fps()) : ''); }
 } catch (e) { console.log('[shot failed]', e.message); bad++; process.exitCode = 1; }
 finally { await browser.close().catch(() => {}); rmSync(prof, { recursive: true, force: true }); await server?.close(); }
+for (const [k, n] of said) if (n > 1) console.log(`(x${n}) ${k.slice(0, 90)}`);
 if (bad) { console.log(`${bad} error(s) on the page`); process.exitCode = 1; }
 process.exit();

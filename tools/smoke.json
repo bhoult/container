@@ -1,0 +1,4 @@
+[{"name":"out","state":{"design":"c1-40-longhouse","biome":"forest","season":"summer","weather":"sun","hour":"morning","eye":[9.5,2.1,10.5],"look":[0.5,1.6,0]}},
+ {"name":"in","state":{"season":"winter","weather":"rain","hour":"dusk","eye":[1.0,2.1,0.7],"look":[5.5,1.5,-0.4],"fov":65}},
+ {"name":"wire","state":{"wire":true,"eye":[9.5,2.1,10.5],"look":[0.5,1.6,0]}},
+ {"name":"tour","state":{"wire":false,"season":"summer","weather":"sun","hour":"noon","mode":"tour"},"wait":1500}]

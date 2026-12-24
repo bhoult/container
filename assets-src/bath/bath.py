@@ -304,18 +304,19 @@ def mirror_cabinet_60():
     bottle(m, -.20, t, .065, r=.024, h=.09, rot=10); bottle(m, -.14, t, .06, r=.02, h=.075, glass=CER, label=False, pump=False); tumbler(m, .19, t, .065); m.light((0, .14, .13), 250, 3000); return m
 
 # ---------------------------------------------------------------- accessories
-def sim_towel(w, h, seed, nu=36, nv=66, pin=1, z=.052, frames=75, bend=6):
+def sim_towel(w, h, seed, nu=36, nv=66, pin=1, z=.052, frames=130, bend=18):
     """Real cloth simulation: a towel hanging by its loop at the origin (0,0,z), against the wall z=0. Returns the grid (nu,nv,3)."""
     sc = bpy.context.scene; sc.gravity = (0, -9.81, 0); rg = random.Random(seed); bm = bmesh.new(); V = []
     ic = nu // 2 + rg.randint(-2, 2)
     for i in range(nu):
         for j in range(nv):
-            x = (i - ic) / (nu - 1) * w; y = -j / (nv - 1) * h; V.append(bm.verts.new((x * .82, y - abs(x) * .25, z + .035 * math.sin(i * 1.05 + seed) * min(1, .25 + j / 14) + .008 * n3((i * .3, j * .2, seed)))))
+            sx = (i - ic) / (nu - 1) * w; v = j / (nv - 1) * h; r = math.hypot(sx, v); th = math.atan2(sx, max(v, 1e-6)); c = min(1, r / .12)  # start close to rest: limp cloth hangs radially from the loop, in pleats
+            V.append(bm.verts.new((r * (.20 * th + .035 * math.sin(th * 5 + seed)) , -r * .985, z + c * (.018 + .10 * r * (.5 + .5 * math.sin(th * 9 + seed)) + .01 * n3((i * .2, j * .1, seed))))))
     for i in range(nu - 1):
         for j in range(nv - 1): bm.faces.new((V[i * nv + j], V[i * nv + j + 1], V[(i + 1) * nv + j + 1], V[(i + 1) * nv + j]))
     me = bpy.data.meshes.new('cl'); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new('cl', me); sc.collection.objects.link(ob); vg = ob.vertex_groups.new(name='pin'); vg.add([(ic + k) * nv for k in range(-pin, pin + 1)], 1, 'REPLACE')
     wl = bpy.data.meshes.new('wall'); b2 = bx(-1, -2, -.3, 1, 1, .012, 0); b2.to_mesh(wl); b2.free(); wo = bpy.data.objects.new('wall', wl); sc.collection.objects.link(wo); wo.modifiers.new('c', 'COLLISION'); wo.collision.thickness_outer = .004
-    md = ob.modifiers.new('cloth', 'CLOTH'); s = md.settings; s.quality = 8; s.mass = .35; s.tension_stiffness = s.compression_stiffness = 25; s.shear_stiffness = 6; s.bending_stiffness = bend; s.air_damping = 3; s.vertex_group_mass = 'pin'; c = md.collision_settings; c.use_collision = True; c.collision_quality = 3; c.distance_min = .004; c.use_self_collision = True; c.self_distance_min = .007
+    md = ob.modifiers.new('cloth', 'CLOTH'); s = md.settings; s.quality = 8; s.mass = .5; s.tension_stiffness = s.compression_stiffness = 25; s.shear_stiffness = 6; s.bending_stiffness = bend; s.air_damping = 6; s.vertex_group_mass = 'pin'; c = md.collision_settings; c.use_collision = True; c.collision_quality = 3; c.distance_min = .004; c.use_self_collision = True; c.self_distance_min = .010
     md.point_cache.frame_start = 1; md.point_cache.frame_end = frames; sc.frame_start = 1; sc.frame_end = frames
     for f in range(1, frames + 1): sc.frame_set(f)
     ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); P = np.array([v.co for v in ev.data.vertices]).reshape(nu, nv, 3); sc.frame_set(1); bpy.data.objects.remove(ob); bpy.data.objects.remove(wo); return P
@@ -326,8 +327,8 @@ def relax(P, k=2):
 def towel_hooks():
     m = Model('towel_hooks', 'bathroom', 'wall', 'bathroom towel hooks', {'c': '#d8cfc0', 'b': '#8a9a8c'}, proxy=300); Y = 0; m.add(bx(-.30, -.045, 0, .30, .045, .018, .003, 2), OAK)
     for x in (-.225, -.075, .075, .225): m.add(cyl((x, 0, .017), (x, 0, .024), .016, n=22), BLK); m.add(tube([(x, 0, .02), (x, .001, .052), (x, .012, .066), (x, .024, .068)], .0055, n=12), BLK); m.add(cyl((x, .020, .068), (x, .031, .0685), .010, n=16, bev=.003), BLK)
-    for x, w, h, s, mat in ((-.225, .50, .92, 3, TOW), (.075, .42, .70, 8, 'lib_towel@b')):
-        P = relax(sim_towel(w, h, s)) + np.array([x, -.014, 0]); P = P[::2, ::2] if P.shape[0] % 2 else np.concatenate([P[::2, ::2], P[-1:, ::2]]); m.add(cloth(P, .007), mat, keep_uv=True, smooth=85); m.add(tube([P[P.shape[0] // 2, 0], (x - .006, .004, .058), (x, .0085, .056), (x + .006, .004, .058), P[P.shape[0] // 2 + 1, 0]], .002, n=6), mat)
+    for x, w, h, s, mat in ((-.225, .62, .92, 3, TOW), (.075, .48, .70, 8, 'lib_towel@b')):
+        P = relax(sim_towel(w, h, s)) + np.array([x, -.014, 0]); P = P[::2, ::2] if P.shape[0] % 2 else np.concatenate([P[::2, ::2], P[-1:, ::2]]); m.add(cloth(P, .0095), mat, keep_uv=True, smooth=85); m.add(tube([P[P.shape[0] // 2, 0], (x - .006, .004, .058), (x, .0085, .056), (x + .006, .004, .058), P[P.shape[0] // 2 + 1, 0]], .002, n=6), mat)
     lo = min(v.co.y for ps in m.nodes.values() for me, _ in ps for v in me.vertices); m_shift(m, -lo); return m
 @model
 def toilet_roll():
@@ -337,7 +338,7 @@ def toilet_roll():
     a = np.linspace(rad(70), 0, 6); path = [(cy + (R + .0008) * math.sin(q), z + (R + .0008) * math.cos(q)) for q in a] + [(cy - t, z + R + .0008 + .010 * t / .1 * math.sin(t * 40)) for t in np.linspace(.01, cy - .001, 8)]; P = np.array([[(x, yy + (.002 * math.sin(x * 60) if j == len(path) - 1 else 0), zz + .0012 * math.sin(x * 50) * j / len(path)) for j, (yy, zz) in enumerate(path)] for x in np.linspace(x1 - .001, x0 + .001, 6)]); m.add(cloth(P, .0008), 'lib_paper', keep_uv=True, smooth=80); return m
 @model
 def toilet_brush():
-    m = Model('toilet_brush', 'bathroom', 'floor', 'bathroom toilet brush', proxy=60); m.add(lathe([(.036, 0), (.041, .003), (.044, .02), (.044, .130), (.0425, .133), (.041, .130), (.040, .10), (0, .09)], 32), CER, smooth=50); m.add(lathe([(0, .127), (.036, .127), (.038, .131), (.036, .135), (.012, .140), (.0065, .150), (.006, .330), (.0085, .336), (.0085, .392), (.006, .398), (0, .399)], 24, (.004, 0, 0), (.03, 1, .02)), BLK, smooth=40); return m
+    m = Model('toilet_brush', 'bathroom', 'floor', 'bathroom toilet brush', proxy=60); m.add(lathe([(.036, 0), (.041, .003), (.044, .02), (.044, .130), (.0425, .133), (.041, .130), (.040, .10), (0, .09)], 32), CER, smooth=50); m.add(lathe([(0, .128), (.040, .128), (.0415, .133), (.039, .137), (.012, .140), (.0065, .150), (.006, .330), (.0085, .336), (.0085, .392), (.006, .398), (0, .399)], 24), BLK, smooth=40); return m
 @model
 def bath_stool():
     m = Model('bath_stool', 'bathroom', 'floor', 'bathroom stool oak towel', {'c': '#d8cfc0'}, top=.44, proxy=200); W, D, H = .42, .28, .44
