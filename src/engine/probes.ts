@@ -12,7 +12,7 @@ export class RoomProbes {
   constructor(private renderer: THREE.WebGLRenderer, private ctx?: Ctx) { this.pmrem = new THREE.PMREMGenerator(renderer); this.rt = this.target(256); this.cam = new THREE.CubeCamera(0.06, 80, this.rt); }
   private target(size: number) { return new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false }); }
   /** Queue the rooms, nearest to the eye first. */
-  request(rooms: RoomLight[], eye: THREE.Vector3) { this.now = null; this.again = this.again.filter(a => rooms.includes(a.room)); this.queue = rooms.filter(r => !r.outdoor).sort((a, b) => a.probePos.distanceToSquared(eye) - b.probePos.distanceToSquared(eye)); }
+  request(rooms: RoomLight[], eye: THREE.Vector3) { this.now = null; this.again = this.again.filter(a => rooms.includes(a.room)); this.queue = rooms.filter(r => !r.outdoor && r.peers[0] === r).sort((a, b) => a.probePos.distanceToSquared(eye) - b.probePos.distanceToSquared(eye)); }
   /** Rooms still to do now. The driver sometimes drops the first draw of a new material, and drawing twice at once does not help: rooms whose picture met new shaders come round again after a while. */
   get pending() { if (this.again.length && !this.queue.length && !this.now) { const t = performance.now(); this.queue = this.again.filter(a => a.at < t).map(a => a.room); this.again = this.again.filter(a => a.at >= t); } return this.queue.length + (this.now ? 1 : 0); }
   /** Work on the next room's picture: a part of it per call. */
@@ -24,6 +24,6 @@ export class RoomProbes {
     const { room } = this.now, target = r.getRenderTarget(), tm = r.toneMapping, sh = r.shadowMap.autoUpdate, ind = shared.indoor.value; r.toneMapping = THREE.NoToneMapping; r.shadowMap.autoUpdate = false; shared.indoor.value = 1; const hid = [...notInProbes].filter(o => o.visible); for (const o of hid) o.visible = false;
     for (let i = 0; i < faces && this.now.face < 6; i++, this.now.face++) { r.setRenderTarget(this.rt, this.now.face); r.clear(); r.render(scene, this.cam.children[this.now.face] as THREE.PerspectiveCamera); }
     for (const o of hid) o.visible = true; shared.indoor.value = ind; r.toneMapping = tm; r.shadowMap.autoUpdate = sh; r.setRenderTarget(target); if (this.now.face < 6) return true; const n = r.info.programs?.length ?? 0; if ((this.now.fresh || n !== this.shaders) && !this.again.some(a => a.room === room)) this.again.push({ room, at: performance.now() + 150 }); this.shaders = n; this.now = null;
-    const t = this.pmrem.fromCubemap(this.rt.texture); const old = room.env; room.env = t.texture; t.texture.userData = { rt: t }; room.probeAt.value = room.probeLum.value; for (const m of room.mats) { if (!m.envMap) m.needsUpdate = true; m.envMap = t.texture; } (old?.userData as any)?.rt?.dispose(); return true;
+    const t = this.pmrem.fromCubemap(this.rt.texture); const old = room.env; for (const p of room.peers) p.env = t.texture; t.texture.userData = { rt: t }; room.probeAt.value = room.probeLum.value; for (const m of room.mats) { if (!m.envMap) m.needsUpdate = true; m.envMap = t.texture; } (old?.userData as any)?.rt?.dispose(); return true;
   }
 }

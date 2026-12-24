@@ -54,11 +54,11 @@ export class Home {
 
   private makeRooms() {
     this.info.rooms.forEach((r, i) => {
-      const lo = new THREE.Vector3(...r.lo), hi = new THREE.Vector3(...r.hi), c = lo.clone().add(hi).multiplyScalar(0.5); c.y = lo.y + 1.35; const cell = hi.clone().sub(lo).subScalar(0.12);
+      const lead = this.rooms[this.info.views[i]], of = this.info.rooms.filter((_, k) => this.info.views[k] === this.info.views[i]); const lo = new THREE.Vector3(...r.lo), hi = new THREE.Vector3(...r.hi), boxLo = lo.clone(), boxHi = hi.clone(); for (const q of of) { boxLo.min(new THREE.Vector3(...q.lo)); boxHi.max(new THREE.Vector3(...q.hi)); } const c = boxLo.clone().add(boxHi).multiplyScalar(0.5); c.y = boxLo.y + 1.35; const cell = hi.clone().sub(lo).subScalar(0.12);
       // highlights: this room's fires first, then the lamps that can matter most
-      const lamps = this.info.lamps.filter(l => l.room === i).sort((a, b) => +b.fire - +a.fire || b.lm - a.lm).slice(0, SPOTS); const V4 = (f: (l: (typeof lamps)[0]) => THREE.Vector4, d: THREE.Vector4) => ({ value: Array.from({ length: SPOTS }, (_, k) => lamps[k] ? f(lamps[k]) : d.clone()) });
-      this.rooms.push({ lo, hi, probePos: c, vol: [0, 1, 2].map(() => ({ value: null })), volLo: lo.clone().addScalar(0.06), volSize: cell, volGrid: new THREE.Vector3(...r.grid), env: null, probeLum: { value: 1 }, probeAt: { value: 1 }, mats: new Set(), outdoor: r.outdoor, lamp: { value: 0 },
-        spotP: V4(l => new THREE.Vector4(...l.p, l.fire ? -0.12 : this.shaded.has(l.item ?? -1) ? -0.14 : 0.04), new THREE.Vector4()), spotD: V4(l => new THREE.Vector4(...l.dir, l.cone > 0 ? Math.cos(l.cone * Math.PI / 180) : -2), new THREE.Vector4(0, -1, 0, -2)), spotI: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, fireN: { value: lamps.filter(l => l.fire).length } });
+      const lamps = this.info.lamps.filter(l => l.room === i || (l.room >= 0 && this.info.views[l.room] === this.info.views[i])).sort((a, b) => +b.fire - +a.fire || b.lm - a.lm).slice(0, SPOTS); const V4 = (f: (l: (typeof lamps)[0]) => THREE.Vector4, d: THREE.Vector4) => ({ value: Array.from({ length: SPOTS }, (_, k) => lamps[k] ? f(lamps[k]) : d.clone()) });
+      const light: RoomLight = { lo, hi, boxLo, boxHi, peers: lead?.peers ?? [], probePos: c, vol: [0, 1, 2].map(() => ({ value: null })), volLo: lo.clone().addScalar(0.06), volSize: cell, volGrid: new THREE.Vector3(...r.grid), env: null, probeLum: lead?.probeLum ?? { value: 1 }, probeAt: lead?.probeAt ?? { value: 1 }, mats: lead?.mats ?? new Set(), outdoor: r.outdoor, lamp: { value: 0 },
+        spotP: V4(l => new THREE.Vector4(...l.p, l.fire ? -0.12 : this.shaded.has(l.item ?? -1) ? -0.14 : 0.04), new THREE.Vector4()), spotD: V4(l => new THREE.Vector4(...l.dir, l.cone > 0 ? Math.cos(l.cone * Math.PI / 180) : -2), new THREE.Vector4(0, -1, 0, -2)), spotI: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, fireN: { value: lamps.filter(l => l.fire).length } }; light.peers.push(light); this.rooms.push(light);
       this.spots.push(lamps.map(l => { const half = l.cone * Math.PI / 180, solid = l.cone > 0 ? 2 * Math.PI * (1 - Math.cos(half)) * 1.25 : 4 * Math.PI, k = kelvin(l.k); return new THREE.Vector3(k.r, k.g, k.b).multiplyScalar(l.lm * LUX / solid); }));
     });
   }
@@ -156,11 +156,12 @@ export class Home {
     if (r.type === 'light') { this.lightMs = r.ms; (this.lmTex.image as any).data = r.map; this.lmTex.needsUpdate = true; (this.fireTex.image as any).data = r.fire; this.fireTex.needsUpdate = true; this.rooms.forEach((q, i) => { q.lamp.value = r.rooms[i]; this.hearth[i] = s.fire > 0.01 ? r.rooms[this.rooms.length + i] / s.fire : 1; }); this.volumes(r.vol); } if (this.next) { const n = this.next; this.next = undefined; await this.relight(n); }
   }
   private volumes(v: Uint16Array) {
-    let base = 0; const f = THREE.DataUtils.fromHalfFloat;
+    let base = 0; const f = THREE.DataUtils.fromHalfFloat, mean = new Map<RoomLight, [number, number]>();
     this.info.rooms.forEach((r, i) => {
       const n = r.grid[0] * r.grid[1] * r.grid[2], room = this.rooms[i]; for (let c = 0; c < 3; c++) { let t = room.vol[c].value; if (!t) { t = room.vol[c].value = new THREE.Data3DTexture(new Uint16Array(n * 4), ...r.grid); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; } const d = t.image.data as unknown as Uint16Array; for (let p = 0; p < n; p++) for (let j = 0; j < 4; j++) d[p * 4 + j] = v[(base + p) * 12 + c * 4 + j]; t.needsUpdate = true; }
-      let s = 0; for (let p = 0; p < n; p++) s += 0.2126 * f(v[(base + p) * 12]) + 0.7152 * f(v[(base + p) * 12 + 4]) + 0.0722 * f(v[(base + p) * 12 + 8]); room.probeLum.value = Math.max(1e-5, s / n * 0.886); base += n;
+      let s = 0; for (let p = 0; p < n; p++) s += 0.2126 * f(v[(base + p) * 12]) + 0.7152 * f(v[(base + p) * 12 + 4]) + 0.0722 * f(v[(base + p) * 12 + 8]); const q = mean.get(room.peers[0]) ?? [0, 0], size = (r.hi[0] - r.lo[0]) * (r.hi[1] - r.lo[1]) * (r.hi[2] - r.lo[2]); mean.set(room.peers[0], [q[0] + s / n * size, q[1] + size]); base += n;
     });
+    for (const [r, q] of mean) r.probeLum.value = Math.max(1e-5, q[0] / q[1] * 0.886);
   }
   dispose() {
     this.worker?.terminate(); for (const d of this.disposables) d.dispose(); this.veil.dispose(); this.mirrors.dispose(); this.glow.dispose(); this.group.traverse(o => notInProbes.delete(o));
