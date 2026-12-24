@@ -113,10 +113,14 @@ def acc_vein(a, x, y, L, ang, bend, bg, w):
 @tex
 def art_c(): save(branch_print(768, 1024, 4, '3d5a45', 'f2ede1'), 'art_c.png')
 @tex
-def art_e():   # ridge lines
-    w, h, k = 820, 1024, 3; im = Image.new('L', (w * k, h * k), 244); d = ImageDraw.Draw(im); n = 46; r = np.random.default_rng(9); x = np.linspace(.12, .88, 420); prof = [noise(1, 420, 46, 100 + i, 5, .6)[0] for i in range(n)]; prof = np.array(prof); prof = blur(prof, .8)
-    for i in range(n): t = i / (n - 1); cen = .5 + .12 * math.sin(t * 4.2); env = np.exp(-((x - cen) / (.13 + .07 * t)) ** 2) * (.4 + .6 * math.sin(math.pi * (t * .85 + .1))); y = .17 + .66 * t - .115 * env * np.clip(prof[i] + .75, 0, 2) - .004 * prof[i]; p = [(a * w * k, b * h * k) for a, b in zip(x, y)]; d.polygon(p + [(p[-1][0], p[-1][1] + 60 * k), (p[0][0], p[0][1] + 60 * k)], fill=244) if i < n - 1 else None; d.line(p, fill=30, width=int(1.7 * k), joint='curve')
-    a = np.asarray(im.resize((w, h), Image.LANCZOS), float) / 255; save((a * paper(h, w, 9))[..., None] * np.array([1, .985, .955]), 'art_e.png')
+def art_e():   # contour map of an invented valley with a lake
+    w, h, k = 820, 1024, 2; W, H = w * k, h * k; y, x = np.mgrid[0:H, 0:W] / W; f = lambda cx, cy, rx, ry, a=0.: np.exp(-(((x - cx) * math.cos(a) + (y - cy) * math.sin(a)) / rx) ** 2 - ((-(x - cx) * math.sin(a) + (y - cy) * math.cos(a)) / ry) ** 2)
+    z = 1.05 * f(.26, .34, .24, .20, .5) + .80 * f(.80, .24, .17, .24, -.3) + .72 * f(.74, 1.02, .30, .17, -.35) + .38 * f(.12, .98, .16, .20) - .42 * f(.50, .72, .27, .115, -.55) + .085 * blur(noise(H, W, 420, 41, 3, .45), 9) + .10 * blur(noise(H, W, 210, 57, 2, .4), 9) * (1 - .8 * f(.50, .72, .30, .17, -.55)) + .16 * y; z = blur(z, 5)
+    gy, gx = np.gradient(z); g = np.hypot(gx, gy) + 1e-7; step = .052; q = z / step; near = np.abs(q - np.round(q)) * step / g; big = np.round(q) % 5 == 0   # distance to the nearest contour in pixels: lines keep their width on any slope
+    lv = -.055; shore = np.abs(z - lv) / g; lake = smooth(1., -1., (z - lv) / g); wid = np.where(big, 2.7, 1.6); ink = smooth(wid + .9, wid - .9, near) * np.where(big, .95, .85) * smooth(.00012, .00035, g) * (1 - lake); ink = np.maximum(ink, smooth(3.4, 1.6, shore) * .95)
+    rip = (z - lv) / .022; wave = np.abs(rip - np.round(rip)) * .022 / g; ink = np.maximum(ink, lake * smooth(1.7, .4, wave) * .30)
+    m = .085; box = smooth(-1., 1., np.minimum.reduce([x * W - m * W, (1 - m) * W - x * W, y * W - m * W, H - m * W - y * W])); im = np.ones((H, W, 3)) * hx('f3eee2'); im = mix(im, hx('9fb9b7'), lake * box * .85); im = mix(im, hx('2b2f2e'), ink * box)
+    im = im.reshape(h, k, w, k, 3).mean((1, 3)); save(im * paper(h, w, 9)[..., None], 'art_e.png')
 @tex
 def art_f():   # low sun over striped water
     w, h, k = 768, 1024, 3; im = Image.new('RGB', (w * k, h * k), '#e9dcc3'); d = ImageDraw.Draw(im); cx, cy, R = .5 * w, .40 * h, .30 * w; d.ellipse([(cx - R) * k, (cy - R) * k, (cx + R) * k, (cy + R) * k], fill='#cf6a3d'); y = .47 * h; i = 0; cols = ['#2f4a4c', '#4d6a66', '#7c8f7f', '#b9a27a', '#2f4a4c', '#8a5a3c', '#24383b']
