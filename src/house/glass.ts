@@ -19,15 +19,18 @@ export const drops = (s: THREE.WebGLProgramParametersWithUniforms) => { s.fragme
 
 /** What is seen through the openings from inside is dimmed, like the second exposure in an architectural photograph. `keep` is the share let through. It fades out as the camera leaves the house. */
 export class Veil {
-  mesh: THREE.Mesh; keep = { value: 1 };
+  mesh: THREE.Mesh; keep = { value: 1 }; /** the other way round, seen from outside only: lit rooms gain at dusk, so that windows glow */ glow: THREE.Mesh; gain = { value: new THREE.Color(1, 1, 1) };
   constructor(panes: PaneInfo[], indoor: { value: number }) {
     const pos: number[] = [], n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
     for (const p of panes) { n.set(...p.n); a.set(...p.a).addScaledVector(n, 0.085); b.set(...p.b).addScaledVector(n, 0.085); const q = [a.clone(), new THREE.Vector3(b.x, a.y, b.z), b.clone(), new THREE.Vector3(a.x, b.y, a.z)]; const into = q[1].clone().sub(q[0]).cross(q[3].clone().sub(q[0])).dot(n) < 0; for (const i of into ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) pos.push(...q[i].toArray()); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     const m = new THREE.ShaderMaterial({ name: 'veil', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uKeep: this.keep, uIn: indoor }, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'uniform float uKeep, uIn; void main() { gl_FragColor = vec4( vec3( mix( 1.0, uKeep, uIn ) ), 1.0 ); }' });
     this.mesh = new THREE.Mesh(g, m); this.mesh.name = 'veil'; this.mesh.renderOrder = 4; this.mesh.userData.cat = 'veil'; this.mesh.visible = false;
+    const back: number[] = []; for (let i = 0; i < pos.length; i += 9) back.push(...pos.slice(i, i + 3), ...pos.slice(i + 6, i + 9), ...pos.slice(i + 3, i + 6)); const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(back, 3)); const gm = m.clone(); gm.name = 'glow'; gm.uniforms = { uGain: this.gain, uIn: indoor }; gm.fragmentShader = 'uniform vec3 uGain; uniform float uIn; void main() { gl_FragColor = vec4( mix( uGain, vec3( 1.0 ), uIn ), 1.0 ); }'; this.glow = new THREE.Mesh(h, gm); this.glow.name = 'glow'; this.glow.renderOrder = 4; this.glow.userData.cat = 'veil'; this.glow.visible = false; this.mesh.add(this.glow);
   }
+  /** `evening` 0 by day, 1 when lamps carry the rooms; `room` and `view` mean radiance of the lit rooms and of the land. */
+  shine(room: number, view: number, evening: number, indoor: number) { const k = 1 + (Math.min(2.6, Math.max(1, 1.5 * view / Math.max(room, 1e-6))) - 1) * evening; this.gain.value.setRGB(1 + (k - 1) * 1.12, k, 1 + (k - 1) * 0.72); this.mesh.visible ||= indoor < 0.99 && k > 1.01; this.glow.visible = indoor < 0.99 && k > 1.01; }
   /** `inside` and `outside`: mean radiance of the room and of the view. The view may stay `ratio` times brighter than the room, but is never dimmed by more than about 1.3 stops. */
   update(inside: number, outside: number, indoor: number, ratio = 5) { this.keep.value += (Math.min(1, Math.max(0.4, ratio * inside / Math.max(outside, 1e-5))) - this.keep.value) * 0.2; this.mesh.visible = indoor > 0.01 && this.keep.value < 0.99; }
-  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  dispose() { for (const m of [this.mesh, this.glow]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
 }
