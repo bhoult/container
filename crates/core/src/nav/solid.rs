@@ -47,6 +47,8 @@ impl Leaf {
                     let w = p - l.hinge; let (x, z) = (w.dot(e), w.dot(n)); if x * x + z * z > (r - 0.02) * (r - 0.02) || (x > 0.0 && z.abs() < 0.05) { continue; } let g = z.atan2(x); let way = usize::from(g < 0.0); if g.abs() < far[way] { far[way] = g.abs(); l.by[usize::from((g < 0.0) != (l.turn < 0.0))] = o; } } } }
             for (k, f) in l.free.iter_mut().enumerate() { *f = ((far[usize::from((k == 1) != (l.turn < 0.0))] - 0.03) / l.turn.abs()).clamp(0.0, BACK); } } out
     }
+    /// To which side it will stand open for someone at `eye`: as built, unless it would be close to them and the other side leaves more room.
+    pub fn stand(&self, eye: Vec3) -> f32 { let w = self.ways(); let far = |s: f32| self.gap(eye, s).min(0.5); w.iter().copied().filter(|s| s.abs() <= 1.0).fold(w[0], |b, s| if far(s) > far(b) + 0.05 { s } else { b }) }
     pub fn jams(&self, side: f32) -> bool { side.abs() > self.free[usize::from(side < 0.0)] + 0.01 }
     /// The openings to choose from, the usual one first: fully open or up to the thing in the way, and folded back as far as it goes. With no room anywhere it opens as it was built.
     pub fn ways(&self) -> Vec<f32> { let mut v = vec![]; for (s, f) in [(1.0, self.free[0]), (-1.0, self.free[1])] { if f >= AJAR { v.push(s * f.min(1.0)); } } for (s, f) in [(1.0, self.free[0]), (-1.0, self.free[1])] { if f > 1.15 { v.push(s * f); } } if v.is_empty() { v.push(1.0); } v }
