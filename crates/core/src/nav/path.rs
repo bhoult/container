@@ -98,6 +98,11 @@ pub fn timed(b: &[Beat], lim: &Limits) -> (Move, Vec<f32>) {
 }
 fn blur(k: &mut [[f32; 7]], cols: &[usize], sigma: f32) { let s = sigma / DT; let r = (s * 2.6).ceil() as i32; let w: Vec<f32> = (-r..=r).map(|i| (-(i * i) as f32 / (2.0 * s * s)).exp()).collect(); let sum: f32 = w.iter().sum(); let n = k.len() as i32; for &c in cols { let src: Vec<f32> = k.iter().map(|k| k[c]).collect(); for i in 0..n { k[i as usize][c] = (-r..=r).map(|j| w[(j + r) as usize] * src[(i + j).clamp(0, n - 1) as usize]).sum::<f32>() / sum; } } }
 
+/// Lower the head in good time under beams and the edges of stairwells (or raise it over things), before the move gets its timing. Points 5 cm apart.
+pub fn duck(v: &mut [Pt], s: &Solid) {
+    let want = LENS + 0.08; let n = v.len(); for _ in 0..24 { let mut fix = vec![0f32; n]; let mut any = false; for i in 2..n.saturating_sub(2) { if !v[i].walk { continue; } let p = v[i].p; let Some((d, q)) = s.near(p, want, true) else { continue }; let y = (p.y - q.y) / d.max(1e-3); if d >= want || y.abs() < 0.25 { continue; }
+            any = true; let push = y.signum() * (want - d + 0.004); for j in i.saturating_sub(24).max(1)..(i + 25).min(n - 1) { let e = j as f32 - i as f32; let f = push * (-e * e / 90.0).exp(); if f.abs() > fix[j].abs() { fix[j] = f; } } } if !any { break; } for (p, f) in v.iter_mut().zip(&fix) { p.p.y += f; } }
+}
 /// Check a move every 5 cm and push it away from anything it comes too near to. Returns the smallest clearance left (capped at 0.6) and where.
 pub fn repair(m: &mut Move, s: &Solid, g: &Ground, rounds: usize) -> (f32, f32) {
     let mut worst = (0.6, 0.0); let want = LENS + 0.05;

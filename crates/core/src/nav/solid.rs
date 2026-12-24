@@ -75,6 +75,7 @@ pub fn collect(h: &House, proxies: &HashMap<String, Proxy>, treads: &Treads) -> 
     }
     for o in &h.b.occ { if o.chart >= -1 { add(o.p, SOLID, -1, true); } }
     for (i, it) in h.items.iter().enumerate() {
+        if it.m.starts_with("downlight") { continue; } // flush with a ceiling, which is solid itself
         let m = Mat4::from_cols_array(&it.mat); let steps = treads.get(&it.m); let k = if light(&it.m) { LIGHT } else if it.collide || steps.is_some() || it.m.starts_with("iso_doors") { SOLID } else { SOFT };
         for t in steps.into_iter().flatten() { let v: Vec<Vec3> = t[1..].chunks_exact(2).map(|q| m.transform_point3(Vec3::new(q[0], t[0], q[1]))).collect(); for j in 1..v.len() - 1 { add([v[0], v[j], v[j + 1]], SOLID, i as i32, false); } }
         let Some(px) = proxies.get(&it.m) else { continue }; let v: Vec<Vec3> = px.v.iter().map(|&p| m.transform_point3(p)).collect();
