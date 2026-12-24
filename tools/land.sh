@@ -9,7 +9,7 @@ base= # the main that these commits were last checked on
 onto() { git rebase -q main || { git rebase --abort; echo "conflict with main: rebase by hand (git rebase main), then land again"; exit 1; }; }
 check() { # rebase on main; types always; Rust tests the first time, and again when main brought other Rust or other homes meanwhile
   local old=$base; onto; base=$(git merge-base main HEAD); tools/wasm.sh --if-changed || { echo "the wasm does not build: not landed"; exit 1; }
-  tools/run.sh build 4G npx tsc --noEmit || { echo "type errors: not landed"; exit 1; }
+  tools/run.sh quick 4G npx tsc --noEmit || { echo "type errors: not landed"; exit 1; }
   if [ -n "$old" ] && git diff --quiet "$old" "$base" -- crates designs Cargo.toml Cargo.lock; then return 0; fi
   local log; log=$(mktemp); tools/run.sh build 6G cargo test -q --release -p container-core -j 4 > "$log" 2>&1 || { tail -30 "$log"; rm -f "$log"; echo "tests failed: not landed"; exit 1; }; rm -f "$log"
 }
