@@ -16,9 +16,9 @@ await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(inp);
 const tex = Number(opt.tex || 1024);
-await doc.transform(dedup(), prune(), weld());
+await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepAttributes: true }), weld());
 if (opt.ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: Number(opt.ratio), error: Number(opt.error || 0.002) }));
-await doc.transform(prune());
+await doc.transform(prune({ keepAttributes: true }));
 // --- proxy (before compression): coarse triangles with average colour, for light baking and collision
 const root = doc.getRoot(); const scene = root.getDefaultScene() || root.listScenes()[0];
 const b = getBounds(scene); let tris = 0;
