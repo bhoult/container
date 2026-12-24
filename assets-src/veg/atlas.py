@@ -43,7 +43,7 @@ def save_ktx(levels, out, srgb, uastc, q=200, rdo=1.0):
     for i, l in enumerate(levels): f = f'{t}/{i}.png'; Image.fromarray(l).save(f); fs.append(f)
     a = [TOKTX, '--t2', '--mipmap', '--levels', str(len(levels)), '--threads', '4', '--assign_oetf', 'srgb' if srgb else 'linear', '--assign_primaries', 'bt709' if srgb else 'none']
     a += ['--encode', 'uastc', '--uastc_quality', '1', '--uastc_rdo_l', str(rdo), '--zcmp', '15'] if uastc else ['--encode', 'etc1s', '--clevel', '2', '--qlevel', str(q)]
-    subprocess.run(a + [str(out)] + fs, check=True)
+    tmp = out.with_name(f'.{os.getpid()}-{out.name}'); subprocess.run(a + [str(tmp)] + fs, check=True); os.replace(tmp, out)   # others read this folder while we write
     for f in fs: os.remove(f)
     os.rmdir(t); return out.stat().st_size / 1e6
 u8 = lambda x: np.round(np.clip(x, 0, 1) * 255).astype(np.uint8)
