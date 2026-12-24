@@ -38,6 +38,6 @@ export class Stage {
   private f = 0; private place = ''; private word = h('span');
   private now() { return this.f < 0.18 ? 'Fetching walls and furniture' : this.f < 0.86 ? `Preparing the ${this.place}` : 'Setting the light'; }
   /** Never backwards. The line's own slow transition carries it over the moments in which nothing is reported. */
-  at(f: number) { this.f = f ? Math.max(this.f, f) : 0; this.sign.style.setProperty('--f', this.f.toFixed(3)); const w = this.now(); if (this.word.textContent !== w) this.word.textContent = w; }
+  at(f: number) { this.f = Math.max(this.f, f); this.sign.style.setProperty('--f', this.f.toFixed(3)); const w = this.now(); if (this.word.textContent !== w) this.word.textContent = w; }
   quiet() { clearTimeout(this.timer); this.sign.classList.remove('on'); }
 }
