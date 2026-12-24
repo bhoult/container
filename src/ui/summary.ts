@@ -54,5 +54,5 @@ export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
 export const bedsText = (s: { beds: number }) => s.beds ? plural(s.beds, 'bedroom') : 'Studio';
 /** "One 40 ft and two 20 ft containers" */
-export function makeup(s: { n20: number; n40: number }) { const a: string[] = []; if (s.n40) a.push(`${word(s.n40)} 40 ft`); if (s.n20) a.push(`${word(s.n20)} 20 ft`); return `${cap(a.join(' and '))} container${s.n20 + s.n40 === 1 ? '' : 's'}`; }
+export function makeup(s: { n20: number; n40: number }) { const a: string[] = []; if (s.n40) a.push(`${word(s.n40)} 40 ft`); if (s.n20) a.push(`${word(s.n20)} 20 ft`); return `${cap(a.join(' and '))} container${(s.n20 || s.n40) === 1 ? '' : 's'}`; }
 export const costText = (c: [number, number] | null) => c ? `$${c[0]},000 to $${c[1]},000` : 'Not worked out yet';

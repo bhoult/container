@@ -34,7 +34,7 @@ export class Ui {
   /** A place, season, weather or hour chosen by hand holds for every home opened after it. Null: each home as pictured. */
   choose(c: Partial<Setting> | null) { this.pick = c ? { ...(this.current ? this.nowSetting() : this.pick ?? this.nowSetting()), ...c } : null; this.paper(); this.emit('pick'); if (this.current && c) void this.change(c as Partial<State>); else if (!this.current) this.replace(); }
   /** The page's own light follows the hour. */
-  paper() { const hour = this.current ? this.app.state.hour : this.pick?.hour ?? 'noon'; document.documentElement.dataset.paper = isDark(hour) ? 'night' : 'day'; }
+  paper(cut = false) { const hour = this.current ? this.app.state.hour : this.pick?.hour ?? 'noon'; const root = document.documentElement, to = isDark(hour) ? 'night' : 'day'; if (root.dataset.paper !== to) { root.classList.toggle('cut', cut); root.dataset.paper = to; if (cut) { void getComputedStyle(root).color; requestAnimationFrame(() => root.classList.remove('cut')); } } TINT.content = to === 'night' ? '#0f1c1a' : '#f1f4f3'; }
   /** Change the state of the home on view. What needs loading happens behind a still of the last frame. */
   async change(c: Partial<State>) { const load = c.biome && c.biome !== this.app.state.biome; const turn = this.turn; if (load) { this.stage.freeze(this.app.canvas, () => this.app.frame(0)); this.stage.progress(this.current, 'Changing the place'); this.app.paused = true; } try { await this.app.set(c); } finally { if (load) { this.app.paused = false; if (turn === this.turn) await this.stage.lift(700); } } this.paper(); this.replace(); }
 
@@ -44,13 +44,13 @@ export class Ui {
     try {
       const cam = o.at ?? s.shot?.cam ?? null; const pose = cam ? { eye: cam.eye, look: cam.look, fov: o.at ? cam.fov : coverFov(cam) } : {}; await frames(1); const loaded = app.set({ design: id, ...set, mode: 'tour', wire: false, lamps: 'auto', fire: 'auto', ...pose } as any, true); await moved; if (turn !== this.turn) return; app.paused = true; await loaded; if (turn !== this.turn) return;
       if (!cam && app.home) { const p = app.director.heroPose(app.home); await app.set({ eye: p.eye.toArray(), look: p.look.toArray(), fov: p.fov } as any, true); }
-      off(); this.gallery.el.inert = true; this.paper(); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); await this.stage.lift(s.shot ? 1100 : 500); if (turn !== this.turn) return;
+      off(); this.gallery.el.inert = true; this.paper(true); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); await this.stage.lift(s.shot ? 1100 : 500); if (turn !== this.turn) return;
       await app.set({ mode: o.mode ?? 'tour', ...(o.wire ? { wire: true } : {}) }); this.emit('open');
     } catch (e) { off(); if (turn !== this.turn) return; console.error(e); this.viewer.trouble(`${s.name} could not be opened.`, () => void this.open(id, { ...o, from: null, push: false })); }
   }
   /** Back into the picture, and the picture back into its place in the gallery. */
   async close(push = true) {
-    const s = this.current; if (!s) return; const turn = ++this.turn; this.viewer.hide(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); await this.stage.show(thumbIn(s, this.pick) ?? thumb(s), null, null); if (turn !== this.turn) return; this.app.paused = true; delete document.body.dataset.live; this.current = null; document.title = 'container'; document.body.dataset.view = 'gallery'; this.gallery.el.inert = false; this.paper(); this.emit('open'); if (push) this.push({}); await frames(1); const to = this.gallery.target(s.id); void this.app.set({ mode: 'gallery', wire: false }); await this.stage.shrink(to); if (turn === this.turn) { this.quiet = true; (to as HTMLElement | null)?.focus({ preventScroll: true }); this.quiet = false; }
+    const s = this.current; if (!s) return; const turn = ++this.turn; this.viewer.hide(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); await this.stage.show(thumbIn(s, this.pick) ?? thumb(s), null, null); if (turn !== this.turn) return; this.app.paused = true; delete document.body.dataset.live; this.current = null; document.title = 'container'; document.body.dataset.view = 'gallery'; this.gallery.el.inert = false; this.quiet = true; this.paper(true); this.emit('open'); if (push) this.push({}); await frames(1); const to = this.gallery.target(s.id); void this.app.set({ mode: 'gallery', wire: false }); await this.stage.shrink(to); if (turn === this.turn) (to as HTMLElement | null)?.focus({ preventScroll: true });
   }
   /** The home before or after this one, in the gallery's order. */
   step(d: number) { const L = this.gallery.order.length ? this.gallery.order : this.list; const i = L.findIndex(s => s.id === this.current?.id); if (L.length > 1) void this.open(L[(i + d + L.length) % L.length].id); }
@@ -75,7 +75,7 @@ export class Ui {
   private pop() { const r = this.read(); if (r.id) { this.compare.close(false); if (this.current?.id !== r.id) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, from: this.current ? null : this.gallery.target(r.id) }); else void this.change({ ...r.set, mode: r.mode } as Partial<State>); } else { if (this.current) void this.close(false); if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i))); else this.compare.close(false); } }
 
   async start() {
-    document.body.dataset.view = 'gallery'; this.app.paused = true; const r = this.read(); if (!r.id && Object.keys(r.set).length) this.pick = { ...this.nowSetting(), ...r.set }; this.list = await index(); this.compare = new Compare(this); this.viewer = new Viewer(this); this.gallery = new Gallery(this); this.compare.show(); this.paper(); addEventListener('popstate', () => this.pop());
+    document.body.dataset.view = 'gallery'; this.app.paused = true; const r = this.read(); if (!r.id && Object.keys(r.set).length) this.pick = { ...this.nowSetting(), ...r.set }; this.list = await index(); this.compare = new Compare(this); this.viewer = new Viewer(this); this.gallery = new Gallery(this); this.compare.show(); this.paper(true); addEventListener('popstate', () => this.pop()); addEventListener('pointermove', (e: PointerEvent) => { if (e.movementX || e.movementY) this.quiet = false; }, true); addEventListener('keydown', () => { this.quiet = false; }, true);
     if (r.id && this.find(r.id)) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, at: r.at }); else if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i)));
   }
 }
@@ -84,4 +84,7 @@ async function index(): Promise<Summary[]> {
   if (import.meta.env.DEV) { const { summary } = await import('./summary'); return Object.values(import.meta.glob('/designs/c*.json', { eager: false, import: 'default' })).length ? (await Promise.all(Object.values(import.meta.glob('/designs/c*.json', { import: 'default' })).map(f => f()))).map(d => summary(d as Design)).sort((a, b) => a.n - b.n || a.order - b.order) : []; } return [];
 }
 /** The screenshot tool draws bare pictures: no interface there unless the address asks for it with ?ui. */
-export function startUi(app: App) { if (navigator.webdriver && !new URLSearchParams(location.search).has('ui')) return; const ui = new Ui(app); (window as any).__ui = ui; void ui.start(); }
+/** The browser's own bar takes the colour of the paper; the tab shows two stacked containers. */
+const TINT = document.createElement('meta'); TINT.name = 'theme-color';
+const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#dd6a08" d="M8 5h20v10H8z"/><path fill="#12312b" d="M4 17h20v10H4z"/><path stroke="#fff" stroke-opacity=".55" stroke-width="1.500" d="M12 7v6m4-6v6m4-6v6m4-6v6M8 19v6m4-6v6m4-6v6m4-6v6"/></svg>`;
+export function startUi(app: App) { if (navigator.webdriver && !new URLSearchParams(location.search).has('ui')) return; const ui = new Ui(app); const link = document.querySelector<HTMLLinkElement>('link[rel=icon]') ?? document.head.appendChild(document.createElement('link')); link.rel = 'icon'; link.type = 'image/svg+xml'; link.href = `data:image/svg+xml,${encodeURIComponent(ICON)}`; document.head.append(TINT); (window as any).__ui = ui; void ui.start(); }

@@ -6,7 +6,7 @@ import { $, calm, h, icon, kept, radios, svg } from './dom';
 import { axo } from './axo';
 import { hearts, PlanView } from './facts';
 import { settingPicker, settingText, type Picker } from './setting';
-import { KINDS, outside, roomSize } from './compare';
+import { outside, roomSize } from './compare';
 import { bedsText, costText, ft2, ftin, m2, makeup, rectArea, type Design, type Summary } from './summary';
 
 const MODES: [Mode, string, string][] = [['tour', 'Tour', 'Follow the tour'], ['walk', 'Walk', 'Walk around at eye height'], ['orbit', 'Orbit', 'Turn around the home from outside'], ['fly', 'Fly', 'Fly anywhere']]; const SPEEDS = [0.5, 1, 1.5, 2];
@@ -56,10 +56,13 @@ export class Viewer {
   private now = -1; private marker = new THREE.Vector3();
   private tick() {
     const d = this.dir; if (d.stops !== this.stops) this.chapters(); if (this.el.classList.contains('idle')) return; const st = d.stops, p = d.progress; let at = -1; st.forEach((s, i) => { const e = st[i + 1]?.t ?? 1; const f = p >= e ? 1 : p <= s.t ? 0 : (p - s.t) / Math.max(1e-4, e - s.t); if (p >= s.t - 1e-4) at = i; (this.seg[i]?.firstChild as HTMLElement)?.style.setProperty('--p', f.toFixed(3)); });
+    if (this.ui.app.state.mode !== 'tour') { const r = this.here(); at = r ? st.findIndex(s => s.room === r) : -1; } // on foot, the room one stands in is the chapter
     if (at !== this.now) { this.now = at; this.seg.forEach((e, i) => { const b = e.firstChild as HTMLElement; if (i === at) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); const e = this.seg[at]; if (e && this.bar.scrollWidth > this.bar.clientWidth + 2) this.bar.scrollTo({ left: e.offsetLeft - this.bar.clientWidth / 2 + e.offsetWidth / 2, behavior: calm() ? 'auto' : 'smooth' }); }
     if (d.playing !== this.wasPlaying) this.sync(); this.place();
   }
   private wasPlaying = false; private lastY = 0;
+  /** The room the camera is in. */
+  private here(): string | null { const c = this.ui.app.camera.position; return this.ui.app.home?.info.rooms.find(r => c.x > r.lo[0] && c.x < r.hi[0] && c.z > r.lo[2] && c.z < r.hi[2] && c.y > r.lo[1] && c.y < r.lo[1] + 2.6)?.id ?? null; }
   private drawYou() { const s = $<SVGSVGElement>('svg', this.plan.box); if (!s) return; this.you = svg('<svg><g class="you"><path d="M0 0L-13 -30A33 33 0 0 1 13 -30z"/><circle r="4.500"/></g></svg>').firstChild as SVGGElement; s.append(this.you); this.place(true); }
   /** Where the camera is on the plan, and which way it looks. */
   private place(force = false) {
@@ -75,18 +78,20 @@ export class Viewer {
   private sheet() { const on = this.light.get(); (this.ui.app.wire as { light?: boolean }).light = on; this.legend.classList.toggle('light', on); }
   private play() { const d = this.dir; if (this.ui.app.state.mode !== 'tour') { void this.ui.app.set({ mode: 'tour' }).then(() => { d.play(); this.sync(); }); return; } d.playing ? d.pause() : d.play(); this.sync(); }
   private mode(m: Mode) { void this.ui.app.set({ mode: m }).then(() => { if (m === 'tour') this.dir.play(); this.sync(); this.ui.replace(); }); (document.activeElement as HTMLElement)?.blur?.(); }
-  private wire(on: boolean) { void this.ui.app.set({ wire: on }).then(() => this.ui.replace()); }
+  /** On a phone a panel covers the picture: put it away when something was asked of the picture. */
+  private see() { if (innerWidth <= 640 && this.open) this.panel(null); }
+  private wire(on: boolean) { this.see(); void this.ui.app.set({ wire: on }).then(() => this.ui.replace()); }
   private showPlan(on = !!this.inset.hidden) { this.inset.hidden = !on; $('.planb', this.el)?.setAttribute('aria-pressed', String(on)); if (this.on) { if (innerWidth > 1000) this.planOn.set(on); this.plan.draw(); } }
   private panel(id: 'about' | 'set' | 'help' | null) { const now = this.open; if (now) { now.hidden = true; if (id === null && now.contains(document.activeElement)) this.last?.focus({ preventScroll: true }); } this.el.classList.toggle('reading', !!id && this.panels[id] !== now); if (!id || this.panels[id] === now) return; this.last = document.activeElement as HTMLElement; const p = this.panels[id]; p.hidden = false; p.focus({ preventScroll: true }); this.sync(); }
   private full() { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); }
 
   /** The page about the home, beside the view. */
   private fill(s: Summary, d: Design) {
-    const rooms = d.rooms.filter(r => !r.outdoor), out = d.rooms.filter(r => r.outdoor); const li = (r: Design['rooms'][number]) => h('li', null, h('button', { type: 'button', class: 'text', onclick: () => this.dir.goRoom(r.id) }, r.name), h('span', null, roomSize(r)), h('span', null, ft2(rectArea(r.rect)))); void KINDS; void ftin;
+    const rooms = d.rooms.filter(r => !r.outdoor), out = d.rooms.filter(r => r.outdoor); const li = (r: Design['rooms'][number]) => h('li', null, h('button', { type: 'button', class: 'text', onclick: () => { this.see(); this.dir.goRoom(r.id); } }, r.name), h('span', null, roomSize(r)), h('span', null, ft2(rectArea(r.rect))));
     const act = (n: string, label: string, f: (e: Event) => void) => h('button', { type: 'button', class: 'text', onclick: f }, icon(n), label);
     this.about.replaceChildren(h('div', { class: 'intro' }, h('h3', null, s.name), h('p', null, s.description)), h('figure', { class: 'drawing', role: 'img', 'aria-label': makeup(s) }, svg(axo(s, Math.min(1, 15 / (s.size[0] * 0.88 + s.size[1] * 0.48)), 'rem'))),
       h('dl', { class: 'facts2' }, ([['Built from', makeup(s)], ['Floor area', `${ft2(s.area)}, ${m2(s.area)}`], ['Bedrooms', `${bedsText(s)}${s.sleeps ? `, sleeps ${s.sleeps}` : ''}`], ['Bathrooms', String(s.baths)], ['Outside', `${outside(s)}, ${ftin(s.size[2])} high`], ...(s.outdoor ? [['Decks', `${ft2(s.outdoor)}, ${m2(s.outdoor)}`]] : []), ['Rough cost', costText(s.cost)]] as [string, string][]).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
-      h('h3', null, 'Rooms'), h('ul', { class: 'rooms' }, rooms.map(li)), ...(out.length ? [h('h3', null, 'Outdoors'), h('ul', { class: 'rooms' }, out.map(li))] : []), h('div', { class: 'acts' }, act('save', 'Save a picture', () => void this.save()), act('link', 'Copy a link to this view', e => void this.copy(e.currentTarget as HTMLElement)), act('full', 'Full screen', () => this.full()), act('back', 'Previous home', () => this.ui.step(-1)), act('next', 'Next home', () => this.ui.step(1)), act('keys', 'Keys', () => this.panel('help')))); this.about.scrollTop = 0;
+      h('h3', null, 'Rooms'), h('ul', { class: 'rooms' }, rooms.map(li)), ...(out.length ? [h('h3', null, 'Outdoors'), h('ul', { class: 'rooms' }, out.map(li))] : []), h('div', { class: 'acts' }, act('save', 'Save a picture', () => void this.save()), act('link', 'Copy a link', e => void this.copy(e.currentTarget as HTMLElement)), act('full', 'Full screen', () => this.full()), act('back', 'Previous home', () => this.ui.step(-1)), act('next', 'Next home', () => this.ui.step(1)), act('keys', 'Keys', () => this.panel('help')))); this.about.scrollTop = 0;
   }
   private say(b: HTMLElement, t: string) { const n = b.lastChild!; const was = n.textContent; n.textContent = t; setTimeout(() => { n.textContent = was; }, 2200); }
   private async copy(b: HTMLElement) { const l = this.ui.link(); try { await navigator.clipboard.writeText(l); } catch { const t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = l; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } this.say(b, 'Link copied'); }
