@@ -181,6 +181,9 @@ class Model:
     def objects(s, preview=False):
         root = bpy.data.objects.new(s.name, None); bpy.context.collection.objects.link(root); nodes = {None: root}; out = [root]
         for n, p in s.org.items(): e = bpy.data.objects.new(n, None); bpy.context.collection.objects.link(e); e.parent = root; e.location = (p[0], -p[2], p[1]); nodes[n] = e; out.append(e)
+        mats = {k[1] for k in s.parts}
+        if G_ in mats or len(mats & set(PLASTIC)) > 1:   # plain plastics become vertex colours of one material
+            for (node, mat) in [k for k in s.parts if k[1] in PLASTIC]: s.parts.setdefault((node, G_), []).extend((P, N, U, np.broadcast_to(A(*lin(OWN[mat][0])), P.shape)) for P, N, U, _ in s.parts.pop((node, mat)))
         for (node, mat), L in s.parts.items():
             P = np.concatenate([p[0] for p in L]).reshape(-1, 3); N = np.concatenate([p[1] for p in L]).reshape(-1, 3); UV = np.concatenate([p[2] for p in L]).reshape(-1, 2)
             if node: P = P - s.org[node]
@@ -219,7 +222,8 @@ def noise1(rng, n, k=4):  # smooth random curve, about -1..1
 
 # ---- materials: name -> colour, roughness, metalness. Library names are replaced in the engine; the rest ships as written here.
 LIB = dict(paint_satin=('d9d6cd', .45, 0), oak_light=('b98f62', .5, 0), quartz_white=('dedbd5', .25, 0), butcher_block=('a9764a', .5, 0), steel_brushed=('b5b5b3', .32, 1), chrome=('d8d8d8', .06, 1), brass=('b98d4b', .3, 1), steel_black=('1b1b1c', .45, .6), plastic_black=('141414', .5, 0), plastic_white=('e8e8e6', .35, 0), rubber_black=('0c0c0c', .8, 0), ceramic_white=('ece9e2', .15, 0), enamel=('e9e6df', .2, 0), walnut=('5c3d28', .5, 0), linen=('cfc6b4', .9, 0), towel=('dcd5c8', .95, 0), cotton=('d8d4cc', .9, 0), wicker=('a98253', .75, 0), copper=('b87450', .3, 1), concrete_smooth=('8f8d89', .7, 0), plywood_birch=('cfb48c', .55, 0), marble_white=('e4e1dc', .2, 0), jute=('a88a5e', .9, 0), soapstone=('3c4043', .5, 0))
-OWN = dict(det_gloss=('ffffff', .22, 0), det_matte=('ffffff', .7, 0), det_leaf=('ffffff', .55, 0), black_glass=('050506', .06, 0), appliance_white=('e6e7e6', .3, 0), appliance_dark=('2a2b2d', .35, .2), shadow_gap=('0a0a0a', .9, 0), glass_clear=('ffffff', .02, 0), glass_smoke=('30343a', .03, 0), glass_green=('3d5a35', .05, 0), glass_amber=('6b3510', .05, 0), emit_hood=('fff1dc', .5, 0), emit_strip=('ffe6c4', .5, 0), drum_steel=('b9bab9', .35, 1))
+OWN = dict(metal_steel=('b9b9b7', .30, 1), metal_satin=('3a3835', .34, 1), det_gloss=('ffffff', .22, 0), det_matte=('ffffff', .7, 0), det_leaf=('ffffff', .55, 0), black_glass=('050506', .06, 0), appliance_white=('e6e7e6', .3, 0), appliance_dark=('2a2b2d', .35, .2), shadow_gap=('0a0a0a', .9, 0), glass_clear=('ffffff', .02, 0), glass_smoke=('30343a', .03, 0), glass_green=('3d5a35', .05, 0), glass_amber=('6b3510', .05, 0), emit_hood=('fff1dc', .5, 0), emit_strip=('ffe6c4', .5, 0), drum_steel=('b9bab9', .35, 1))
+G_, PLASTIC = 'det_gloss', ('appliance_white', 'appliance_dark')
 IMG = {}   # name -> dict(img=..., rough=, metal=, emit=...) filled by tex-based models
 def material(name, preview=False):
     key = name + ('#p' if preview else ''); m = bpy.data.materials.get(key)
@@ -228,7 +232,7 @@ def material(name, preview=False):
     m.use_backface_culling = base not in ('det_leaf', 'glass_clear')
     if name in IMG:
         d = IMG[name]; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEX, d['img']), check_existing=True); nt.links.new(t.outputs['Color'], I['Base Color']); I['Roughness'].default_value = d.get('rough', .4); I['Metallic'].default_value = d.get('metal', 0)
-        if 'emit' in d: e = nt.nodes.new('ShaderNodeTexImage'); e.image = bpy.data.images.load(os.path.join(TEX, d['emit']), check_existing=True); nt.links.new(e.outputs['Color'], I['Emission Color']); I['Emission Strength'].default_value = 1
+        if 'emit' in d: e = nt.nodes.new('ShaderNodeTexImage'); e.image = bpy.data.images.load(os.path.join(TEX, d['emit']), check_existing=True); nt.links.new(e.outputs['Color'], I['Emission Color']); I['Emission Strength'].default_value = .5
         if 'nor' in d: e = nt.nodes.new('ShaderNodeTexImage'); e.image = bpy.data.images.load(os.path.join(TEX, d['nor']), check_existing=True); e.image.colorspace_settings.name = 'Non-Color'; q = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(e.outputs['Color'], q.inputs['Color']); nt.links.new(q.outputs[0], I['Normal'])
         if d.get('alpha'): nt.links.new(t.outputs['Alpha'], I['Alpha']); m.surface_render_method = 'BLENDED'
         return m
@@ -238,7 +242,7 @@ def material(name, preview=False):
     if base.startswith('emit'): I['Emission Color'].default_value = (*lin(hx), 1); I['Emission Strength'].default_value = 6 if preview else 1
     if base.startswith('glass'):
         if preview: I['Transmission Weight'].default_value = 1; I['IOR'].default_value = 1.45; I['Base Color'].default_value = (1, 1, 1, 1) if base == 'glass_clear' else (*[c ** .5 for c in lin(hx)], 1)
-        else: I['Alpha'].default_value = {'glass_clear': .14, 'glass_smoke': .45}.get(base, .8); m.surface_render_method = 'BLENDED'
+        else: I['Base Color'].default_value = (.01, .012, .011, 1); I['Alpha'].default_value = .1; m.surface_render_method = 'BLENDED'
     if base.startswith('det_'): c = nt.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'Color'; nt.links.new(c.outputs['Color'], I['Base Color'])
     if preview and base in ('lib_oak_light', 'lib_butcher_block', 'lib_walnut', 'lib_plywood_birch'):  # only to judge grain direction in test renders
         uv = nt.nodes.new('ShaderNodeUVMap'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (2.2, 45, 1); no = nt.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 1; no.inputs['Detail'].default_value = 6; r = nt.nodes.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position = .3; r.color_ramp.elements[1].position = .72; c = A(*lin(hx)); r.color_ramp.elements[0].color = (*(c * .62), 1); r.color_ramp.elements[1].color = (*(c * 1.25), 1)

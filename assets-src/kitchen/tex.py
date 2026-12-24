@@ -31,7 +31,7 @@ def cavity(im, box, seed, racks):  # a dim oven inside behind dark glass
     for ry in racks:
         y = h * ry; d.line((m * .35, y, w - m * .35, y), fill=(78, 74, 70), width=5); d.line((m, y - h * .035, w - m, y - h * .035), fill=(52, 48, 45), width=3)
         for i in range(27): t = i / 26; d.line((m * .35 + t * (w - m * .7), y, m + t * (w - 2 * m), y - h * .035), fill=(60, 56, 52), width=2)
-    c = c.filter(ImageFilter.GaussianBlur(1.2)); mask = Image.new('L', (w, h), 0); ImageDraw.Draw(mask).rounded_rectangle((3, 3, w - 4, h - 4), 26, fill=255); im.paste(c, (x0, y0), mask.filter(ImageFilter.GaussianBlur(2)))
+    c = c.filter(ImageFilter.GaussianBlur(1.2)).point(lambda v: int(v * .62)); mask = Image.new('L', (w, h), 0); ImageDraw.Draw(mask).rounded_rectangle((3, 3, w - 4, h - 4), 26, fill=255); im.paste(c, (x0, y0), mask.filter(ImageFilter.GaussianBlur(2)))
 def lit(base, items):  # same digits on the picture and on its glow map
     im, d = base; gl = Image.new('RGB', im.size, (0, 0, 0)); g = ImageDraw.Draw(gl)
     for (x, y, t, s, c) in items: f = F(s, 'Light'); d.text((x, y), t, font=f, fill=c, anchor='mm'); g.text((x, y), t, font=f, fill=c, anchor='mm')
@@ -51,12 +51,14 @@ def wpanel(name, progs, t):  # washer or dryer control strip, 595 x 110 mm
     for i in range(12):
         a = math.radians(-90 + 30 * i); c, s_ = math.cos(a), math.sin(a); d.line((x0 + c * 31 * k, y0 + s_ * 31 * k, x0 + c * 34 * k, y0 + s_ * 34 * k), fill=g, width=3)
         if 0 < i < 6 or 6 < i < 12: d.text((x0 + (40 * k if i < 6 else -40 * k), y0 + s_ * 40 * k), progs[(i - 1) % len(progs)], font=F(15), fill=g, anchor='lm' if i < 6 else 'rm')
-    d.rounded_rectangle((430 * k, 28 * k, 560 * k, 80 * k), 8, fill=(14, 15, 17)); icons(d, [(447 + 24 * i) * k for i in range(5)], 94 * k, 7, g); im, e = lit((im, d), [(478 * k, 54 * k, t, 56, (235, 242, 248)), (536 * k, 45 * k, '40°', 24, (200, 208, 214)), (536 * k, 64 * k, '1200', 22, (200, 208, 214))]); save(im, name + '.png'); save(e, name + '_e.png')
-wpanel('washer', ['Cotton', 'Eco 40', 'Mixed', 'Quick 30', 'Wool', 'Spin', 'Rinse', 'Delicates', 'Sport', 'Bedding', 'Dark'], '1:45'); wpanel('dryer', ['Cotton', 'Eco', 'Mixed', 'Warm air', 'Wool', 'Cool', 'Refresh', 'Delicates', 'Sport', 'Bedding', 'Towels'], '0:55')
-W, H = 1024, 512; im, d = new(W, H, (150, 150, 150))  # drum: u once round, v from the opening to the back, darker inside
+    d.rounded_rectangle((430 * k, 28 * k, 560 * k, 80 * k), 8, fill=(14, 15, 17)); icons(d, [(447 + 24 * i) * k for i in range(5)], 94 * k, 7, g); im, e = lit((im, d), [(478 * k, 54 * k, t, 56, (235, 242, 248)), (536 * k, 45 * k, '40°', 24, (200, 208, 214)), (536 * k, 64 * k, '1200', 22, (200, 208, 214))]); return im, e
+pan_ = [wpanel('washer', ['Cotton', 'Eco 40', 'Mixed', 'Quick 30', 'Wool', 'Spin', 'Rinse', 'Delicates', 'Sport', 'Bedding', 'Dark'], '1:45'), wpanel('dryer', ['Cotton', 'Eco', 'Mixed', 'Warm air', 'Wool', 'Cool', 'Refresh', 'Delicates', 'Sport', 'Bedding', 'Towels'], '0:55')]
+for k_, n_ in ((0, 'panels.png'), (1, 'panels_e.png')):   # washer strip above, dryer strip below
+    im = Image.new('RGB', (1024, 384)); [im.paste(pan_[i][k_], (0, 1 + 192 * i)) for i in (0, 1)]; save(im, n_)
+W, H = 1024, 512; im, d = new(W, H, (172, 172, 170))  # drum: u once round, v from the opening to the back, darker inside
 for r in range(20):
     for c_ in range(56): x, y = (c_ + .5 * (r % 2)) * W / 56, (r + .5) * H / 20; d.ellipse((x - 4, y - 4.6, x + 4, y + 4.6), fill=(28, 28, 29))
-gr = Image.new('L', (1, H)); [gr.putpixel((0, y), int(255 * (.85 - .62 * y / H))) for y in range(H)]; blk = Image.new('RGB', (W, H), (0, 0, 0)); save(Image.composite(im, blk, gr.resize((W, H))), 'drum.png')
+gr = Image.new('L', (1, H)); [gr.putpixel((0, y), int(255 * (.62 - .40 * y / H))) for y in range(H)]; blk = Image.new('RGB', (W, H), (0, 0, 0)); save(Image.composite(im, blk, gr.resize((W, H))), 'drum.png')
 # --- jar fillings, labels, book covers
 random.seed(4); AT = Image.new('RGB', (1024, 256))
 def fill(i, bg, cols, sz, n, lines=False):

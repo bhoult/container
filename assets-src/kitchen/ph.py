@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from mathutils import Matrix
-JOBS = dict(food_apple_01=620, lemon=420, food_lime_01=420, food_pears_asian_01=2300, croissant=900, wooden_bowl_01=2200, wicker_basket_02=5200, wicker_basket_01=5200, potted_plant_04=3000, wooden_cutting_board=900, wooden_spoon=700, pot_enamel_01=4200)
+JOBS = dict(food_apple_01=460, lemon=320, food_lime_01=260, food_pears_asian_01=1600, croissant=700, wooden_bowl_01=1500, wicker_basket_02=5200, wicker_basket_01=5200, potted_plant_04=3000, wooden_cutting_board=900, wooden_spoon=700)
 for id, want in JOBS.items():
     wipe(); d = os.path.join(ROOT, 'assets-src/cache/model', id); f = os.path.join(d, id + '_1k.gltf')
     if not os.path.exists(f): continue

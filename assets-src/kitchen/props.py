@@ -2,7 +2,7 @@
 from cab import *
 PHD = os.path.join(ROOT, 'assets-src/cache/model'); CER = 'lib_ceramic_white'; G, MT = 'det_gloss', 'det_matte'; NC = dict(caps=(False, False))
 def ph_mat(id, nor=False, rough=.5): t = os.path.join(PHD, id, 'textures', id); IMG['ph_' + id] = dict(img=f'{t}_diff_1k.jpg', rough=rough, **(dict(nor=f'{t}_nor_gl_1k.jpg') if nor else {}))
-for i, n, r in (('food_apple_01', 0, .35), ('lemon', 0, .4), ('food_lime_01', 0, .4), ('food_pears_asian_01', 0, .5), ('croissant', 1, .5), ('wooden_bowl_01', 1, .5), ('wicker_basket_02', 1, .75), ('wicker_basket_01', 1, .75), ('potted_plant_04', 1, .6), ('wooden_cutting_board', 1, .6), ('wooden_spoon', 0, .6), ('pot_enamel_01', 1, .3)): ph_mat(i, bool(n), r)
+for i, n, r in (('food_apple_01', 0, .35), ('lemon', 0, .4), ('food_lime_01', 0, .4), ('food_pears_asian_01', 0, .5), ('croissant', 1, .5), ('wooden_bowl_01', 1, .5), ('wicker_basket_02', 1, .75), ('wicker_basket_01', 1, .75), ('potted_plant_04', 1, .6), ('wooden_cutting_board', 1, .6), ('wooden_spoon', 0, .6)): ph_mat(i, bool(n), r)
 IMG.update(fill=dict(img='fill.png', rough=.6), labels=dict(img='labels.png', rough=.7), books=dict(img='books.png', rough=.5))
 _ph = {}
 def ph(m, id, only=None, skip=None):

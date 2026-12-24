@@ -5,9 +5,9 @@ CARC, FRONT = .578, .600           # carcass front, face of doors
 TOP, UND, TOPZ = .910, .885, .620  # worktop top, underside, front edge
 F0, F1, GAP = .103, .8815, .003    # fronts from, to, reveal
 WALL_D, TALL = .340, 2.200         # wall unit depth, tall unit height (1.40 + 0.80 = 2.20: wall units line up with tall ones)
-P, T_, H = 'lib_paint_satin@a', 'lib_quartz_white@b', 'lib_steel_brushed@c'
-OAK, STEEL, BLACK = 'lib_oak_light', 'lib_steel_brushed', 'lib_plastic_black'
-IMG.update({'hob_60': dict(img='hob60.png', rough=.05), 'hob_30': dict(img='hob30.png', rough=.05), 'oven_face': dict(img='oven.png', emit='oven_e.png', rough=.07), 'micro_face': dict(img='micro.png', emit='micro_e.png', rough=.07), 'washer_panel': dict(img='washer.png', emit='washer_e.png', rough=.3), 'dryer_panel': dict(img='dryer.png', emit='dryer_e.png', rough=.3), 'drum': dict(img='drum.png', rough=.35, metal=.8)})
+P, T_, H = 'lib_paint_satin@a', 'lib_quartz_white@b', 'metal_satin@c'
+OAK, STEEL, BLACK = 'lib_oak_light', 'metal_steel', 'lib_plastic_black'
+IMG.update({'hob_60': dict(img='hob60.png', rough=.05), 'hob_30': dict(img='hob30.png', rough=.05), 'oven_face': dict(img='oven.png', emit='oven_e.png', rough=.07), 'micro_face': dict(img='micro.png', emit='micro_e.png', rough=.07), 'machine_panel': dict(img='panels.png', emit='panels_e.png', rough=.3), 'drum': dict(img='drum.png', rough=.45, metal=.4)})
 
 class Kit(Model):
     def __init__(s, name, wood=False): super().__init__(name); s.wood = wood; s.fm = OAK if wood else P; s.fo = 0

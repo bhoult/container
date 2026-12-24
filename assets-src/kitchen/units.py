@@ -8,12 +8,13 @@ def meta(m, *tags, anchor='floor', **k): m.meta = dict(category='kitchen', ancho
 def corner_90(n, wd):
     m = meta(Kit(n, wd), 'base', 'corner', top=TOP, tints=KT, footprint='L in 0.90 x 0.90 with the room corner at (-0.45, 0). Runs continue at x = +0.45 facing +Z, and at z = 0.90 turned +90 degrees, facing +X. For a right-hand corner turn the model by -90 degrees.')
     L = lambda c: [(-.45, 0), (.45, 0), (.45, c), (-.45 + c, c), (-.45 + c, .90), (-.45, .90)]
-    m.plate(m.fm, L(CARC), KICK, UND, r=0); m.plate(BLACK if wd else m.fm, L(KICK_Z), 0, KICK, r=0, bottom=False); q = -.45 + FRONT; c = -.45 + CARC
+    m.plate(m.fm, L(CARC), KICK, UND, r=0, grain='y'); m.plate(BLACK if wd else m.fm, L(KICK_Z), 0, KICK, r=0, bottom=False); q = -.45 + FRONT; c = -.45 + CARC
     m.card(BLACK, (c, .45), (KICK, UND), CARC + .0004); m.box(m.fm, (q - .02, q), (F0 + .0015, F1 - .0015), (FRONT - .02, FRONT), r=.0008, grain='y'); m.door(q, .45, F0, F1, 'r')
     with m.at(tr(-.45, 0, 0), rot('y', 90)): m.card(BLACK, (-.90, -CARC), (KICK, UND), CARC + .0004); m.front(-.90, -FRONT, F0, F1)
     r = .0025; e = lambda i, y: [(.45, y, TOPZ - i), (-.45 + TOPZ - i, y, TOPZ - i), (-.45 + TOPZ - i, y, .90)]; t4 = np.linspace(0, pi / 2, 4); arc = [(r - r * math.sin(t), UND + r - r * math.cos(t)) for t in t4] + [(r - r * math.cos(t), TOP - r + r * math.sin(t)) for t in t4]
     m.surf(T_, [e(i, y) for i, y in arc]); m.face(T_, (1, 0, 1))
     for y, up in ((TOP, 1), (UND, -1)): l = ccw(L(TOPZ - r)); m.add(T_, np.stack([l[:, 0], np.full(6, y), l[:, 1]], 1), tessellate_polygon([[Vector((p[0], p[1], 0)) for p in l]])); m.face(T_, (0, up, 0))
+    for l, d in (([(.45, 0), (.45, TOPZ - r)], (1, 0, 0)), ([(-.45, .90), (-.45 + TOPZ - r, .90)], (0, 0, 1)), ([(-.45, 0), (.45, 0)], (0, 0, -1)), ([(-.45, 0), (-.45, .90)], (-1, 0, 0))): m.surf(T_, [[(x, y, z) for x, z in l] for y in (UND, TOP)]); m.face(T_, d)   # flat ends where the runs join
     return m
 both('k_corner_90', corner_90)
 def wall_unit(w, doors):
@@ -96,7 +97,6 @@ def island(w, cols, attach=False):
         k = 2 if w < 1.5 else 3; e = np.linspace(lo, b - .02, k + 1); m.box(m.fm, (lo, b - .02), (0, .10), (.16, .172), r=.001)
         for i in range(k): m.front(e[i], e[i + 1], .10, UND - .002, z=.180, t=.018)
         m.plate(T_, rrect(w, D, .004, 3), UND, TOP, r=.0025, smooth=50)
-        for q in e[1 if attach else 0:]: q = min(max(q, a + .06), b - .06); m.box(H, (q - .015, q + .015), (UND - .006, UND), (.180, .40), r=.0008); m.box(H, (q - .015, q + .015), (UND - .14, UND), (.180, .186), r=.0008)
         return m
     return f
 both('k_island_180', island(1.8, 'ddo')); both('k_island_120', island(1.2, 'do')); both('k_peninsula_120', island(1.2, 'od', True))
