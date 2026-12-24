@@ -6,7 +6,7 @@ import { shared } from './engine/lighting';
 import { Post } from './engine/post';
 import { RoomProbes } from './engine/probes';
 import { Wire } from './engine/wireframe';
-import { type Go, roomsSeen, Staging, type View } from './engine/staging';
+import { type Go, roomsSeen, Staging, thrift, type View } from './engine/staging';
 import { Warmup, type Wish } from './engine/warmup';
 import { streamAhead, streamSharp } from './engine/stream';
 import { QualityControl } from './engine/quality';
@@ -26,7 +26,7 @@ export class App {
   post: Post; probes: RoomProbes; staging: Staging; home: Home | null = null; world: WorldLike | null = null; air: Atmosphere; falling: PrecipitationLike; director: Director; wire: Wire; quality: QualityControl; ctx: Ctx; pinned = false; paused = false; frames = 0; lightAge = 1e9;
   private subs = new Map<string, Set<(v?: any) => void>>(); private last = 0; private relit = false; private probeWait = 0; private busy: Promise<unknown> = Promise.resolve();
   constructor(public canvas: HTMLCanvasElement) {
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.debug.checkShaderErrors = import.meta.env.DEV; /* asking the driver for errors makes the page wait for it */ initLoaders(r);
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.debug.checkShaderErrors = import.meta.env.DEV; /* asking the driver for errors makes the page wait for it */ thrift(r.getContext() as WebGL2RenderingContext); initLoaders(r);
     this.ctx = { renderer: r, scene: this.scene, camera: this.camera, canvas, state: this.state, home: () => this.home, world: () => this.world, quality: () => this.quality.level, on: (w, f) => { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }, emit: (w, v) => this.subs.get(w)?.forEach(f => f(v)) };
     this.quality = new QualityControl(this.ctx); this.post = new Post(this.ctx); this.probes = new RoomProbes(r, this.ctx); this.staging = new Staging(r, this.scene, this.camera); this.air = new Atmosphere(this.ctx); this.falling = new Precipitation(this.ctx); this.director = new Director(this.ctx); this.director.onCut = () => this.post.snap(); this.wire = new Wire(this.ctx, this.post); this.resize(); addEventListener('resize', () => this.resize());
   }

@@ -89,3 +89,9 @@ export class Staging {
     r.shadowMap.autoUpdate = s.matrixWorldAutoUpdate = false; try { this.into(this.tiny!, () => r.render(s, this.eye)); } finally { for (const { o, m, c } of had) { o.layers.mask = m; o.frustumCulled = c; } r.shadowMap.autoUpdate = sh; s.matrixWorldAutoUpdate = up; for (const q of off) q.visible = false; }
   }
 }
+
+/** Lists of numbers that a shader already has are not sent again. three.js keeps track of this for single values but not for lists, and most of ours (the air, the sun, the lamps of a room) stay the same from one object to the next: a sixth of all calls in a frame. */
+export function thrift(gl: WebGL2RenderingContext) {
+  for (const k of ['uniform4fv', 'uniform3fv'] as const) { const send = gl[k].bind(gl) as (l: WebGLUniformLocation, v: Float32List, ...part: number[]) => void, had = new WeakMap<WebGLUniformLocation, Float32Array>();
+    (gl as any)[k] = (l: WebGLUniformLocation | null, v: Float32List, ...part: number[]) => { if (!l) return; if (part.length) { had.delete(l); return send(l, v, ...part); } const old = had.get(l), n = v.length; if (old && old.length === n) { let i = 0; while (i < n && old[i] === v[i]) i++; if (i === n) return; old.set(v); } else had.set(l, Float32Array.from(v)); send(l, v); }; }
+}
