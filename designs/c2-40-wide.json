@@ -1,6 +1,6 @@
 {
  "id": "c2-40-wide", "name": "The Double", "tagline": "Two 40 ft side by side, one room nearly 5 m wide",
- "description": "Take out the wall between two containers and the narrowness is gone: a kitchen island, a dining table and a sofa in front of a stone fireplace all fit in one room of 32 square metres. The quiet half holds two bedrooms, a bathroom, and a laundry where muddy boots stop. This is the one that feels like a house, and it has room for guests or a child.",
+ "description": "Take out the wall between two containers and the narrowness is gone: a kitchen island, a dining table and a sofa in front of a stone fireplace all fit in one room of 32 square metres. The quiet half holds two bedrooms, a bathroom and a laundry room, and coats and boots have their own bench at the front door. This is the one that feels like a house, and it has room for guests or a child.",
  "sleeps": 4, "order": 31, "cost": [205, 335],
  "palette": { "shell": "#27323d", "trim": "#17191b", "wall": {"set":"plaster","tint":"#ede8dd"}, "floor": {"set":"floor_oak"}, "ceiling": {"set":"plaster","tint":"#f5f2ea"},
    "item_tints": { "k_": {"a":"#e4dfd2","b":"#efece5","c":"#8a6a3f"}, "laundry_": {"a":"#2c3d4c","c":"#8a6a3f"}, "sofa_": {"a":"#c4b8a3","b":"#2c3d4c","c":"#93543a"}, "armchair": {"a":"#93543a"}, "bed_": {"a":"#ddd5c6","b":"#f3efe6","c":"#2c3d4c"}, "wardrobe_": {"a":"#e4dfd2"}, "vanity_": {"a":"#2c3d4c"}, "towel": {"c":"#2c3d4c"}, "curtain": {"a":"#e4dccb"}, "lounge_chair_out": {"b":"#dfd7c8"} } },
@@ -34,7 +34,7 @@
   {"id":"hall","name":"Hall","type":"hall","c":"A","rect":[-3.40,-0.945,-0.90,0]},
   {"id":"bath","name":"Bathroom","type":"bath","c":"A","rect":[-3.40,-2.438,-0.90,-0.945],"floor":{"set":"tile_large","tint":"#8f9699"},"wall":{"set":"tile_large","tint":"#e9e5da"}},
   {"id":"guest","name":"Second bedroom","type":"bedroom","c":"A","rect":[-6.096,-2.438,-3.40,0]},
-  {"id":"laundry","name":"Laundry and boots","type":"laundry","c":"B","rect":[-2.45,0,-0.90,2.438],"floor":{"set":"tile_large","tint":"#8f9699"}},
+  {"id":"laundry","name":"Laundry","type":"laundry","c":"B","rect":[-2.45,0,-0.90,2.438],"floor":{"set":"tile_large","tint":"#8f9699"}},
   {"id":"bed","name":"Main bedroom","type":"bedroom","c":"B","rect":[-6.096,0,-2.45,2.438],"accent":{"north":{"set":"plaster","tint":"#3a4b5a"}}},
   {"id":"deck","name":"Deck","type":"deck","c":"B","rect":[-1.0,2.44,6.1,5.6],"outdoor":true}
  ],
