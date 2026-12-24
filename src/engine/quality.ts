@@ -21,6 +21,8 @@ export const settings = (ctx: Ctx) => QUALITY[ctx.quality()];
 const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
 const STEPS = [1, 0.92, 0.84, 0.77, 0.7, 0.64, 0.58, 0.53, 0.5]; // neighbours differ by about 17 % in cost: too little to see a change of sharpness
 const KEY = 'container.quality';
+/** Under test (headless Chrome) `auto` means a steady `high`, so that pictures do not depend on what else the machine is doing; `?auto` in the address turns it on. */
+const TEST = navigator.webdriver && !new URLSearchParams(location.search).has('auto');
 
 /** First guess from the name of the graphics chip. */
 export function guess(name: string, touch: boolean): Quality {
@@ -34,7 +36,7 @@ export class QualityControl {
   private w = 1; private h = 1; private W = 1; private H = 1; private dpr = 1; private post?: Post; private step = 0; private hist: number[] = []; private cool = 0; private calm = 0; private banned = new Map<number, number>(); private raised = 0; private bans = 0; private hold = 0; private t = 0; private lastRaf = 0; private refresh = 16.7; private gaps: number[] = []; private before = 0; private slow = 0;
   constructor(private ctx: Ctx) {
     this.timer = new GpuTimer(ctx.renderer); const gl = ctx.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); this.chip = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER)); let saved: Quality | null = null; try { saved = localStorage.getItem(KEY) as Quality; } catch { /* private window */ }
-    this.level = saved && ORDER.includes(saved) ? saved : guess(this.chip, matchMedia('(pointer: coarse)').matches); if (this.level === 'ultra') this.level = 'high';
+    this.level = saved && ORDER.includes(saved) ? saved : guess(this.chip, matchMedia('(pointer: coarse)').matches); if (this.level === 'ultra' || TEST) this.level = 'high';
   }
   /** Size of the canvas on the page, in CSS pixels. */
   resize(w: number, h: number, post: Post) { this.w = w; this.h = h; this.post = post; this.size(); }
@@ -58,7 +60,7 @@ export class QualityControl {
     if (this.manual) return; if (this.timer.ok) { for (const x of this.timer.poll()) if (x.ms > 0 && x.ms < 500) this.sample(x.ms); this.timer.next(); this.timer.begin('frame'); queueMicrotask(() => { if (!this.manual) this.timer.end(); }); } else if (gap > 1 && gap < 200) this.sample(gap);
   }
   private sample(ms: number) {
-    this.gpu += (ms - this.gpu) * 0.1; if (this.ctx.state.quality !== 'auto' || this.t < this.hold || this.ctx.state.wire) return; const h = this.hist; h.push(ms); if (h.length < 24) return; const m = [...h].sort((a, b) => a - b)[12]; h.splice(0, 12); this.timer.ok ? this.steer(m) : this.steerByGaps(m);
+    this.gpu += (ms - this.gpu) * 0.1; if (TEST || this.ctx.state.quality !== 'auto' || this.t < this.hold || this.ctx.state.wire) return; const h = this.hist; h.push(ms); if (h.length < 24) return; const m = [...h].sort((a, b) => a - b)[12]; h.splice(0, 12); this.timer.ok ? this.steer(m) : this.steerByGaps(m);
   }
   private next(up: boolean) { return up ? this.step - 1 : this.step + 1; }
   /** Median GPU time of the last frames: follow it. */
