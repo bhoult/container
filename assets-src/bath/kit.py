@@ -222,12 +222,13 @@ class Model:
     def __init__(s, name, cat, anchor, tags, tints=None, top=None, lights=None, proxy=400, tex=512, **extra):
         s.name = name; s.nodes = {}; s.pivot = {}; s.proxy = proxy; s.tex = tex; s.rng = random.Random(name); s.lights = lights or []
         s.meta = {'name': name, 'category': cat, 'anchor': anchor, 'tags': tags.split(), 'lights': s.lights, 'tints': tints or {}, **({'top': top} if top else {}), **extra}
-    def add(s, bm, mat, grain=None, smooth=35, node='body', M=None, keep_uv=False, offset=None, col=None):
+    def add(s, bm, mat, grain=None, smooth=35, node='body', M=None, keep_uv=False, offset=None, col=None, up=False):
         """grain: axis ('x','y','z') that U follows. Wood gets the longest axis and a random offset per part by default."""
         if M is not None: bm.transform(M)
         if M is not None and M.determinant() < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.normal_update()
         if all(len(e.link_faces) == 2 for e in bm.edges) and bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.normal_update()  # closed parts always face out
+        if up and sum(f.normal.y * f.calc_area() for f in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.normal_update()  # open bowls and discs face up
         lay = bm.loops.layers.uv.get('UVMap'); wood = any(w in mat for w in WOOD) and mat.startswith('lib_')
         if not (lay and keep_uv):
             lay = lay or bm.loops.layers.uv.new('UVMap'); off = offset or ((s.rng.random() * 3, s.rng.random() * 3) if wood else (0, 0))

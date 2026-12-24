@@ -41,4 +41,5 @@ em = np.dstack([255 * np.clip(t * 1.9, 0, 1)**.9, 210 * np.clip(t * 1.25 - .12, 
 # cladding stone: neutral grey-beige, evened out so a vertex colour can vary it
 s = Image.open(C / 'rock_08/diffuse.jpg').convert('RGB'); a = np.asarray(s).astype(float); low = np.asarray(s.filter(ImageFilter.GaussianBlur(60))).astype(float); a = a / low * low.mean((0, 1)); g = a.mean(2, keepdims=True); a = (g + (a - g) * .55); a = a / a.mean() * 150; save(a, 'stone_color.jpg', quality=92)
 Image.open(C / 'rock_08/nor_gl.jpg').convert('RGB').save(O / 'stone_normal.png')
+for f in ('log_color.png', 'log_normal.png', 'char_color.png', 'stone_normal.png'): Image.open(O / f).resize((512, 512), Image.LANCZOS).save(O / f)  # models carry these embedded: keep them small
 W = Image.new('RGB', (1600, 400)); [W.paste(Image.open(O / f).convert('RGB').resize((400, 400)), (i * 400, 0)) for i, f in enumerate(['log_color.png', 'char_color.png', 'embers.png', 'stone_color.jpg'])]; W.save(R / 'shots/bath_tex.png')

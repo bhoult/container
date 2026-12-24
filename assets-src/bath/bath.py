@@ -53,7 +53,7 @@ def pan(m, z0, L, keys_out, rim=.41, hw=.18, inner_back=.095, seat=True, eb=9, h
     R += [(rim - e * (1 - math.sin(a)), hw - e * (1 - math.cos(a)), F - e * (1 - math.cos(a)), B - e * (1 - math.cos(a)) * (0 if keys_out[-1][4] == 0 else 1), 2.25, eb, zc) for a in (rad(30), rad(60), rad(90))]
     ib = B - inner_back; bowl = [(rim, .137, F - .043, ib, 2.15, 3), (rim - .004, .130, F - .05, ib - .007, 2.15, 3), (rim - .015, .1275, F - .0525, ib - .0095, 2.15, 2.9), (rim - .05, .125, F - .058, ib - .012, 2.1, 2.7), (rim - .11, .110, F - .085, ib - .022, 2.1, 2.5), (rim - .165, .083, F - .13, ib - .035, 2, 2.3), (rim - .205, .062, F - .165, ib - .05, 2, 2.1), (rim - .25, .048, F - .185, ib - .064, 2, 2), (rim - .28, .03, F - .205, ib - .085, 2, 2)]; bowl = [(*q, zc) for q in bowl]
     m.add(loft([at_y(dshape(n, h, f, b, ef, e2), y, 0, zz) for y, h, f, b, ef, e2, zz in R + bowl], cap0='ngon', cap1='ngon'), CER, smooth=70)
-    m.add(loft([at_y(dshape(28, .069, F - .155, ib - .044, 2, 2.2), rim - .19, 0, zc), at_y(dshape(28, .001, .001, .001, 2, 2), rim - .19, 0, zc)][::1], cap1='ngon'), 'water_bowl')
+    m.add(loft([at_y(dshape(28, .069, F - .155, ib - .044, 2, 2.2), rim - .19, 0, zc), at_y(dshape(28, .001, .001, .001, 2, 2), rim - .19, 0, zc)], cap1='ngon'), 'water_bowl', up=True)
     if not seat: return
     o = .003  # the hinge sits hb in front of the back plane
     def so(i, g=0): return dshape(n, hw + o - i, F + o - i, B - hb - i, 2.25, 7) + [0, zc]
@@ -104,10 +104,10 @@ def reeded(m, x, y, z, w, h, mat, pitch=.0125):
 def toilet_floor():
     m = Model('toilet_floor', 'bathroom', 'wall', 'bathroom toilet close-coupled', note='Pan and cistern stand against the wall. hinge_lid turns about X (negative = opens).')
     pan(m, 0, .62, [(0, .120, .735, 2.5, 0), (.004, .1235, .742, 2.5, 0), (.05, .125, .748, 2.5, 0), (.14, .130, .765, 2.45, 0), (.23, .143, .82, 2.35, 0), (.31, .163, .92, 2.3, 0), (.36, .1745, .98, 2.25, 0), (.399, .18, 1.0, 2.25, 0)], rim=.40, inner_back=.235, hb=.185)
-    R = lambda i, y, dw=0: at_y(rrect(.372 - 2 * i + dw, .165 - 2 * i + dw * .5, .034, 6, 1), y, 0, .0845)
+    R = lambda i, y, dw=0: at_y(rrect(.372 - 2 * i + dw, .165 - 2 * i + dw * .5, .034, 6, 1), y, 0, .0885)
     m.add(loft([R(.022, .398), R(.012, .402), R(.006, .42), R(.002, .50), R(0, .60), R(0, .762)], cap0='ngon', cap1='ngon'), CER, smooth=60); m.add(loft([R(.001, .765, .006), R(-.0015, .768, .006), R(-.002, .775, .006), R(-.0015, .787, .006), R(.002, .793, .006), R(.009, .796, .006)], cap0='ngon', cap1='ngon'), CER, smooth=60)
-    m.add(lathe([(.031, 0), (.031, .003), (.029, .0045), (0, .0045)], 28, (0, .7955, .0845)), 'lib_chrome')
-    for q in (-1, 1): m.add(prism([(q * .0012 + q * .0265 * math.cos(a), .0845 + .0265 * math.sin(a)) for a in np.linspace(-pi / 2 + .05, pi / 2 - .05, 13)], .800, .8018, 'xz', .0006), 'lib_chrome')
+    m.add(lathe([(.031, 0), (.031, .003), (.029, .0045), (0, .0045)], 28, (0, .7955, .0885)), 'lib_chrome')
+    for q in (-1, 1): m.add(prism([(q * .0012 + q * .0265 * math.cos(a), .0885 + .0265 * math.sin(a)) for a in np.linspace(-pi / 2 + .05, pi / 2 - .05, 13)], .800, .8018, 'xz', .0006), 'lib_chrome')
     return m
 @model
 def vanity_60():
@@ -258,7 +258,7 @@ def bath_170():
     rs = [R(W - .02, D - .02, .01, y - .045), R(W, D, .012, y - .040), R(W, D, .012, y - .006), R(W - .003, D - .003, .012, y - .002), R(W - .012, D - .012, .010, y), R(iw + .03, idd + .03, .15, y - .001), R(iw + .012, idd + .012, .145, y - .003), R(iw + .002, idd + .002, .14, y - .010), R(iw - .006, idd - .006, .138, y - .025)]
     for t in (.12, .28, .45, .6, .74, .85, .93, .98, 1):
         a = max(0, (t - .55) / .45)**2.5; s = .055 * t + .10 * a; back = .20 * t**1.3; rs.append(R(iw - .006 - 2 * s - back, idd - .006 - 1.7 * s, .138 - .02 * t, y - .025 - .405 * t, -back / 2))
-    rs.append(R(1.0, .28, .10, y - .434, -.10)); m.add(loft(rs, cap0=None, cap1='ngon'), 'lib_ceramic_white', smooth=60)
+    rs.append(R(1.0, .28, .10, y - .434, -.10)); m.add(loft(rs, cap1='ngon'), 'lib_ceramic_white', smooth=60, up=True)
     m.add(bx(-W / 2 + .004, .0, D - .024, W / 2 - .004, y - .042, D - .006, .001), TILE); [m.add(bx(q * (W / 2 - .013) - .009, 0, .0, q * (W / 2 - .013) + .009, y - .042, D - .024, .001), TILE) for q in (-1, 1)]; m.add(bx(-W / 2 + .003, 0, D - .0062, W / 2 - .003, .012, D - .0052, 0), BLK)
     drain(m, -.52, y - .434, D / 2, .034); m.add(cyl((-iw / 2 + .025, y - .13, D / 2), (-iw / 2 + .037, y - .13, D / 2), .036, n=32, bev=.003), BLK)
     x0 = -W / 2 + .042; m.add(cyl((x0, y, D / 2 - .09), (x0, y + .075, D / 2 - .09), .021, n=24, bev=.0015), BLK); m.add(tube([(x0, y + .072, D / 2 - .09), (x0, y + .080, D / 2 - .09), (x0 + .05, y + .088, D / 2 - .09)], .0045, n=10), BLK)
@@ -304,31 +304,21 @@ def mirror_cabinet_60():
     bottle(m, -.20, t, .065, r=.024, h=.09, rot=10); bottle(m, -.14, t, .06, r=.02, h=.075, glass=CER, label=False, pump=False); tumbler(m, .19, t, .065); m.light((0, .14, .13), 250, 3000); return m
 
 # ---------------------------------------------------------------- accessories
-def sim_towel(w, h, seed, nu=36, nv=66, pin=1, z=.052, frames=130, bend=18):
-    """Real cloth simulation: a towel hanging by its loop at the origin (0,0,z), against the wall z=0. Returns the grid (nu,nv,3)."""
-    sc = bpy.context.scene; sc.gravity = (0, -9.81, 0); rg = random.Random(seed); bm = bmesh.new(); V = []
-    ic = nu // 2 + rg.randint(-2, 2)
-    for i in range(nu):
-        for j in range(nv):
-            sx = (i - ic) / (nu - 1) * w; v = j / (nv - 1) * h; r = math.hypot(sx, v); th = math.atan2(sx, max(v, 1e-6)); c = min(1, r / .12)  # start close to rest: limp cloth hangs radially from the loop, in pleats
-            V.append(bm.verts.new((r * (.20 * th + .035 * math.sin(th * 5 + seed)) , -r * .985, z + c * (.018 + .10 * r * (.5 + .5 * math.sin(th * 9 + seed)) + .01 * n3((i * .2, j * .1, seed))))))
-    for i in range(nu - 1):
-        for j in range(nv - 1): bm.faces.new((V[i * nv + j], V[i * nv + j + 1], V[(i + 1) * nv + j + 1], V[(i + 1) * nv + j]))
-    me = bpy.data.meshes.new('cl'); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new('cl', me); sc.collection.objects.link(ob); vg = ob.vertex_groups.new(name='pin'); vg.add([(ic + k) * nv for k in range(-pin, pin + 1)], 1, 'REPLACE')
-    wl = bpy.data.meshes.new('wall'); b2 = bx(-1, -2, -.3, 1, 1, .012, 0); b2.to_mesh(wl); b2.free(); wo = bpy.data.objects.new('wall', wl); sc.collection.objects.link(wo); wo.modifiers.new('c', 'COLLISION'); wo.collision.thickness_outer = .004
-    md = ob.modifiers.new('cloth', 'CLOTH'); s = md.settings; s.quality = 8; s.mass = .5; s.tension_stiffness = s.compression_stiffness = 25; s.shear_stiffness = 6; s.bending_stiffness = bend; s.air_damping = 6; s.vertex_group_mass = 'pin'; c = md.collision_settings; c.use_collision = True; c.collision_quality = 3; c.distance_min = .004; c.use_self_collision = True; c.self_distance_min = .010
-    md.point_cache.frame_start = 1; md.point_cache.frame_end = frames; sc.frame_start = 1; sc.frame_end = frames
-    for f in range(1, frames + 1): sc.frame_set(f)
-    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); P = np.array([v.co for v in ev.data.vertices]).reshape(nu, nv, 3); sc.frame_set(1); bpy.data.objects.remove(ob); bpy.data.objects.remove(wo); return P
-def relax(P, k=2):
-    for _ in range(k): Q = P.copy(); Q[1:-1, 1:-1] = P[1:-1, 1:-1] * .5 + .125 * (P[2:, 1:-1] + P[:-2, 1:-1] + P[1:-1, 2:] + P[1:-1, :-2]); P = Q
+def hooked_towel(w, h, seed, wide=.115, z0=.030, layers=3, nu=28, nv=19):
+    """Towel hanging by its loop: gathered at the origin, falling in loose accordion folds with soft ripples. Grid (nu,nv,3). (A cloth simulation of this collapses into a rope.)"""
+    P = np.zeros((nu, nv, 3)); rg = random.Random(seed); ph = [rg.uniform(0, 6.28) for _ in range(6)]
+    for j in range(nv):
+        t = j / (nv - 1); g = 1 - math.exp(-t * 5.5); ww = .010 + wide * g * (1 + .10 * math.sin(t * 5 + ph[0])); dep = .012 + .052 * g; mid = .022 * math.sin(t * 2.6 + ph[1]) * t
+        for i in range(nu):
+            u = i / (nu - 1); a = pi * layers * u; e = math.cos(a); x = ww * math.copysign(abs(e)**.8, e) * (1 + .16 * math.sin(u * 9 + ph[2])) + mid; z = z0 + dep * (.5 + .5 * math.sin(a * .97 + ph[3] * .15) * .35 + (u - .5) * .9) + g * (.010 * math.sin(x * 62 + ph[4] + t * 1.6) + .006 * math.sin(x * 118 + ph[5] - t * 2)) + .004 * n3((x * 14, t * 5, seed + u * 3))
+            top = abs(u - .5) * w * .55 * (1 - t)**2; P[i, j] = (x, -t * h * (1 - .05 * abs(e)) - top * min(1, 1.6 - t) - .02 * math.sin(u * 7 + ph[0]) * t, max(.012, z))
     return P
 @model
 def towel_hooks():
     m = Model('towel_hooks', 'bathroom', 'wall', 'bathroom towel hooks', {'c': '#d8cfc0', 'b': '#8a9a8c'}, proxy=300); Y = 0; m.add(bx(-.30, -.045, 0, .30, .045, .018, .003, 2), OAK)
-    for x in (-.225, -.075, .075, .225): m.add(cyl((x, 0, .017), (x, 0, .024), .016, n=22), BLK); m.add(tube([(x, 0, .02), (x, .001, .052), (x, .012, .066), (x, .024, .068)], .0055, n=12), BLK); m.add(cyl((x, .020, .068), (x, .031, .0685), .010, n=16, bev=.003), BLK)
-    for x, w, h, s, mat in ((-.225, .62, .92, 3, TOW), (.075, .48, .70, 8, 'lib_towel@b')):
-        P = relax(sim_towel(w, h, s)) + np.array([x, -.014, 0]); P = P[::2, ::2] if P.shape[0] % 2 else np.concatenate([P[::2, ::2], P[-1:, ::2]]); m.add(cloth(P, .0095), mat, keep_uv=True, smooth=85); m.add(tube([P[P.shape[0] // 2, 0], (x - .006, .004, .058), (x, .0085, .056), (x + .006, .004, .058), P[P.shape[0] // 2 + 1, 0]], .002, n=6), mat)
+    for x in (-.19, -.045, .10, .245): m.add(cyl((x, 0, .017), (x, 0, .024), .016, n=22), BLK); m.add(tube([(x, 0, .02), (x, .001, .052), (x, .012, .066), (x, .024, .068)], .0055, n=12), BLK); m.add(cyl((x, .020, .068), (x, .031, .0685), .010, n=16, bev=.003), BLK)
+    for x, w, h, s, mat in ((-.19, .62, .92, 3, TOW), (.10, .48, .70, 8, 'lib_towel@b')):
+        P = hooked_towel(w, h, s) + np.array([x, -.012, 0]); m.add(cloth(P, .0095), mat, keep_uv=True, smooth=85); m.add(tube([(x - .010, -.018, .045), (x - .006, .004, .056), (x, .0085, .056), (x + .006, .004, .056), (x + .010, -.018, .045)], .002, n=6), mat)
     lo = min(v.co.y for ps in m.nodes.values() for me, _ in ps for v in me.vertices); m_shift(m, -lo); return m
 @model
 def toilet_roll():
@@ -379,7 +369,7 @@ def composting_toilet():
     m.add(bx(-W / 2 + t + .002, .055, D - t, W / 2 - t - .002, H - t - .004, D - .001, .0015), PLY, grain='x'); m.add(bx(-W / 2 + t, 0, D - .05, W / 2 - t, .055, D - .035, .001), 'lib_plastic_black'); m.add(bx(-W / 2 + t, H - .10, D - t - .010, W / 2 - t, H - t, D - t - .004, 0), 'lib_plastic_black')
     m.add(cyl((0, H - .072, D - .0012), (0, H - .072, D + .0008), .017, n=24, bev=.0003), 'soot'); zc = .335; sl = lambda i, f=1: rrect(W + .012 - 2 * i, D + .012 - 2 * i, .012, 6, 9) + [0, D / 2]
     hole = lambda i: dshape(60, .118 - i, .165 - i, .125 - i, 2.2, 2.4) + [0, zc]; m.add(bx(-W / 2 - .005, H - t, .0, W / 2 + .005, H, zc - .128, .002), PLY, grain='x'); m.add(bx(-W / 2 - .005, H - t, zc + .168, W / 2 + .005, H, D + .006, .002), PLY, grain='x'); [m.add(bx(q * (W / 2 + .005) - (W / 2 - .115 if q > 0 else 0), H - t, zc - .1281, q * (W / 2 + .005) + (0 if q > 0 else W / 2 - .115), H, zc + .1681, .0005), PLY, grain='x') for q in (-1, 1)]
-    m.add(loft([at_y(hole(-.012), H + .001), at_y(hole(-.004), H + .002), at_y(hole(.004), H - .012), at_y(hole(.02), H - .08), at_y(hole(.05), H - .15), at_y(dshape(60, .05, .07, .055, 2, 2) + [0, zc], H - .19)], cap1='ngon'), 'lib_plastic_white', smooth=50)
+    m.add(loft([at_y(hole(-.012), H + .001), at_y(hole(-.004), H + .002), at_y(hole(.004), H - .012), at_y(hole(.02), H - .08), at_y(hole(.05), H - .15), at_y(dshape(60, .05, .07, .055, 2, 2) + [0, zc], H - .19)], cap1='ngon'), 'lib_plastic_white', smooth=50, up=True)
     so = lambda i: dshape(60, .182 - i, .222 - i, .185 - i, 2.25, 6) + [0, zc]; si = lambda i: dshape(60, .115 + i, .162 + i, .122 + i, 2.15, 2.6) + [0, zc]; y0, y1, b = H + .003, H + .019, .005
     m.add(loft([at_y(so(b * .5), y0), at_y(so(0), y0 + b * .5), at_y(so(0), y1 - b), at_y(so(b * .3), y1 - b * .3), at_y(so(b), y1), at_y(si(b), y1), at_y(si(b * .3), y1 - b * .3), at_y(si(0), y1 - b), at_y(si(0), y0 + b * .4), at_y(si(b * .4), y0)], close_v=True), 'lib_plastic_white', smooth=60); m.pivot['hinge_lid'] = (0, y1 + .004, zc - .19); m.add(slab(lambda i: so(i - .001), y1 + .003, y1 + .017, .0055, 3, dome=.004), 'lib_plastic_white', node='hinge_lid', smooth=60)
     for q in (-1, 1): m.add(cyl((q * .055, H + .012, zc - .195), (q * .09, H + .012, zc - .195), .008, n=14), 'lib_chrome')
