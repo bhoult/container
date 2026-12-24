@@ -1,0 +1,212 @@
+{
+ "id": "t-porch",
+ "name": "t-porch",
+ "tagline": "generator test",
+ "description": "",
+ "palette": {
+  "shell": "#33403d",
+  "wall": {
+   "set": "plaster",
+   "tint": "#efece6"
+  },
+  "floor": {
+   "set": "floor_oak"
+  },
+  "ceiling": {
+   "set": "plywood_birch"
+  }
+ },
+ "containers": [
+  {
+   "id": "A",
+   "size": 40,
+   "x": -6.096,
+   "z": -2.438,
+   "y": 0.45,
+   "dir": "x"
+  },
+  {
+   "id": "P",
+   "size": 20,
+   "x": -6.096,
+   "z": 0,
+   "y": 0.45,
+   "dir": "x",
+   "open_air": true
+  }
+ ],
+ "openings": [
+  {
+   "c": "A",
+   "side": "south",
+   "type": "slider",
+   "span": [
+    -5.5,
+    -3
+   ],
+   "sill": 0,
+   "head": 2.2,
+   "panes": 2
+  },
+  {
+   "c": "A",
+   "side": "south",
+   "type": "door",
+   "span": [
+    -1.6,
+    -0.7
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": true
+  },
+  {
+   "c": "P",
+   "side": "south",
+   "type": "open",
+   "span": [
+    -5.8,
+    -0.4
+   ],
+   "sill": 0,
+   "head": 2.35
+  },
+  {
+   "c": "P",
+   "side": "east",
+   "type": "open",
+   "span": [
+    0.2,
+    2.2
+   ],
+   "sill": 0,
+   "head": 2.35
+  },
+  {
+   "c": "A",
+   "side": "south",
+   "type": "open",
+   "span": [
+    3.4,
+    5.8
+   ],
+   "sill": 0,
+   "head": 2.35
+  },
+  {
+   "c": "A",
+   "side": "east",
+   "type": "open",
+   "span": [
+    -2.2,
+    -0.3
+   ],
+   "sill": 0,
+   "head": 2.35
+  }
+ ],
+ "rooms": [
+  {
+   "id": "l",
+   "name": "l",
+   "type": "living",
+   "c": "A",
+   "rect": [
+    -6.096,
+    -2.438,
+    3,
+    0
+   ]
+  },
+  {
+   "id": "p",
+   "name": "p",
+   "type": "porch",
+   "c": "A",
+   "rect": [
+    3,
+    -2.438,
+    6.096,
+    0
+   ],
+   "floor": {
+    "set": "wood_deck"
+   }
+  },
+  {
+   "id": "pp",
+   "name": "pp",
+   "type": "porch",
+   "c": "P",
+   "rect": [
+    -6.096,
+    0,
+    -0.038,
+    2.438
+   ],
+   "outdoor": true
+  }
+ ],
+ "hero": {
+  "eye": [
+   10,
+   4,
+   11
+  ],
+  "look": [
+   0,
+   1.6,
+   0
+  ]
+ },
+ "partitions": [
+  {
+   "c": "A",
+   "from": [
+    3,
+    -2.438
+   ],
+   "to": [
+    3,
+    0
+   ],
+   "openings": [
+    {
+     "type": "slider",
+     "span": [
+      -2.1,
+      -0.4
+     ],
+     "head": 2.2,
+     "panes": 2
+    }
+   ]
+  }
+ ],
+ "decks": [
+  {
+   "rect": [
+    -6.096,
+    0,
+    -0.038000000000000256,
+    2.438
+   ],
+   "y": 3.466,
+   "on_roof": true,
+   "rail": [
+    "south",
+    "east",
+    "west",
+    "north"
+   ],
+   "rail_style": "timber",
+   "rail_gaps": [
+    [
+     -3,
+     0,
+     1.2
+    ]
+   ]
+  }
+ ]
+}

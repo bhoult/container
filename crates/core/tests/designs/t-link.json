@@ -1,0 +1,201 @@
+{
+ "id": "t-link",
+ "name": "t-link",
+ "tagline": "generator test",
+ "description": "",
+ "palette": {
+  "shell": "#33403d",
+  "wall": {
+   "set": "plaster",
+   "tint": "#efece6"
+  },
+  "floor": {
+   "set": "floor_oak"
+  },
+  "ceiling": {
+   "set": "plywood_birch"
+  }
+ },
+ "containers": [
+  {
+   "id": "A",
+   "size": 20,
+   "x": -7.5,
+   "z": -1.219,
+   "y": 0.45,
+   "dir": "x",
+   "skirt": "slats",
+   "clad": [
+    {
+     "side": "south",
+     "set": "cedar_clad"
+    },
+    {
+     "side": "west",
+     "set": "wood_black",
+     "boards": "horizontal"
+    },
+    {
+     "side": "north",
+     "set": "shiplap",
+     "boards": "horizontal",
+     "tint": "#e8e4da"
+    }
+   ]
+  },
+  {
+   "id": "B",
+   "size": 20,
+   "x": 1.5,
+   "z": -1.219,
+   "y": 0.45,
+   "dir": "x",
+   "skirt": "concrete_smooth",
+   "color": "#8f3422"
+  }
+ ],
+ "openings": [
+  {
+   "c": "A",
+   "side": "east",
+   "type": "open",
+   "span": [
+    -0.8,
+    0.8
+   ],
+   "sill": 0,
+   "head": 2.2
+  },
+  {
+   "c": "B",
+   "side": "west",
+   "type": "open",
+   "span": [
+    -0.8,
+    0.8
+   ],
+   "sill": 0,
+   "head": 2.2
+  },
+  {
+   "c": "A",
+   "side": "south",
+   "type": "door",
+   "span": [
+    -5,
+    -4.1
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": true,
+   "canopy": true
+  },
+  {
+   "c": "A",
+   "side": "south",
+   "type": "window",
+   "span": [
+    -7,
+    -5.5
+   ],
+   "sill": 0.9,
+   "head": 2,
+   "panes": 2
+  },
+  {
+   "c": "B",
+   "side": "south",
+   "type": "glass",
+   "span": [
+    2.5,
+    5.5
+   ],
+   "sill": 0,
+   "head": 2.2,
+   "panes": 3
+  }
+ ],
+ "rooms": [
+  {
+   "id": "a",
+   "name": "a",
+   "type": "living",
+   "c": "A",
+   "rect": [
+    -7.5,
+    -1.219,
+    -1.442,
+    1.219
+   ]
+  },
+  {
+   "id": "p",
+   "name": "p",
+   "type": "hall",
+   "c": "P",
+   "rect": [
+    -1.442,
+    -0.95,
+    1.5,
+    0.95
+   ],
+   "floor": {
+    "set": "concrete_smooth"
+   }
+  },
+  {
+   "id": "b",
+   "name": "b",
+   "type": "bedroom",
+   "c": "B",
+   "rect": [
+    1.5,
+    -1.219,
+    7.558,
+    1.219
+   ]
+  }
+ ],
+ "hero": {
+  "eye": [
+   6,
+   3,
+   9
+  ],
+  "look": [
+   0,
+   1.6,
+   0
+  ]
+ },
+ "links": [
+  {
+   "id": "P",
+   "x": -1.442,
+   "z": -0.95,
+   "y": 0.45,
+   "size": [
+    2.942,
+    1.9
+   ]
+  }
+ ],
+ "decks": [
+  {
+   "rect": [
+    7.6,
+    -1.5,
+    10,
+    1.5
+   ],
+   "y": 2.4,
+   "rail": [
+    "north",
+    "south",
+    "east",
+    "west"
+   ],
+   "rail_style": "steel"
+  }
+ ]
+}

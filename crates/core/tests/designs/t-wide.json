@@ -1,0 +1,172 @@
+{
+ "id": "t-wide",
+ "name": "t-wide",
+ "tagline": "generator test",
+ "description": "",
+ "palette": {
+  "shell": "#33403d",
+  "wall": {
+   "set": "plaster",
+   "tint": "#efece6"
+  },
+  "floor": {
+   "set": "floor_oak"
+  },
+  "ceiling": {
+   "set": "plywood_birch"
+  }
+ },
+ "containers": [
+  {
+   "id": "A",
+   "size": 40,
+   "x": -6.096,
+   "z": -2.438,
+   "y": 0.45,
+   "dir": "x",
+   "doors": "west"
+  },
+  {
+   "id": "B",
+   "size": 40,
+   "x": -6.096,
+   "z": 0,
+   "y": 0.45,
+   "dir": "x",
+   "doors": "east",
+   "doors_open": true
+  }
+ ],
+ "openings": [
+  {
+   "c": "A",
+   "side": "south",
+   "type": "open",
+   "span": [
+    -5.7,
+    5.7
+   ],
+   "sill": 0,
+   "head": 2.3,
+   "style": "beam"
+  },
+  {
+   "c": "B",
+   "side": "south",
+   "type": "slider",
+   "span": [
+    -3,
+    0.5
+   ],
+   "sill": 0,
+   "head": 2.25,
+   "panes": 3
+  },
+  {
+   "c": "B",
+   "side": "south",
+   "type": "door",
+   "span": [
+    2,
+    2.95
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": true,
+   "canopy": true
+  },
+  {
+   "c": "B",
+   "side": "east",
+   "type": "glass",
+   "span": [
+    0.25,
+    2.2
+   ],
+   "sill": 0,
+   "head": 2.25,
+   "panes": 2
+  },
+  {
+   "c": "A",
+   "side": "north",
+   "type": "window",
+   "span": [
+    -3,
+    -1
+   ],
+   "sill": 0.9,
+   "head": 2,
+   "panes": 2
+  },
+  {
+   "c": "A",
+   "side": "north",
+   "type": "window",
+   "span": [
+    1,
+    4
+   ],
+   "sill": 1.9,
+   "head": 2.35,
+   "panes": 3
+  }
+ ],
+ "rooms": [
+  {
+   "id": "all",
+   "name": "all",
+   "type": "living",
+   "c": "A",
+   "rect": [
+    -6.096,
+    -2.438,
+    6.096,
+    2.438
+   ],
+   "accent": {
+    "north": {
+     "set": "corrugated"
+    }
+   },
+   "ceiling_style": "battens"
+  }
+ ],
+ "hero": {
+  "eye": [
+   9,
+   3,
+   11
+  ],
+  "look": [
+   0,
+   1.6,
+   0
+  ]
+ },
+ "decks": [
+  {
+   "rect": [
+    -3.5,
+    2.438,
+    3.5,
+    4.838
+   ],
+   "y": 0.6,
+   "steps": [
+    "south"
+   ]
+  }
+ ],
+ "items": [
+  {
+   "m": "stove_tall",
+   "p": [
+    -5.2,
+    0,
+    1.4
+   ],
+   "r": 90
+  }
+ ]
+}

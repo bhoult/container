@@ -49,6 +49,10 @@ impl Container {
     pub fn z1(&self) -> f32 { self.z + self.dz() }
     pub fn floor(&self) -> f32 { self.y + FLOOR }
     pub fn ceil(&self) -> f32 { self.y + CEIL }
+    /// Outer face to finished inside face. Behind closed cargo doors the wall stands further in, clear of their frame.
+    pub fn inset(&self, s: Side) -> f32 { if self.doors == Some(s) && !self.doors_open { 0.20 } else { INSET } }
+    /// The finished inside in plan: x0, z0, x1, z1.
+    pub fn inner(&self) -> [f32; 4] { [self.x + self.inset(Side::West), self.z + self.inset(Side::North), self.x1() - self.inset(Side::East), self.z1() - self.inset(Side::South)] }
     /// Outside plane coordinate of a side (z for north/south, x for east/west).
     pub fn plane(&self, s: Side) -> f32 { match s { Side::North => self.z, Side::South => self.z1(), Side::East => self.x1(), Side::West => self.x } }
     /// Outside extent along a side.

@@ -1,0 +1,273 @@
+{
+ "id": "t-roofs",
+ "name": "t-roofs",
+ "tagline": "generator test",
+ "description": "",
+ "palette": {
+  "shell": "#33403d",
+  "wall": {
+   "set": "plaster",
+   "tint": "#efece6"
+  },
+  "floor": {
+   "set": "floor_oak"
+  },
+  "ceiling": {
+   "set": "plywood_birch"
+  }
+ },
+ "containers": [
+  {
+   "id": "A",
+   "size": 20,
+   "x": -9,
+   "z": -7,
+   "y": 0.45,
+   "dir": "x"
+  },
+  {
+   "id": "B",
+   "size": 20,
+   "x": -1,
+   "z": -7,
+   "y": 0.45,
+   "dir": "x"
+  },
+  {
+   "id": "G",
+   "size": 20,
+   "x": -9,
+   "z": 2,
+   "y": 0.45,
+   "dir": "x"
+  },
+  {
+   "id": "F",
+   "size": 20,
+   "x": -1,
+   "z": 2,
+   "y": 0.45,
+   "dir": "x"
+  }
+ ],
+ "openings": [
+  {
+   "c": "A",
+   "side": "south",
+   "type": "door",
+   "span": [
+    -7,
+    -6.1
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": true
+  },
+  {
+   "c": "B",
+   "side": "south",
+   "type": "door",
+   "span": [
+    1,
+    1.9
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": false
+  },
+  {
+   "c": "G",
+   "side": "south",
+   "type": "door",
+   "span": [
+    -7,
+    -6.1
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": false
+  },
+  {
+   "c": "F",
+   "side": "south",
+   "type": "door",
+   "span": [
+    1,
+    1.9
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": false
+  },
+  {
+   "c": "A",
+   "side": "north",
+   "type": "window",
+   "span": [
+    -6,
+    -4
+   ],
+   "sill": 1,
+   "head": 2,
+   "panes": 2
+  }
+ ],
+ "rooms": [
+  {
+   "id": "a",
+   "name": "a",
+   "type": "living",
+   "c": "A",
+   "rect": [
+    -9,
+    -7,
+    -2.942,
+    -4.562
+   ]
+  },
+  {
+   "id": "b",
+   "name": "b",
+   "type": "living",
+   "c": "B",
+   "rect": [
+    -1,
+    -7,
+    5.058,
+    -4.562
+   ]
+  },
+  {
+   "id": "g",
+   "name": "g",
+   "type": "living",
+   "c": "G",
+   "rect": [
+    -9,
+    2,
+    -2.942,
+    4.438
+   ]
+  },
+  {
+   "id": "f",
+   "name": "f",
+   "type": "living",
+   "c": "F",
+   "rect": [
+    -1,
+    2,
+    5.058,
+    4.438
+   ]
+  }
+ ],
+ "hero": {
+  "eye": [
+   9,
+   8,
+   16
+  ],
+  "look": [
+   -1.5,
+   1.6,
+   0
+  ]
+ },
+ "roofs": [
+  {
+   "type": "shed",
+   "rect": [
+    -9.6,
+    -7.6,
+    -2.3,
+    -3
+   ],
+   "y": 3.5,
+   "rise": 0.9,
+   "high": "south",
+   "posts": [
+    [
+     -9.3,
+     -3.3,
+     0
+    ],
+    [
+     -6,
+     -3.3,
+     0
+    ],
+    [
+     -2.6,
+     -3.3,
+     0
+    ]
+   ]
+  },
+  {
+   "type": "gable",
+   "rect": [
+    -1.6,
+    -7.5,
+    5.6,
+    -4.1
+   ],
+   "y": 3.45,
+   "rise": 1.1,
+   "high": "east",
+   "soffit": "none"
+  },
+  {
+   "type": "butterfly",
+   "rect": [
+    -9.5,
+    1.5,
+    -2.5,
+    5
+   ],
+   "y": 3.6,
+   "rise": 0.5,
+   "high": "north"
+  },
+  {
+   "type": "green",
+   "rect": [
+    -1,
+    2,
+    5.058,
+    4.438000000000001
+   ],
+   "y": 3.35
+  },
+  {
+   "type": "canopy",
+   "rect": [
+    1.0,
+    4.438000000000001,
+    2.9,
+    5.638000000000001
+   ],
+   "y": 2.9
+  }
+ ],
+ "items": [
+  {
+   "m": "stove_tall",
+   "p": [
+    -4,
+    0,
+    -5.5
+   ],
+   "r": 0
+  },
+  {
+   "m": "stove_tall",
+   "p": [
+    0,
+    0,
+    -5.5
+   ],
+   "r": 0
+  }
+ ]
+}

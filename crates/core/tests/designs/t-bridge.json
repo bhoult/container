@@ -1,0 +1,227 @@
+{
+ "id": "t-bridge",
+ "name": "t-bridge",
+ "tagline": "generator test",
+ "description": "",
+ "palette": {
+  "shell": "#33403d",
+  "wall": {
+   "set": "plaster",
+   "tint": "#efece6"
+  },
+  "floor": {
+   "set": "floor_oak"
+  },
+  "ceiling": {
+   "set": "plywood_birch"
+  }
+ },
+ "containers": [
+  {
+   "id": "A",
+   "size": 20,
+   "x": -6.096,
+   "z": -3.029,
+   "y": 0.45,
+   "dir": "z"
+  },
+  {
+   "id": "B",
+   "size": 20,
+   "x": 1.2,
+   "z": -3.029,
+   "y": 0.45,
+   "dir": "z"
+  },
+  {
+   "id": "U",
+   "size": 40,
+   "x": -6.096,
+   "z": -1.219,
+   "y": 3.346,
+   "dir": "x"
+  }
+ ],
+ "openings": [
+  {
+   "c": "A",
+   "side": "south",
+   "type": "door",
+   "span": [
+    -5.6,
+    -4.7
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": true
+  },
+  {
+   "c": "B",
+   "side": "west",
+   "type": "slider",
+   "span": [
+    -2,
+    1
+   ],
+   "sill": 0,
+   "head": 2.2,
+   "panes": 2
+  },
+  {
+   "c": "U",
+   "side": "east",
+   "type": "glass",
+   "span": [
+    -0.95,
+    0.95
+   ],
+   "sill": 0,
+   "head": 2.3,
+   "panes": 2
+  },
+  {
+   "c": "U",
+   "side": "south",
+   "type": "window",
+   "span": [
+    -3,
+    1
+   ],
+   "sill": 0.5,
+   "head": 2.1,
+   "panes": 4
+  },
+  {
+   "c": "U",
+   "side": "north",
+   "type": "slider",
+   "span": [
+    -2.6,
+    -0.6
+   ],
+   "sill": 0,
+   "head": 2.2,
+   "panes": 2
+  }
+ ],
+ "rooms": [
+  {
+   "id": "a",
+   "name": "a",
+   "type": "living",
+   "c": "A",
+   "rect": [
+    -6.096,
+    -3.029,
+    -3.658,
+    3.029
+   ]
+  },
+  {
+   "id": "b",
+   "name": "b",
+   "type": "bedroom",
+   "c": "B",
+   "rect": [
+    1.2,
+    -3.029,
+    3.638,
+    3.029
+   ]
+  },
+  {
+   "id": "u",
+   "name": "u",
+   "type": "loft",
+   "c": "U",
+   "rect": [
+    -6.096,
+    -1.219,
+    6.096,
+    1.219
+   ]
+  }
+ ],
+ "hero": {
+  "eye": [
+   11,
+   5,
+   12
+  ],
+  "look": [
+   0,
+   2.6,
+   0
+  ]
+ },
+ "items": [
+  {
+   "m": "stair_straight_left",
+   "p": [
+    -5.45,
+    0,
+    1.0
+   ],
+   "r": 0,
+   "on": "a"
+  }
+ ],
+ "steel": [
+  {
+   "from": [
+    5.9,
+    0,
+    -1.0
+   ],
+   "to": [
+    5.9,
+    3.3,
+    -1.0
+   ]
+  },
+  {
+   "from": [
+    5.9,
+    0,
+    1.0
+   ],
+   "to": [
+    5.9,
+    3.3,
+    1.0
+   ]
+  }
+ ],
+ "decks": [
+  {
+   "rect": [
+    -3.0,
+    -2.6,
+    -0.2,
+    -1.219
+   ],
+   "y": 3.486,
+   "rail": [
+    "north",
+    "east",
+    "west"
+   ],
+   "rail_style": "cable",
+   "support": "brackets"
+  }
+ ],
+ "roofs": [
+  {
+   "type": "gable",
+   "rect": [
+    -6.496,
+    -1.7,
+    6.496,
+    1.7
+   ],
+   "y": 6.292,
+   "rise": 0.7,
+   "high": "east"
+  }
+ ]
+}

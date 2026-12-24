@@ -1,0 +1,204 @@
+{
+ "id": "t-ell",
+ "name": "t-ell",
+ "tagline": "generator test",
+ "description": "",
+ "palette": {
+  "shell": "#33403d",
+  "wall": {
+   "set": "plaster",
+   "tint": "#efece6"
+  },
+  "floor": {
+   "set": "floor_oak"
+  },
+  "ceiling": {
+   "set": "plywood_birch"
+  }
+ },
+ "containers": [
+  {
+   "id": "A",
+   "size": 20,
+   "x": -3,
+   "z": -2.438,
+   "y": 0.45,
+   "dir": "x"
+  },
+  {
+   "id": "B",
+   "size": 20,
+   "x": -3,
+   "z": 0,
+   "y": 0.45,
+   "dir": "z"
+  }
+ ],
+ "openings": [
+  {
+   "c": "A",
+   "side": "south",
+   "type": "open",
+   "span": [
+    -2.7,
+    -0.862
+   ],
+   "sill": 0,
+   "head": 2.35
+  },
+  {
+   "c": "A",
+   "side": "south",
+   "type": "door",
+   "span": [
+    0.2,
+    1.1
+   ],
+   "sill": 0,
+   "head": 2.1,
+   "entry": true,
+   "style": "glass"
+  },
+  {
+   "c": "B",
+   "side": "east",
+   "type": "slider",
+   "span": [
+    1,
+    3
+   ],
+   "sill": 0,
+   "head": 2.2,
+   "panes": 2
+  },
+  {
+   "c": "B",
+   "side": "south",
+   "type": "window",
+   "span": [
+    -2.6,
+    -1
+   ],
+   "sill": 0.4,
+   "head": 2.1,
+   "panes": 2,
+   "style": "casement timber"
+  },
+  {
+   "c": "A",
+   "side": "north",
+   "type": "window",
+   "span": [
+    1.9,
+    2.6
+   ],
+   "sill": 1.4,
+   "head": 2.05,
+   "style": "louvre"
+  }
+ ],
+ "rooms": [
+  {
+   "id": "living",
+   "name": "living",
+   "type": "living",
+   "c": "B",
+   "rect": [
+    -3,
+    0,
+    -0.562,
+    6.058
+   ],
+   "floor": {
+    "set": "concrete_smooth"
+   }
+  },
+  {
+   "id": "hall",
+   "name": "hall",
+   "type": "hall",
+   "c": "A",
+   "rect": [
+    -3,
+    -2.438,
+    1.4,
+    0
+   ]
+  },
+  {
+   "id": "bath",
+   "name": "bath",
+   "type": "bath",
+   "c": "A",
+   "rect": [
+    1.4,
+    -2.438,
+    3.058,
+    0
+   ],
+   "wall": {
+    "set": "tile_subway"
+   },
+   "floor": {
+    "set": "floor_slate"
+   }
+  }
+ ],
+ "hero": {
+  "eye": [
+   9,
+   3,
+   11
+  ],
+  "look": [
+   0,
+   1.6,
+   0
+  ]
+ },
+ "partitions": [
+  {
+   "c": "A",
+   "from": [
+    1.4,
+    -2.438
+   ],
+   "to": [
+    1.4,
+    0
+   ],
+   "openings": [
+    {
+     "type": "pocket",
+     "span": [
+      -1.6,
+      -0.9
+     ],
+     "hinge": "a"
+    }
+   ]
+  },
+  {
+   "c": "B",
+   "from": [
+    -3,
+    3.4
+   ],
+   "to": [
+    -0.562,
+    3.4
+   ],
+   "openings": [
+    {
+     "type": "barn",
+     "span": [
+      -2.2,
+      -1.4
+     ],
+     "swing": 1,
+     "hinge": "b"
+    }
+   ]
+  }
+ ]
+}
