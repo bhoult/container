@@ -43,7 +43,7 @@ export class UpscalePass extends Pass {
     this.fullscreenMaterial = new THREE.ShaderMaterial({ name: 'Upscale', depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tIn: { value: null }, inSize: { value: new THREE.Vector2() }, outSize: { value: new THREE.Vector2() }, sharp: { value: 0.5 }, grain: { value: 0 }, time: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: frag });
   }
   override render(r: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget | null, output: THREE.WebGLRenderTarget | null, dt = 0.016) {
-    const u = (this.fullscreenMaterial as THREE.ShaderMaterial).uniforms; u.tIn.value = input!.texture; u.inSize.value.set(input!.width, input!.height); this.renderToScreen ? r.getDrawingBufferSize(u.outSize.value) : u.outSize.value.set(output!.width, output!.height); u.sharp.value = this.sharp; u.grain.value = this.grain; u.time.value = (u.time.value + dt) % 97;
-    r.setRenderTarget(this.renderToScreen ? null : output); r.render(this.scene, this.camera);
+    const u = (this.fullscreenMaterial as THREE.ShaderMaterial).uniforms; u.tIn.value = input!.texture; u.inSize.value.set(input!.width, input!.height); const canvas = this.renderToScreen || !output; canvas ? r.getDrawingBufferSize(u.outSize.value) : u.outSize.value.set(output!.width, output!.height); u.sharp.value = this.sharp; u.grain.value = this.grain; u.time.value = (u.time.value + dt) % 97;
+    r.setRenderTarget(canvas ? null : output); r.render(this.scene, this.camera);
   }
 }

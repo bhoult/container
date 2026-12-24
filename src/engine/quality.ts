@@ -18,6 +18,9 @@ export const QUALITY: Record<Quality, QualitySettings> = {
   ultra: { maxPixels: 34, msaa: 4, ao: 'full', aoSamples: 32, bloom: true, shadowMap: 4096, vegShadow: 100, vegLod: 1.6, groundCover: 1.4, probe: 256, mirror: 0.75, drops: 1.3, anisotropy: 16, extras: true },
 };
 export const settings = (ctx: Ctx) => QUALITY[ctx.quality()];
+let holdFor = 0;
+/** Keep the resolution as it is for a while (the switch to lines draws two pictures at once). */
+export const holdQuality = (seconds: number) => { holdFor = Math.max(holdFor, seconds); };
 const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
 const STEPS = [1, 0.92, 0.84, 0.77, 0.7, 0.64, 0.58, 0.53, 0.5]; // neighbours differ by about 17 % in cost: too little to see a change of sharpness
 const KEY = 'container.quality';
@@ -52,11 +55,9 @@ export class QualityControl {
   }
   private setLevel(l: Quality, step = this.step) { this.level = l; this.step = step; this.scale = STEPS[step]; this.banned.clear(); this.hist.length = 0; this.hold = this.t + 1.5; this.size(); if (this.ctx.state.quality === 'auto') { try { localStorage.setItem(KEY, l); } catch { /* private window */ } this.ctx.emit('state', this.ctx.state); } }
   private setStep(s: number) { this.step = s; this.scale = STEPS[s]; this.hist.length = 0; this.hold = this.t + 0.25; this.size(); }
-  /** Keep the resolution as it is for a while (the switch to lines draws two pictures at once). */
-  pause(seconds: number) { this.hold = Math.max(this.hold, this.t + seconds); this.hist.length = 0; }
   /** Start of every frame. */
   tick(dt: number, post: Post) {
-    this.t += dt; this.post = post; if ((devicePixelRatio || 1) !== this.dpr) this.size(); const now = performance.now(), gap = now - this.lastRaf; this.lastRaf = now; if (gap > 1 && gap < 200) { this.gaps.push(gap); if (this.gaps.length > 40) this.gaps.shift(); }
+    this.t += dt; this.post = post; if (holdFor > 0) { this.hold = Math.max(this.hold, this.t + holdFor); this.hist.length = 0; holdFor = 0; } if ((devicePixelRatio || 1) !== this.dpr) this.size(); const now = performance.now(), gap = now - this.lastRaf; this.lastRaf = now; if (gap > 1 && gap < 200) { this.gaps.push(gap); if (this.gaps.length > 40) this.gaps.shift(); }
     if (this.manual) return; if (this.timer.ok) { for (const x of this.timer.poll()) if (x.ms > 0 && x.ms < 500) this.sample(x.ms); this.timer.next(); this.timer.begin('frame'); queueMicrotask(() => { if (!this.manual) this.timer.end(); }); } else if (gap > 1 && gap < 200) this.sample(gap);
   }
   private sample(ms: number) {
@@ -80,7 +81,7 @@ export class QualityControl {
   get interval() { const g = [...this.gaps].sort((a, b) => a - b); return g[g.length >> 1] ?? 0; }
 
   private still = 0; private pose = new Float64Array(17); private lastDraw = 0;
-  /** Whether to draw at all now. Nothing is drawn on a hidden page or behind the gallery; at 30 a second when the window is not in use and the camera rests; otherwise always, because wind, water, rain and fire move all the time. */
+  /** Whether to draw at all now. Nothing is drawn on a hidden page; at 30 a second when the window is not in use and the camera rests; otherwise always, because wind, water, rain and fire move all the time. The gallery stops drawing by itself (app.paused). */
   wants(now: number): boolean {
     if (document.hidden) return false; const c = this.ctx.camera, e = c.matrixWorld.elements; let same = this.pose[16] === c.fov; for (let i = 0; i < 16; i++) if (Math.abs(this.pose[i] - e[i]) > 1e-5) { same = false; break; } if (same) this.still += now - this.lastSeen; else { this.still = 0; this.pose.set(e); this.pose[16] = c.fov; } this.lastSeen = now;
     if (this.still > 2000 && !document.hasFocus() && now - this.lastDraw < 31) return false; this.lastDraw = now; return true;
