@@ -54,7 +54,7 @@ pub fn check(design: &Design, lib: &Library) -> Vec<String> {
     let mut own = design.clone(); clip_partitions(&mut own);
     let mut levels: Vec<f32> = own.containers.iter().map(|c| c.y).collect(); levels.sort_by(f32::total_cmp); levels.dedup_by(|a, b| (*a - *b).abs() < 0.1);
     let mut k = Ck { d: &own, lib, levels, walls: vec![], bodies: vec![], out }; k.make_walls(); k.make_bodies();
-    k.containers(); k.openings(); k.tiling(); k.contents(); k.collisions(); k.doors(); k.leaves(); k.clearances(); k.walk(); k.outside(); k.out
+    k.containers(); k.openings(); k.tiling(); k.contents(); k.collisions(); k.doors(); k.leaves(); k.embers(); k.clearances(); k.walk(); k.outside(); k.out
 }
 
 fn names(d: &Design, lib: &Library, out: &mut Vec<String>) {
@@ -190,6 +190,13 @@ impl<'a> Ck<'a> {
             else if hit(-1.0) { msg.push(format!("note: {name} would swing through {} if it opened the other way, as it does for someone who comes from there; a pocket door or another place is better", b.name())); } } }
         for m in msg { self.say(m); }
     }
+    /// Nothing that burns lies where embers fall: no rug or mat under a stove or fireplace, or on its hearth plate.
+    fn embers(&mut self) {
+        let mut msg = vec![]; for r in self.bodies.iter().filter(|b| b.is(&["rug_", "bath_mat", "doormat"])) { let mut worst: Option<(f32, String)> = None;
+            for h in self.bodies.iter().filter(|b| b.is(&["stove_", "fireplace_", "hearth_plate"]) && (b.y[0] - r.y[0]).abs() < 0.4) { let p = r.obb().overlap(&h.obb()); if p > 0.02 && worst.as_ref().is_none_or(|w| p > w.0) { worst = Some((p, h.name())); } }
+            if let Some((p, n)) = worst { msg.push(format!("{} lies {:.0} cm under {n}: embers fall there, keep rugs off the hearth", r.name(), p * 100.0)); } }
+        for m in msg { self.say(m); }
+    }
     /// How far one can go from a side of a body before something is in the way (up to `max`), and what that is.
     fn free(&self, b: &Body, a: usize, s: f32, max: f32, part: f32) -> (f32, String) { self.free_at(b, a, s, max, part, 0.0) }
     /// The same for a part of the side whose middle is `off` metres along it.
@@ -302,5 +309,6 @@ mod tests {
     }
     #[test] fn finds_a_bed_cut_off_in_its_room() { let bed = r#"{"m":"bed_queen","p":[-4.9,0,-0.15],"r":90}"#; assert!(!has(&run(bed), "bed_queen at (-4.90, -0.15) in room bed"), "free"); assert!(has(&run(&format!(r#"{bed},{{"m":"sofa_200","p":[-3.1,0,0],"r":90}}"#)), "bed_queen at (-4.90, -0.15) in room bed"), "a sofa across the room");
         let wall = |z: f32| { let h = HOME.replace(r#"{"type":"door","span":[0.2,1.0]}]}"#, &format!(r#"{{"type":"door","span":[0.2,1.0]}}]}},{{"c":"A","from":[-3.0,-1.219],"to":[-3.0,{z}]}}"#)).replace("ITEMS", bed); has(&check(&Design::parse(&h).unwrap(), &lib()), "in room bed is only") }; assert!(!wall(0.3) && wall(0.75), "a head wall that leaves too little room to walk round its end"); }
+    #[test] fn finds_a_rug_under_a_stove() { let at = |x: f32| run(&format!(r#"{{"m":"stove_x","p":[3,0,0]}},{{"m":"rug_160x230","p":[{x},0,0.2],"r":90}}"#)); assert!(has(&at(3.5), "under stove_x") && !has(&at(4.6), "under stove_x")); }
     #[test] fn survives_nonsense() { for (a, b) in [("\"size\":40", "\"size\":7"), ("\"c\":\"A\"", "\"c\":\"Z\""), ("[-2,-1.219,6.096,1.219]", "[9,9,-9,-9]"), ("\"to\":[-2,1.219]", "\"to\":[3,1.219]"), ("0.2,1.0", "9,-9"), ("\"x\":-6.096", "\"x\":1e30"), ("\"head\":2.15", "\"head\":-4")] { check(&Design::parse(&HOME.replace("ITEMS", r#"{"m":"nope","p":[0,0,0]},{"m":"bed_queen","p":[0,0,99],"s":[0,-1,0],"on":"moon"}"#).replace(a, b)).unwrap(), &lib()); } }
 }
