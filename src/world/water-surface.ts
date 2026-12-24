@@ -29,12 +29,13 @@ export class Grab {
 
 /** A cube picture from one point, renewed one face per frame. */
 export class Around {
-  rt: THREE.WebGLCubeRenderTarget; tex: { value: THREE.CubeTexture }; private cam: THREE.CubeCamera; private left = 0;
-  constructor(size = 256, far = 6000) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cam = new THREE.CubeCamera(0.3, far, this.rt); this.tex = { value: this.rt.texture as THREE.CubeTexture }; }
-  at(p: THREE.Vector3) { this.cam.position.copy(p); this.cam.updateMatrixWorld(true); }
+  rt: THREE.WebGLCubeRenderTarget; tex: { value: THREE.CubeTexture }; private cam = Around.shared ??= new THREE.CubeCamera(0.3, 6000, null as any); private where = new THREE.Vector3(); private left = 0;
+  /** One for all places: three.js keeps a picture for glass per camera and never lets go of it. */ private static shared?: THREE.CubeCamera;
+  constructor(size = 256) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.tex = { value: this.rt.texture as THREE.CubeTexture }; }
+  at(p: THREE.Vector3) { this.where.copy(p); }
   request() { this.left = 6; } get pending() { return this.left > 0; }
   step(r: THREE.WebGLRenderer, scene: THREE.Scene, hide: THREE.Object3D[], faces = 1) {
-    if (!this.left) return; const c = this.cam as any; if (c.coordinateSystem !== r.coordinateSystem) { c.coordinateSystem = r.coordinateSystem; c.updateCoordinateSystem(); } const old = r.getRenderTarget(), sh = r.shadowMap.autoUpdate, vis = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); r.shadowMap.autoUpdate = false;
+    if (!this.left) return; this.cam.position.copy(this.where); this.cam.updateMatrixWorld(true); const c = this.cam as any; if (c.coordinateSystem !== r.coordinateSystem) { c.coordinateSystem = r.coordinateSystem; c.updateCoordinateSystem(); } const old = r.getRenderTarget(), sh = r.shadowMap.autoUpdate, vis = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); r.shadowMap.autoUpdate = false;
     for (let k = 0; k < faces && this.left; k++) { const i = 6 - this.left; const cam = this.cam.children[i] as THREE.PerspectiveCamera; cam.updateMatrixWorld(true); this.left--; this.rt.texture.generateMipmaps = this.left === 0; r.setRenderTarget(this.rt, i); r.clear(); r.render(scene, cam); this.rt.texture.generateMipmaps = true; } r.setRenderTarget(old); r.shadowMap.autoUpdate = sh; hide.forEach((o, i) => { o.visible = vis[i]; });
   }
   dispose() { this.rt.dispose(); }

@@ -6,10 +6,12 @@ import { lit } from '../../engine/lighting';
 import { settings } from '../../engine/quality';
 import { loadBackdrop } from '../mountains';
 import { clamp, mix, noise, smooth } from '../noise';
+import { drift, grown, worn } from '../bench';
 import { flipList, flipRows, loadPack } from '../pack';
 import { Stones } from '../stones';
 import { Around, Grab, Mirror, MIRROR_GLSL, openWater, waterMesh } from '../water-surface';
 import type { BiomeDef, BuildEnv } from './types';
+import type { Place } from '../scatter';
 import { groundColor, SNOWY } from './util';
 
 /** `mirrored`: turned east to west, for homes whose best view looks north-east (side.ts). */
@@ -37,9 +39,9 @@ export async function lake(mirrored = false): Promise<BiomeDef> {
     splat: /* glsl */`
       float sh = shoreAt(s.p), beach = 1. - smoothstep(2.2, 4.6, sh + (s.fine.y - .5) * 3. + (s.mid.x - .5) * 3.); float way = smoothstep(.15, -.2, s.path + (s.fine.y - .5) * .5), sunny = smoothstep(.35, .7, s.wide.w + (s.mid.x - .5) * .5) * (1. - beach);
       w[0] = 1.1 * (1. - beach); w[2] = sunny * 1.5; w[6] = sunny * smoothstep(.45, .7, s.mid.z * .5 + s.big.x * .35 + s.fine.w * .15) * 1.8; w[3] = smoothstep(.5, .74, s.mid.y * .6 + s.fine.x * .45) * (1. - beach) * .9;
-      float trail = 1. - smoothstep(.35, .8, s.near.y * 4. + (s.fine.y - .5) * .5); way = max(way, trail * (1. - beach)); w[1] = beach * 2.2; w[4] = beach * smoothstep(.35, .7, s.fine.z * .7 + s.mid.w * .4) * 3. + way * 2.6; w[5] = beach * smoothstep(-2., -7., sh) * 4.;`,
+      float trail = 1. - smoothstep(.35, .8, s.near.y * 4. + (s.fine.y - .5) * .5); way = max(way, trail * (1. - beach)); w[1] = beach * 2.2; w[4] = beach * smoothstep(.35, .7, s.fine.z * .7 + s.mid.w * .4) * 3. + way * 2.6; float bare = smoothstep(.3, .75, s.near.z + (s.fine.y - .5) * .6 + (s.fine.w - .5) * .3) * (1. - way); w[2] *= 1. - bare; w[3] *= 1. - bare; w[0] += bare * .8; w[6] = w[6] * (1. - bare) + bare * .8; w[4] += bare * smoothstep(.5, .7, s.fine.z) * 1.6; w[5] = beach * smoothstep(-2., -7., sh) * 4.;`,
     tweak: /* glsl */`{ float sh = shoreAt(s.p) + sin(uTime * .8 + s.p.x * .7) * .09 + (s.fine.x - .5) * .35; float over = s.p.y - uShore.w; float wb = smoothstep(.55, .1, sh) * step(over, .4), un = smoothstep(.02, -.02, over); g.albedo *= mix(1., .5, wb * (1. - g.snow)); g.albedo = mix(g.albedo, g.albedo * vec3(1.35, 1.25, .85), un); g.rough = mix(g.rough, .3, wb * (1. - g.snow)); g.puddle *= 1. - wb; g.snow *= 1. - un; }`,
-    paintNear(x, z, out) { const t = clamp((z - 5) / (JETTY.z - 5)), px = mix(1.5, JETTY.x, smooth(0, 1, t)) + 0.5 * Math.sin(t * 7); out[1] = z > 4 && z < JETTY.z + 1 ? clamp(Math.abs(x - px) / 4) : 1; },
+    paintNear(x, z, out, at) { const t = clamp((z - 5) / (JETTY.z - 5)), px = mix(1.5, JETTY.x, smooth(0, 1, t)) + 0.5 * Math.sin(t * 7); out[1] = z > 4 && z < JETTY.z + 1 ? clamp(Math.abs(x - px) / 4) : 1; if (at) { out[2] = worn(x, z, at.house); out[3] = at.path < 0.4 ? 0.7 : out[2] * 0.6; } },
     way: () => [[60 * fl, -46, 1.4], [42 * fl, -30, 1.4], [28 * fl, -10, 1.4], [18 * fl, 4, 1.5], [11 * fl, 8.5, 1.4]], footpath: 0.6,
     scatter: [
       { plants: ['pine_a', 'pine_b', 'pine_c', 'pine_d', 'fir_a', 'fir_b'], share: [1, 1, 1, 0.8, 0.4, 0.4], spacing: 5, to: 150, from: 12, house: 7, path: 2.4, scale: [0.7, 1.1], lean: 2, solid: 0.32, crown: true, slope: 1, density: (x, z, p) => 0.9 * trees(x, z, p.house) * (1 - p.view) },
@@ -49,18 +51,22 @@ export async function lake(mirrored = false): Promise<BiomeDef> {
       { plants: ['stump_a', 'stump_b'], spacing: 10, to: 60, house: 4, path: 1, scale: [0.8, 1.2], sink: 0.03, solid: 0.35, density: (x, z, p) => 0.24 * trees(x, z, p.house) },
       { plants: ['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'], spacing: 9, to: 110, house: 4, path: 1.2, scale: [0.35, 1.1], lean: 12, sink: 0.24, solid: 0.7, density: (x, z, p) => 0.22 * at(shore(x, z), 4) * (1 - 0.6 * p.view) * smooth(-0.1, 0.3, noise(x / 24, z / 24)) },
       { plants: ['river_stone_a', 'river_stone_b', 'river_stone_c', 'rock_a', 'rock_d'], spacing: 0.7, to: 55, house: 3, scale: [0.5, 1.3], lean: 14, sink: 0.04, cover: true, density: (x, z) => { const s = shore(x, z); return s < -1.5 || s > 4 ? 0 : 0.3 * smooth(-0.1, 0.35, noise(x / 5, z / 5)); } },
-      { plants: ['reed_a', 'reed_b', 'grass_tall_a', 'grass_tall_b'], spacing: 0.42, to: 75, house: 6, scale: [1.05, 1.75], lean: 5, sink: 0.1, density: (x, z) => { const s = shore(x, z); if (s < -5 || s > 0.6 || Math.hypot(x - JETTY.x, z - JETTY.z - 5) < 8) return 0; return 0.95 * smooth(0.16, 0.34, noise(x / 13 + 40, z / 13 + 4)) * smooth(-5, -3, s) * smooth(0.6, -0.2, s); } },
+      { plants: ['reeds_a', 'reeds_b'], spacing: 0.6, to: 75, house: 6, scale: [0.75, 1.15], lean: 4, sink: 0.1, density: (x, z) => { const s = shore(x, z); if (s < -5 || s > 0.6 || Math.hypot(x - JETTY.x, z - JETTY.z - 5) < 8) return 0; return 0.95 * smooth(0.16, 0.34, noise(x / 13 + 40, z / 13 + 4)) * smooth(-5, -3, s) * smooth(0.6, -0.2, s); } },
       { plants: ['fern_a', 'fern_b', 'fern_c'], share: [1, 1, 0.8], spacing: 1, to: 46, house: 1, path: 0.4, scale: [0.6, 1.2], lean: 6, cover: true, density: (x, z, p) => at(shore(x, z), 4) * smooth(0.05, 0.3, noise(x / 6.5, z / 6.5) - 0.14 + 0.3 * trees(x, z, p.house)) * 0.75 },
       { plants: ['shrub_berry_a', 'shrub_berry_b'], spacing: 1.8, to: 80, house: 1.2, path: 0.6, scale: [0.6, 1.2], density: (x, z, p) => at(shore(x, z), 3) * 0.5 * smooth(0.12, 0.36, noise(x / 8 - 5, z / 8 + 3)) * (1 - 0.6 * p.view) },
-      { plants: ['grass_green_a', 'grass_green_b', 'grass_green_c'], share: [1, 1.2, 0.9], spacing: 0.42, to: 42, house: 0.25, path: 0.05, scale: [0.5, 1.05], lean: 5, cover: true, shadow: false, density: (x, z, p) => trail(x, z) * at(shore(x, z), 2.6) * clamp(0.85 - 0.85 * trees(x, z, p.house) + 0.5 * noise(x / 4, z / 4)) },
-      { plants: ['grass_tall_a', 'grass_tall_b'], spacing: 0.8, to: 60, house: 1.8, path: 0.4, scale: [0.5, 0.95], lean: 6, cover: true, density: (x, z, p) => { const s = shore(x, z); return trail(x, z) * at(s, 1.8) * (0.4 * smooth(6, 3, s) + 0.45 * smooth(0.12, 0.35, noise(x / 7 + 1, z / 7))) * (1 - 0.7 * p.view); } },
-      { plants: ['flowers_daisy', 'flowers_yellow', 'flowers_lupine'], share: [1, 0.8, 0.5], spacing: 0.95, to: 42, house: 0.6, path: 0.2, scale: [0.65, 1.05], cover: true, shadow: false, density: (x, z, p) => trail(x, z) * at(shore(x, z), 3) * 0.6 * smooth(0.1, 0.34, noise(x / 6, z / 6 + 7)) * (1 - trees(x, z, p.house)) },
+      { plants: ['grass_green_a', 'grass_green_b', 'grass_green_c'], share: [1, 1.2, 0.9], spacing: 0.4, to: 42, house: 0.25, path: 0.05, scale: [0.55, 1.1], lean: 5, cover: true, shadow: false, size: (x, z, p) => 0.5 + 0.55 * grown(x, z, p.house, p.path), density: (x, z, p) => kept(x, z, p) * (0.35 + 0.65 * grown(x, z, p.house, p.path)) * at(shore(x, z), 2.6) * clamp(0.85 - 0.85 * trees(x, z, p.house) + 0.5 * noise(x / 4, z / 4)) },
+      { plants: ['grass_tall_a', 'grass_tall_b'], spacing: 0.8, to: 60, house: 1.8, path: 0.4, scale: [0.5, 0.95], lean: 6, cover: true, density: (x, z, p) => { const s = shore(x, z); return kept(x, z, p) * at(s, 1.8) * (0.4 * smooth(6, 3, s) + 0.6 * drift(x, z, 20) * grown(x, z, p.house, p.path)) * (1 - 0.7 * p.view); } },
+      { plants: ['grass_short_a', 'grass_short_b', 'grass_green_b'], share: [1, 1, 0.3], spacing: 0.33, to: 26, house: 0.12, path: 0.02, scale: [0.5, 0.95], lean: 6, cover: true, shadow: false, density: (x, z, p) => 0.85 * (1 - grown(x, z, p.house, p.path)) * kept(x, z, p) * at(shore(x, z), 2.6) * (1 - 0.7 * trees(x, z, p.house)) },
+      { plants: ['rock_a', 'rock_b', 'rock_c', 'boulder_b', 'boulder_d'], share: [1, 1, 1, 0.35, 0.35], spacing: 1.9, to: 48, house: 1.3, path: 0.4, scale: [0.28, 0.8], lean: 16, sink: 0.3, density: (x, z, p) => at(shore(x, z), 3.5) * kept(x, z, p) * 0.3 * drift(x, z, 55) },
+      { plants: ['flowers_daisy', 'flowers_yellow', 'flowers_lupine'], share: [1, 0.8, 0.5], spacing: 0.62, to: 42, house: 0.6, path: 0.2, scale: [0.65, 1.15], cover: true, shadow: false, density: (x, z, p) => kept(x, z, p) * at(shore(x, z), 3) * (0.06 + 0.6 * drift(x, z, 0)) * (0.25 + 0.75 * grown(x, z, p.house, p.path)) * (1 - trees(x, z, p.house)) },
       { plants: ['pine_litter', 'pine_litter_b', 'moss_clump'], share: [1, 1, 0.5], spacing: 1.15, to: 34, house: 0.2, path: 0.4, scale: [0.7, 1.2], cover: true, shadow: false, density: (x, z, p) => at(shore(x, z), 3) * (0.1 + 0.6 * trees(x, z, p.house)) },
     ],
     ground: s => s === 'winter' ? SNOWY.clone() : groundColor(['ground_forest', 2], ['ground_grass', 1]), horizon: s => s === 'winter' ? new THREE.Color(0.75, 0.78, 0.84) : new THREE.Color(0.6, 0.68, 0.7),
     sunAzimuth: h => ({ morning: 122, noon: 168, golden: 246, dusk: 262, night: 200 })[h], build,
   };
   const trail = (x: number, z: number) => { const o = new Float32Array(4); o[1] = 1; def.paintNear!(x, z, o, null as any); return smooth(0.13, 0.24, o[1]); };
+  /** 0 where feet keep the ground bare. */
+  const kept = (x: number, z: number, p: Place) => trail(x, z) * (1 - 0.85 * worn(x, z, p.house));
   const waterAt = (x: number, z: number) => inside(x, z) ? (ground(x, z) < L && shore(x, z) < 0.2 ? L : -Infinity) : def.height(x, z, reliefs) < L ? L : -Infinity; let reliefs: any[] = [];
 
   function meshWater() {
