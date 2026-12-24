@@ -26,7 +26,7 @@ def toaster(m):
     with m.at(tr(.1445, .048, 0), rot('z', -90)): m.lathe('lib_chrome', [(.017, 0), (.017, .003), (.0155, .012), (.014, .0135), (0, .0137)], 24, flip=False, **NC); m._up2('lib_chrome'); m.box(BLACK, (-.012, -.004), (.0135, .0142), (-.0007, .0007), r=0)
 @counter('coffee', 'espresso')
 def coffee(m):
-    S = STEEL; w = .132
+    S = 'metal_steel'; w = .132   # plain: the shared brushed set is too coarse this close
     m.rbox(S, (-w, w), (.012, .058), (-.150, .135), r=.006, k=2); m.rbox(S, (-w, w), (.050, .335), (-.150, -.020), r=.008, k=2); m.rbox(S, (-w, w), (.232, .335), (-.030, .092), r=.008, k=2)
     for x in (-.11, .11):
         for z in (-.125, .110): m.lathe_at('lib_rubber_black', (x, 0, z), [(0, 0), (.013, 0), (.014, .013), (0, .013)], 14)
