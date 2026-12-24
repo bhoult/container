@@ -36,8 +36,10 @@ vec4 houseGround( vec2 p ) { if ( gRect.z <= gRect.x ) return vec4( 0.0, 0.0, 0.
 vec3 volumeLight( vec3 p, vec3 n ) {
   vec3 t = clamp( ( p + n * 0.45 * uVolSize / max( uVolGrid - 1.0, 1.0 ) - uVolLo ) / uVolSize, 0.0, 1.0 ); // half a cell off the surface, so that probes behind it hardly count
   t = ( t * ( uVolGrid - 1.0 ) + 0.5 ) / uVolGrid;
-  vec4 b = vec4( 0.886227, 1.023328 * n ); // cosine lobe over the constant and linear terms
-  return max( vec3( dot( texture( uVolR, t ), b ), dot( texture( uVolG, t ), b ), dot( texture( uVolB, t ), b ) ), vec3( 0.0 ) );
+  // mean and main direction of the light, turned into light on a surface without ever going negative (Geomerics' non-linear form): what looks away from a sunny window keeps some light
+  vec4 R = texture( uVolR, t ), G = texture( uVolG, t ), B = texture( uVolB, t ); vec3 e0 = max( 0.886227 * vec3( R.x, G.x, B.x ), 1e-7 ), l = vec3( length( R.yzw ), length( G.yzw ), length( B.yzw ) );
+  vec3 q = max( 0.5 + 0.5 * vec3( dot( R.yzw, n ), dot( G.yzw, n ), dot( B.yzw, n ) ) / max( l, 1e-7 ), 0.0 ), r = min( 0.511664 * l / e0, 1.0 ), a = ( 1.0 - r ) / ( 1.0 + r );
+  return e0 * ( a + ( 1.0 - a ) * ( 2.0 + 2.0 * r ) * pow( q, 1.0 + 2.0 * r ) );
 }
 #ifdef USE_ENVMAP
 #define SKY_E( N ) getIBLIrradiance( N )
