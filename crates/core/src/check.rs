@@ -131,7 +131,11 @@ impl<'a> Ck<'a> {
     }
     fn collisions(&mut self) {
         let mut msg = vec![]; let bs = &self.bodies;
-        for b in bs { let ob = b.obb(); let sh = Obb { half: (ob.half - 0.012).max(Vec2::splat(0.005)), ..ob }; if b.is(&SOFT) { continue; }
+        for b in bs { let ob = b.obb(); let sh = Obb { half: (ob.half - 0.012).max(Vec2::splat(0.005)), ..ob }; if b.is(&SOFT) {
+                // soft things may touch anything, but a curtain placed at 0 instead of at its rail hangs under the floor
+                if let Some(r) = b.room.and_then(|r| self.d.rooms.get(r)).filter(|_| b.is(&["curtain_", "blind_"])) { let f = self.d.room_floor(r); if b.y[0] < f - 0.06 { msg.push(format!("{} hangs {:.0} cm below the floor (curtains and blinds are placed by their rail)", b.name(), (f - b.y[0]) * 100.0)); } if b.y[1] > self.d.room_ceil(r) + 0.02 { msg.push(format!("{} reaches {:.0} cm through the ceiling", b.name(), (b.y[1] - self.d.room_ceil(r)) * 100.0)); } }
+                continue;
+            }
             // walls: the deepest one only
             let mut worst: Option<(f32, &str)> = None; for w in &self.walls { if w.lo.y > b.y[1] - 0.03 || w.hi.y < b.y[0] + 0.03 { continue; } let wr = Obb::rect([w.lo.x, w.lo.z, w.hi.x, w.hi.z]); let up = b.is(&["stair_"]) && b.room.and_then(|r| self.d.rooms.get(r)).is_some_and(|r| w.lo.y > self.d.room_ceil(r) - 0.05); let p = if up { let o = b.well(); Obb { half: o.half - 0.012, ..o }.overlap(&wr) } else { sh.overlap(&wr) }; if b.is(&["fireplace_stone"]) && b.half.x > wr.reach(b.ax[0]) && (wr.c - b.c).dot(b.ax[0]).abs() + wr.reach(b.ax[0]) < b.half.x + 0.03 { continue; } if p > 0.012 && worst.is_none_or(|q| p > q.0) { worst = Some((p, &w.name)); } } if let Some((p, n)) = worst { msg.push(format!("{} stands {:.0} cm inside {n}", b.name(), p * 100.0 + 1.2)); }
             if let Some(r) = b.room.and_then(|r| self.d.rooms.get(r)) { if !r.outdoor && b.info.anchor != "ceiling" && b.y[1] > self.d.room_ceil(r) + 0.02 && !b.is(&["stair_", "ladder", "flue", "fireplace_"]) { msg.push(format!("{} reaches {:.0} cm through the ceiling", b.name(), (b.y[1] - self.d.room_ceil(r)) * 100.0)); } if b.y[0] < self.d.room_floor(r) - 0.06 && !b.is(&["stair_"]) { msg.push(format!("{} starts {:.0} cm below the floor", b.name(), (self.d.room_floor(r) - b.y[0]) * 100.0)); } }
@@ -228,7 +232,7 @@ impl<'a> Ck<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn lib() -> Library { let m = |a: &str, c: &str, lo: [f32; 3], hi: [f32; 3]| ModelInfo { anchor: a.into(), category: c.into(), min: lo, max: hi, ..Default::default() }; let mut l = Library::default(); for (n, i) in [("sofa_200", m("floor", "seating", [-1.0, 0.0, -0.45], [1.0, 0.8, 0.45])), ("bed_queen", m("floor", "bed", [-0.93, 0.0, -1.08], [0.93, 1.02, 1.24])), ("rug_160x230", m("floor", "textile", [-0.8, 0.0, -1.15], [0.8, 0.015, 1.15]))] { l.models.insert(n.into(), i); } for s in ["plaster", "floor_oak"] { l.sets.insert(s.into(), SetInfo::default()); } l }
+    fn lib() -> Library { let m = |a: &str, c: &str, lo: [f32; 3], hi: [f32; 3]| ModelInfo { anchor: a.into(), category: c.into(), min: lo, max: hi, ..Default::default() }; let mut l = Library::default(); for (n, i) in [("sofa_200", m("floor", "seating", [-1.0, 0.0, -0.45], [1.0, 0.8, 0.45])), ("bed_queen", m("floor", "bed", [-0.93, 0.0, -1.08], [0.93, 1.02, 1.24])), ("rug_160x230", m("floor", "textile", [-0.8, 0.0, -1.15], [0.8, 0.015, 1.15])), ("curtain_x", m("wall", "textile", [-0.8, -2.34, 0.0], [0.8, 0.02, 0.13]))] { l.models.insert(n.into(), i); } for s in ["plaster", "floor_oak"] { l.sets.insert(s.into(), SetInfo::default()); } l }
     const HOME: &str = r##"{"id":"t","name":"t","tagline":"","description":"","palette":{"shell":"#334455"},"containers":[{"id":"A","size":40,"x":-6.096,"z":-1.219,"y":0.45,"dir":"x"}],
       "openings":[{"c":"A","side":"south","type":"door","span":[-0.35,0.6],"head":2.15,"entry":true}],"partitions":[{"c":"A","from":[-2,-1.219],"to":[-2,1.219],"openings":[{"type":"door","span":[0.2,1.0]}]}],
       "rooms":[{"id":"bed","name":"","type":"bedroom","c":"A","rect":[-6.096,-1.219,-2,1.219]},{"id":"living","name":"","type":"living","c":"A","rect":[-2,-1.219,6.096,1.219]}],"items":[ITEMS]}"##;
@@ -236,6 +240,7 @@ mod tests {
     fn has(v: &[String], s: &str) -> bool { v.iter().any(|l| l.contains(s)) }
     #[test] fn good_things_pass() { let v = run(r#"{"m":"sofa_200","p":[3,0,-0.66]},{"m":"rug_160x230","p":[3,0,0.2],"r":90},{"m":"bed_queen","p":[-4.9,0,-0.15],"r":90}"#); for s in ["run into", "inside", "cannot be reached", "narrows", "covers", "blocks"] { assert!(!has(&v, s), "{s}"); } }
     #[test] fn finds_collisions() { let v = run(r#"{"m":"sofa_200","p":[3,0,-1.0]},{"m":"sofa_200","p":[3.5,0,-0.6]}"#); assert!(has(&v, "inside the north wall") && has(&v, "run into each other")); }
+    #[test] fn finds_curtains_under_the_floor() { let at = |y: f32| run(&format!(r#"{{"m":"curtain_x","p":[3,{y},-1.0]}}"#)); assert!(has(&at(0.0), "below the floor") && !has(&at(2.35), "below the floor") && !has(&at(2.35), "through the ceiling") && has(&at(3.4), "through the ceiling")); }
     #[test] fn finds_blocked_door() { let v = run(r#"{"m":"sofa_200","p":[-1.4,0,0.5],"r":90}"#); assert!(has(&v, "blocks the door") && has(&v, "room bed"), "blocked"); }
     #[test] fn survives_nonsense() { for (a, b) in [("\"size\":40", "\"size\":7"), ("\"c\":\"A\"", "\"c\":\"Z\""), ("[-2,-1.219,6.096,1.219]", "[9,9,-9,-9]"), ("\"to\":[-2,1.219]", "\"to\":[3,1.219]"), ("0.2,1.0", "9,-9"), ("\"x\":-6.096", "\"x\":1e30"), ("\"head\":2.15", "\"head\":-4")] { check(&Design::parse(&HOME.replace("ITEMS", r#"{"m":"nope","p":[0,0,0]},{"m":"bed_queen","p":[0,0,99],"s":[0,-1,0],"on":"moon"}"#).replace(a, b)).unwrap(), &lib()); } }
 }
