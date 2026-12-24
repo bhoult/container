@@ -81,7 +81,7 @@ export async function lake(mirrored = false): Promise<BiomeDef> {
   }
   async function build(e: BuildEnv) {
     const { ctx, group } = e; reliefs = e.reliefs; const r = ctx.renderer; const grab = new Grab(() => settings(ctx).mirror > 0), around = new Around(256); around.at(new THREE.Vector3(-4 * fl, L + 1.6, 44));
-    const far = await loadBackdrop('lake', { mirrored, snowLine: 1000, kinds: ['pine_a', 'fir_a', 'fir_b', 'pine_c'] }), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, mirrored ? flipList(P.rocks, 8, 6) : P.rocks, { level: { tex: flat(), rect: new THREE.Vector4(-4096, -4096, 1 / 8192, 0) }, moss: 0.3 });
+    const plain = flat(), far = await loadBackdrop('lake', { mirrored, snowLine: 1000, kinds: ['pine_a', 'fir_a', 'fir_b', 'pine_c'] }), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, mirrored ? flipList(P.rocks, 8, 6) : P.rocks, { level: { tex: plain, rect: new THREE.Vector4(-4096, -4096, 1 / 8192, 0) }, moss: 0.3 });
     const cam = new THREE.Vector3(); // the house is dear to draw twice and its image falls on the lawn, except for a viewer out on the lake
     const mirror = new Mirror(L, () => settings(ctx).mirror, () => { const h: THREE.Object3D[] = [sheet, stones.group, e.scatter.near.group]; ctx.camera.getWorldPosition(cam); const home = ctx.home()?.group; if (home && waterAt(cam.x, cam.z) === -Infinity) h.push(home); for (const o of ctx.scene.children) if (o.name === 'weather') h.push(o); return h; });
     const mat = openWater({ key: 'lake', grab, around, absorb: new THREE.Vector3(0.40, 0.13, 0.15), scatter: new THREE.Vector3(0.006, 0.020, 0.023), uniforms: { tShore: { value: tShore }, uShore: { value: rect }, ...mirror.uniforms() }, mirror: MIRROR_GLSL, pars: SG,
@@ -103,7 +103,7 @@ export async function lake(mirrored = false): Promise<BiomeDef> {
     return {
       waterAt, setHome() { stones.setHome(ctx.home()); around.request(); first = true; },
       update(dt: number, c: any) { mirror.next(); far.update(r, c); wait -= dt; const moved = last.distanceToSquared(c.sunDir) > 1e-5 || Math.abs(lastC.r - c.sun.r) + Math.abs(lastC.b - c.sun.b) + Math.abs(snow - c.snow) > 0.02; if (moved && !around.pending && wait <= 0) { last.copy(c.sunDir); lastC.copy(c.sun); snow = c.snow; around.request(); wait = 0.4; } around.step(r, ctx.scene, [sheet], first ? 6 : 1); if (!around.pending) first = false; },
-      dispose() { far.dispose(); stones.dispose(); sheet.geometry.dispose(); mat.dispose(); grab.dispose(); around.dispose(); mirror.dispose(); tShore.dispose(); },
+      dispose() { far.dispose(); stones.dispose(); sheet.geometry.dispose(); mat.dispose(); grab.dispose(); around.dispose(); mirror.dispose(); tShore.dispose(); plain.dispose(); },
     };
     function flat() { const t = new THREE.DataTexture(new Uint16Array([THREE.DataUtils.toHalfFloat(L), THREE.DataUtils.toHalfFloat(1), 0, 0]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.needsUpdate = true; return t; }
   }
