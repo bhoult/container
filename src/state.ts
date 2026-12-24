@@ -44,6 +44,8 @@ export interface WorldLike {
   suits?(design: string | null): Promise<boolean>;
   /** Metres of snow lying on open ground in deep winter, and how patchy it is (0 even .. 1 mostly bare), so that decks and roofs carry as much as the land round them. */
   snowDepth?: number; snowPatchy?: number;
+  /** This place's own hero view of a home, in the form of `design.hero`. Absent or null: the design's. Always the same for the same home. */
+  hero?(home: Home): { eye: [number, number, number]; look: [number, number, number]; fov: number } | null;
   /** Fit clearings, plants and the ground's contact shadow to a home. */
   setHome(home: Home | null): void;
   /** Called every frame. */

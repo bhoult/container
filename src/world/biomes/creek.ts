@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { settings } from '../../engine/quality';
 import { clamp, fbm, mix, noise, smooth } from '../noise';
 import { loadBackdrop } from '../mountains';
+import { bankView, before, type Found, type P3 } from '../bank-view';
 import { drift, grown, trodden, worn } from '../bench';
 import { flipList, flipRows, loadPack } from '../pack';
 import { sprayMesh } from '../spray';
@@ -11,6 +12,7 @@ import { Stones } from '../stones';
 import { shared } from '../../engine/lighting';
 import { Around, Grab, openWater, waterMesh } from '../water-surface';
 import type { BiomeDef, BuildEnv } from './types';
+import type { Home } from '../../house/home';
 import type { Place } from '../scatter';
 import type { Plot } from '../plot';
 import { groundColor, SNOWY } from './util';
@@ -52,19 +54,19 @@ export async function creek(mirrored = false): Promise<BiomeDef> {
       if (ow2 < 50.) { float n1 = (s.fine.x - .5) * .16; float wb = smoothstep(.17, .03, ow2 + n1), un = smoothstep(.015, -.03, ow2); vec3 bc, bo; vec2 bn; if (un > 0.) { gLayer(1, s, dx, dy, bc, bn, bo); bc *= mix(vec3(1.), vec3(.95, .9, .62), smoothstep(.35, .7, s.fine.w)); g.albedo = mix(g.albedo, bc, un); g.n = normalize(mix(g.n, n + vec3(bn.x, 0., bn.y) * 1.3, un)); g.snow *= 1. - un; g.ao = mix(g.ao, bo.r, un); } g.albedo *= mix(1., .48, wb * (1. - g.snow)); g.rough = mix(g.rough, .32, wb * (1. - g.snow)); g.puddle *= 1. - un; }`.replace(/ow2/g, 'overWater(s.p)'),
     way: () => [[46 * fl, -44, 1.4], [32 * fl, -26, 1.4], [23 * fl, -9, 1.4], [15 * fl, 3, 1.5], [10 * fl, 6.6, 1.4]], footpath: 0.6,
     scatter: [
-      { plants: ['fir_a', 'fir_b', 'fir_c', 'fir_d', 'pine_d'], share: [1, 1, 1, 0.8, 0.35], spacing: 5.2, to: 150, from: 14, house: 8, path: 2.6, scale: [0.62, 1.1], lean: 2, solid: 0.3, crown: true, slope: 1, density: (x, z, p) => trees(x, z, p.r) * (1 - p.view) * (1 - 0.85 * aspens(x, z)) },
-      { plants: ['aspen_a', 'aspen_b', 'aspen_c'], share: [1, 1, 0.8], spacing: 3.6, to: 120, from: 13, house: 7, path: 2, scale: [0.6, 1.05], lean: 3, solid: 0.2, crown: true, slope: 0.8, density: (x, z, p) => 0.8 * aspens(x, z) * smooth(2.6, 4.2, toPath(x, z)) * (1 - p.view) * (1 - 0.8 * corridor(x, z)) },
+      { plants: ['fir_a', 'fir_b', 'fir_c', 'fir_d', 'pine_d'], share: [1, 1, 1, 0.8, 0.35], spacing: 5.2, to: 150, from: 14, house: 8, path: 2.6, scale: [0.62, 1.1], lean: 2, solid: 0.3, crown: true, slope: 1, density: (x, z, p) => trees(x, z, p.r) * free(x, z, 2.8) * (1 - 0.85 * aspens(x, z)) },
+      { plants: ['aspen_a', 'aspen_b', 'aspen_c'], share: [1, 1, 0.8], spacing: 3.6, to: 120, from: 13, house: 7, path: 2, scale: [0.6, 1.05], lean: 3, solid: 0.2, crown: true, slope: 0.8, density: (x, z, p) => 0.8 * aspens(x, z) * smooth(2.6, 4.2, toPath(x, z)) * free(x, z, 2.3) * (1 - 0.8 * corridor(x, z)) },
       { plants: ['fir_a', 'fir_b', 'fir_c', 'pine_a'], share: [1, 1, 1, 0.3], spacing: 8, from: 150, to: 620, scale: [0.7, 1.15], crown: true, slope: 1.3, density: (x, z) => 0.88 * (1 - corridor(x, z)) },
       { plants: ['fir_a', 'fir_b', 'fir_c'], spacing: 11, from: 620, to: 1190, scale: [0.8, 1.2], slope: 1.3, shadow: false, density: () => 0.8 },
-      { plants: ['fir_d', 'sapling_a', 'sapling_b', 'sapling_c', 'sapling_d'], spacing: 4.4, to: 170, house: 4, path: 1.6, scale: [0.5, 1.1], density: (x, z, p) => 0.34 * smooth(0, 0.35, noise(x / 11 + 3, z / 11)) * smooth(2.6, 4, toPath(x, z)) * (1 - p.view) },
+      { plants: ['fir_d', 'sapling_a', 'sapling_b', 'sapling_c', 'sapling_d'], spacing: 4.4, to: 170, house: 4, path: 1.6, scale: [0.5, 1.1], density: (x, z, p) => 0.34 * smooth(0, 0.35, noise(x / 11 + 3, z / 11)) * smooth(2.6, 4, toPath(x, z)) * free(x, z, 1.4) },
       { plants: ['deadwood_log_a', 'deadwood_log_b'], spacing: 8, to: 60, house: 4.5, path: 1.6, scale: [0.8, 1.25], sink: 0.05, solid: 0.5, density: (x, z, p) => (0.08 + 0.4 * trees(x, z, p.r)) * smooth(2.4, 3.4, toPath(x, z)) * (1 - 0.7 * p.view) },
       { plants: ['stump_a', 'stump_b'], spacing: 11, to: 60, house: 4, path: 1, scale: [0.8, 1.2], sink: 0.03, solid: 0.35, density: (x, z, p) => 0.3 * trees(x, z, p.r) },
       { plants: ['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'], spacing: 7, to: 200, house: 4, path: 1.2, scale: [0.35, 1.15], lean: 12, sink: 0.24, solid: 0.7, density: (x, z, p) => { const c = toPath(x, z); return (0.1 + 0.34 * smooth(9, 4, c)) * smooth(2.8, 3.6, c) * (1 - 0.6 * p.view); } },
       { plants: ['river_stone_a', 'river_stone_b', 'river_stone_d', 'rock_a', 'rock_c'], share: [1, 1, 0.7, 0.4, 0.3], spacing: 0.62, to: 46, house: 3, scale: [0.6, 1.5], lean: 14, sink: 0.05, cover: true, density: (x, z, p) => { const c = toPath(x, z); if (c > 5.5) return 0; const w = over(x, z, p.h); return w < 0.02 || w > 0.75 ? 0 : 0.42 * smooth(0.75, 0.3, w); } },
       { plants: ['fern_a', 'fern_b', 'fern_c'], share: [1, 1, 0.8], spacing: 1, to: 46, house: 1, path: 0.4, scale: [0.6, 1.2], lean: 6, cover: true, density: (x, z, p) => dry(x, z, p.h, 0.35) * smooth(0.05, 0.3, noise(x / 6.5, z / 6.5) - 0.1 + 0.3 * trees(x, z, p.r)) * 0.75 },
-      { plants: ['shrub_berry_a', 'shrub_berry_b'], spacing: 1.8, to: 110, house: 1.2, path: 0.6, scale: [0.6, 1.2], density: (x, z, p) => dry(x, z, p.h, 0.3) * 0.5 * smooth(0.12, 0.36, noise(x / 8 - 5, z / 8 + 3)) * (1 - 0.6 * p.view) },
+      { plants: ['shrub_berry_a', 'shrub_berry_b'], spacing: 1.8, to: 110, house: 1.2, path: 0.6, scale: [0.6, 1.2], density: (x, z, p) => off(x, z) * dry(x, z, p.h, 0.3) * 0.5 * smooth(0.12, 0.36, noise(x / 8 - 5, z / 8 + 3)) * (1 - 0.6 * p.view) },
       { plants: ['grass_green_a', 'grass_green_b', 'grass_green_c'], share: [1, 1.2, 0.9], spacing: 0.4, to: 42, house: 0.25, path: 0.05, scale: [0.55, 1.1], lean: 5, cover: true, shadow: false, size: (x, z, p) => 0.5 + 0.55 * grown(x, z, p.house, p.path), density: (x, z, p) => kept(x, z, p) * (0.35 + 0.65 * grown(x, z, p.house, p.path)) * dry(x, z, p.h, 0.14) * clamp(1.05 - 0.75 * trees(x, z, p.r) + 0.25 * noise(x / 4, z / 4)) },
-      { plants: ['grass_tall_a', 'grass_tall_b'], spacing: 0.75, to: 70, house: 1.6, path: 0.4, scale: [0.5, 0.95], lean: 6, cover: true, density: (x, z, p) => { const w = over(x, z, p.h); return dry(x, z, p.h, 0.1) * (0.55 * smooth(1.1, 0.25, w) + 0.6 * drift(x, z, 20) * grown(x, z, p.house, p.path)) * kept(x, z, p) * (1 - 0.7 * p.view); } },
+      { plants: ['grass_tall_a', 'grass_tall_b'], spacing: 0.75, to: 70, house: 1.6, path: 0.4, scale: [0.5, 0.95], lean: 6, cover: true, density: (x, z, p) => { const w = over(x, z, p.h); return dry(x, z, p.h, 0.1) * (0.55 * smooth(1.1, 0.25, w) + 0.6 * drift(x, z, 20) * grown(x, z, p.house, p.path)) * kept(x, z, p) * off(x, z) * (1 - 0.7 * p.view); } },
       { plants: ['grass_short_a', 'grass_short_b', 'grass_green_b'], share: [1, 1, 0.3], spacing: 0.33, to: 26, house: 0.12, path: 0.02, scale: [0.5, 0.95], lean: 6, cover: true, shadow: false, density: (x, z, p) => 0.85 * (1 - grown(x, z, p.house, p.path)) * kept(x, z, p) * dry(x, z, p.h, 0.14) },
       { plants: ['rock_a', 'rock_b', 'rock_c', 'boulder_b', 'boulder_d'], share: [1, 1, 1, 0.35, 0.35], spacing: 1.9, to: 48, house: 1.3, path: 0.4, scale: [0.28, 0.8], lean: 16, sink: 0.3, density: (x, z, p) => dry(x, z, p.h, 0.3) * kept(x, z, p) * 0.3 * drift(x, z, 55) },
       { plants: ['flowers_lupine', 'flowers_daisy', 'flowers_yellow'], share: [1.1, 1, 0.8], spacing: 0.62, to: 42, house: 0.6, path: 0.2, scale: [0.65, 1.15], cover: true, shadow: false, density: (x, z, p) => dry(x, z, p.h, 0.25) * kept(x, z, p) * (0.07 + 0.62 * drift(x, z, 0)) * (0.25 + 0.75 * grown(x, z, p.house, p.path)) * (1 - trees(x, z, p.r)) },
@@ -76,6 +78,16 @@ export async function creek(mirrored = false): Promise<BiomeDef> {
   /** Height over the creek's surface nearby; large away from it. */
   function over(x: number, z: number, h: number) { const at = [0, 0]; const c = Math.abs(toPath(x, z, at)); if (c > 9 || !inside(x, z)) return 9; const k = Math.min(path.length / 4 - 1, Math.round(at[0])) * 4; return c > path[k + 3] + 1.6 ? 9 : h - path[k + 2]; }
   const dry = (x: number, z: number, h: number, by: number) => smooth(by, by + 0.18, over(x, z, h));
+  /** The hero view from the far bank, and the home it was found for. */
+  let seen: { id: string; v: Found | null; out: { eye: P3; look: P3; fov: number } | null; lo: P3; hi: P3 } | null = null;
+  /** 0 where something tall would stand between that view and the home. */
+  const free = (x: number, z: number, crown: number) => seen?.v && before(seen.v, seen.lo, seen.hi, x, z, crown) ? 0 : 1;
+  /** 0 right in front of the lens. */
+  const off = (x: number, z: number) => seen?.v ? smooth(2.2, 3.6, Math.hypot(x - seen.v.eye[0], z - seen.v.eye[2])) : 1;
+  function hero(home: Home) {
+    const d = home.design; if (seen?.id !== d.id) { const lo = [...home.info.lo] as P3, hi = [...home.info.hi] as P3, v = d.hero ? bankView({ eye: d.hero.eye as P3, look: d.hero.look as P3, lo, hi, ground, water: waterAt }) : null; seen = { id: d.id, lo, hi, v, out: v && { eye: v.eye, look: v.look, fov: v.fov } }; }
+    return seen!.out;
+  }
   /** The way people walk to the water, in front of the house. */
   const trail = (x: number, z: number, plot: Plot) => trodden(x, z, [plot.door.x, plot.door.z], [-4 * fl, 15]);
   /** 0 where feet keep the ground bare. */
@@ -122,7 +134,9 @@ export async function creek(mirrored = false): Promise<BiomeDef> {
           float e = w.depth + sp * .30 + texture2D( uRipple, p * .22 ).w * .035 + texture2D( uRipple, p * .9 + .3 ).w * .012; float lim = .30 * uSnow; w.ice = smoothstep( lim, lim - .02, e ); if ( w.ice > 0. ) { float rim = smoothstep( lim - .13, lim - .02, e + texture2D( uRipple, p * 1.3 ).w * .012 ); w.iceCol = mix( vec3( .85, .88, .93 ), vec3( .34, .43, .47 ), rim * .85 ); w.slope = mix( w.slope, b.xy * .03 - vec2( 0. ), w.ice ); w.foam *= 1. - w.ice; } }` });
     const waters = meshWater(mat, grab), land = meshLand(e), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, rocks, { level: { tex: level, rect }, moss: 0.42 }); const far = await loadBackdrop('creek', { mirrored }); const spray = sprayMesh(breaks()); group.add(land, waters, stones.group, far.group, spray);
     const last = new THREE.Vector3(), lastC = new THREE.Color(); let wait = 0, first = true;
+    const big: number[] = []; for (let i = 0; i < rocks.length; i += 8) { const r = Math.max(rocks[i + 3], rocks[i + 5]), h = rocks[i + 1] + rocks[i + 4] - ground(rocks[i], rocks[i + 2]); if (r > 0.35 && h > 0.3) big.push(rocks[i], rocks[i + 2], r * 0.9, h); }
     return {
+      hero, obstacles: () => big,
       waterAt, setHome(p: any) { void p; stones.setHome(ctx.home()); around.request(); first = true; },
       update(dt: number, c: any) { far.update(r, c); wait -= dt; const moved = last.distanceToSquared(c.sunDir) > 1e-5 || Math.abs(lastC.r - c.sun.r) + Math.abs(lastC.b - c.sun.b) + Math.abs((lastC as any).s - c.snow) > 0.02; if (moved && !around.pending && wait <= 0) { last.copy(c.sunDir); lastC.copy(c.sun); (lastC as any).s = c.snow; around.request(); wait = 0.4; } around.step(r, ctx.scene, [waters, spray], first ? 6 : 1); if (!around.pending) first = false; },
       dispose() { far.dispose(); stones.dispose(); land.geometry.dispose(); waters.children.forEach(m => (m as THREE.Mesh).geometry.dispose()); mat.dispose(); spray.geometry.dispose(); (spray.material as THREE.Material).dispose(); grab.dispose(); around.dispose(); level.dispose(); flow.dispose(); },

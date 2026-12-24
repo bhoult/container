@@ -1,4 +1,5 @@
 // What makes one place different from another. Everything else (mesh, blending, snow, wetness, shade, scattering) is shared: terrain.ts, ground.ts, scatter.ts.
+import type { Home } from '../../house/home';
 import type * as THREE from 'three';
 import type { Biome, Conditions, Ctx, Hour, Season } from '../../state';
 import type { Plot, Way } from '../plot';
@@ -59,4 +60,4 @@ export interface BiomeDef {
 /** What the land knows about a point near the house. */
 export interface Spot { h: number; plot: Plot; way: Way; /** metres from house and decks */ house: number; /** metres from the way's edge, negative on it */ path: number }
 export interface BuildEnv { ctx: Ctx; terrain: Terrain; scatter: Scatter; group: THREE.Group; reliefs: Relief[] }
-export interface BiomeParts { setHome?(plot: Plot): void; update?(dt: number, c: Conditions): void; dispose?(): void; /** height of the water's surface, -Infinity where dry */ waterAt?(x: number, z: number): number }
+export interface BiomeParts { /** this place's own hero view of a home; asked for before the plants are set */ hero?(home: Home): { eye: [number, number, number]; look: [number, number, number]; fov: number } | null; /** x, z, radius, height of things that the scatter does not know */ obstacles?(): number[]; setHome?(plot: Plot): void; update?(dt: number, c: Conditions): void; dispose?(): void; /** height of the water's surface, -Infinity where dry */ waterAt?(x: number, z: number): number }
