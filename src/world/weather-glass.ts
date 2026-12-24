@@ -3,7 +3,7 @@
 // layer turns that into lenses and bends the finished picture behind the glass through them. In winter the same layer draws frost in the corners and mist at the edge.
 import * as THREE from 'three';
 import type { Home } from '../house/home';
-import { shelter, SHELTER_GLSL, WX_NOISE } from '../engine/surface-weather';
+import { around, shelter, SHELTER_GLSL, WX_NOISE } from '../engine/surface-weather';
 import { air, sky } from './weather-fall';
 
 const TW = 0.8, TH = 1.6, PX = 1200; // tile in metres, texels per metre
@@ -38,23 +38,23 @@ const WIPE_FS = /* glsl */`${Q} void main() { gl_FragColor = vec4( 0.0, 0.0, 0.0
 
 const PANE_VS = /* glsl */`attribute vec4 pane; attribute vec3 side; varying vec2 vU; varying vec2 vS; varying vec3 vP, vN, vA; void main() { vU = pane.xy; vS = pane.zw; vec4 p = modelMatrix * vec4( position, 1.0 ); vP = p.xyz; vN = normalize( mat3( modelMatrix ) * normal ); vA = normalize( mat3( modelMatrix ) * side ); gl_Position = projectionMatrix * viewMatrix * p; }`;
 const PANE_FS = /* glsl */`
-varying vec2 vU, vS; varying vec3 vP, vN, vA; uniform sampler2D uDrops, uFilm, uScene; uniform vec4 uView; uniform float uHasScene, uWater, uCold, uMist, uTime; uniform vec3 uSky[6]; uniform mat4 projectionMatrix;
+varying vec2 vU, vS; varying vec3 vP, vN, vA; uniform sampler2D uDrops, uFilm, uScene; uniform vec4 uView; uniform float uHasScene, uWater, uCold, uMist, uTime; uniform vec3 uSky[6]; uniform vec2 uAround; uniform mat4 projectionMatrix;
 ${SHELTER_GLSL}${WX_NOISE}
-vec3 fallback( vec3 d ) { vec2 h = d.xz * d.xz / max( dot( d.xz, d.xz ), 1e-6 ); vec3 s = ( d.x > 0.0 ? uSky[ 2 ] : uSky[ 4 ] ) * h.x + ( d.z > 0.0 ? uSky[ 3 ] : uSky[ 1 ] ) * h.y; return d.y > 0.0 ? mix( s, uSky[ 0 ], d.y ) : mix( s * 0.35, uSky[ 5 ], min( 1.0, - d.y * 3.0 ) ); }
+vec3 fallback( vec3 d ) { vec2 h = d.xz * d.xz / max( dot( d.xz, d.xz ), 1e-6 ); vec3 s = ( d.x > 0.0 ? uSky[ 2 ] : uSky[ 4 ] ) * h.x + ( d.z > 0.0 ? uSky[ 3 ] : uSky[ 1 ] ) * h.y; s *= mix( uAround.y, 1.0, smoothstep( uAround.x - 0.25, uAround.x + 0.15, d.y ) ); /* trees and hills stand before the low sky */ return d.y > 0.0 ? mix( s, uSky[ 0 ], d.y ) : mix( s * 0.6, uSky[ 5 ] * 0.45, min( 1.0, - d.y * 3.0 ) ); }
 /** What is seen from here in direction d, from the picture already drawn (blurred by lod), else from the sky. */
 vec3 behind( vec3 d, float lod ) { vec4 c = projectionMatrix * viewMatrix * vec4( vP + d * 7.0, 1.0 ); vec2 t = c.xy / max( c.w, 0.01 ) * 0.5 + 0.5; if ( uHasScene < 0.5 || c.w < 0.05 ) return fallback( d ); vec2 m = abs( t - 0.5 ); t = clamp( 1.0 - abs( 1.0 - abs( t ) ), 0.002, 0.998 ); vec3 a = min( textureLod( uScene, uView.xy + t * uView.zw, lod ).rgb, vec3( 40.0 ) ); return mix( a, fallback( d ), smoothstep( 0.55, 0.95, max( m.x, m.y ) ) ); }
 void main() {
   vec3 N = vN, v = normalize( vP - cameraPosition ); float inside = dot( v, N ) > 0.0 ? 1.0 : 0.0; vec3 up = vec3( 0.0, 1.0, 0.0 ); vec2 e2 = min( vU, vS - vU ); float edge = min( e2.x, e2.y );
   vec3 q = vP + N * 0.10; float reach = max( rainReach( q ), 0.8 * openAbove( q ) ) * uWater; vec2 t = ( vU + vP.xz * 0.0 ) / vec2( ${TW}, ${TH} ) + fract( vS.yx * 7.31 + floor( ( vP.xz - vA.xz * vU.x ) * 2.0 + 0.5 ) * 0.381 ); vec4 col = vec4( 0.0 ); float lodD = log2( max( length( fwidth( vU ) ) * ${PX}.0, 1.0 ) );
   float mistN = wxNoise( vU * 9.0 ) * 0.6 + wxNoise( vU * 31.0 ) * 0.4; float mist = uMist * ( smoothstep( 0.17, 0.0, vU.y + ( mistN - 0.5 ) * 0.10 ) * 0.9 + smoothstep( 0.07, 0.0, edge + ( mistN - 0.5 ) * 0.05 ) * 0.6 + 0.05 );
-  float film = reach > 0.02 ? texture2D( uFilm, t ).r * reach : 0.0; float soft = clamp( film * 0.35 + mist, 0.0, 0.92 );
+  float film = reach > 0.02 ? texture2D( uFilm, t ).r * reach : 0.0; float soft = uHasScene > 0.5 ? clamp( film * 0.35 + mist, 0.0, 0.92 ) : clamp( film * 0.06 + mist * 0.7, 0.0, 0.7 );
   if ( soft > 0.01 ) { vec3 b = uHasScene > 0.5 ? behind( v, 1.2 + 3.6 * smoothstep( 0.0, 0.6, mist ) ) : fallback( v ); vec3 glow = 0.30 * uSky[ 0 ] + 0.2 * fallback( vec3( v.x, 0.02, v.z ) ); b = mix( b, inside > 0.5 ? glow : b, mist * 0.35 ); col = vec4( b, 1.0 ) * soft; }
   if ( uCold > 0.01 ) { // frost: feathers that grow out of the corners
     vec2 c = vec2( min( vU.x, vS.x - vU.x ), min( vU.y, ( vS.y - vU.y ) * 1.8 ) ); float r = length( c ), an = atan( c.y, c.x ); vec2 w = vec2( wxNoise( vU * 23.0 ), wxNoise( vU * 23.0 + 40.0 ) ) - 0.5; float rib = abs( sin( an * 13.0 + w.x * 5.0 + r * 9.0 ) ), barb = abs( sin( r * 240.0 + rib * 5.0 + w.y * 9.0 ) ); float grow = 0.17 + 0.10 * wxNoise( vU * 6.0 + 3.0 ) + 0.05 * rib; float lim = smoothstep( grow, 0.0, r + min( c.x, c.y ) * 0.9 ) + smoothstep( 0.016, 0.0, min( c.x, c.y ) + 0.02 * w.x ) * 0.45 * smoothstep( 0.7, 0.1, vU.y / vS.y ); float f = clamp( lim * ( 0.45 + 0.75 * barb * ( 0.4 + 0.6 * rib ) + 0.5 * wxNoise( vU * 190.0 ) ), 0.0, 1.0 ) * uCold * smoothstep( 0.25, 0.8, openAbove( q ) + 0.3 );
     vec3 g = 0.34 * uSky[ 0 ] + 0.34 * fallback( vec3( v.x, 0.05, v.z ) ) + 0.18 * uSky[ 5 ]; f *= 0.8; col = vec4( g, 1.0 ) * f + col * ( 1.0 - f ); }
   if ( reach > 0.03 ) {
     float st = 1.0 / ( ${TW} * ${PX}.0 ), sv = 1.0 / ( ${TH} * ${PX}.0 ), k = exp2( max( lodD - 0.5, 0.0 ) ), cut = 0.7 * max( 0.0, 0.75 - reach ), h = texture2D( uDrops, t ).r - cut;
-    vec2 mb = vec2( 0.0 ); float mbm = 0.0; if ( h <= 0.02 && lodD < 2.0 ) { for ( int i = 0; i < 2; i ++ ) { float cs = i == 0 ? 0.0021 : 0.0034; vec2 gq = vU / cs + float( i ) * 31.0, b = floor( gq ), hh = wxHash2( b ); vec2 d = gq - b - 0.3 - 0.4 * hh; float r = 0.12 + 0.17 * hh.x, z = length( d ) / r; if ( z < 1.0 && hh.y < 0.62 * film + 0.02 ) { mb = - d / r * 0.9; mbm = smoothstep( 1.0, 0.7, z ); } } mbm *= smoothstep( 2.0, 0.8, lodD ); }
+    vec2 mb = vec2( 0.0 ); float mbm = 0.0; if ( h <= 0.02 && lodD < 2.0 ) { for ( int i = 0; i < 2; i ++ ) { float cs = i == 0 ? 0.0021 : 0.0034; vec2 gq = vU / cs + float( i ) * 31.0, b = floor( gq ), hh = wxHash2( b ); vec2 d = gq - b - 0.3 - 0.4 * hh; float r = 0.12 + 0.17 * hh.x, z = length( d ) / r; if ( z < 1.0 && hh.y < 0.62 * film + 0.02 ) { mb = - d / r * 0.9; mbm = smoothstep( 1.0, 0.7, z ); } } mbm *= smoothstep( 2.0, 0.8, lodD ) * ( 0.45 + 0.55 * uHasScene ); }
     if ( h > 0.02 || mbm > 0.0 ) {
       vec2 g = mbm > 0.0 ? mb : vec2( texture2D( uDrops, t + vec2( st * k, 0.0 ) ).r - texture2D( uDrops, t - vec2( st * k, 0.0 ) ).r, texture2D( uDrops, t + vec2( 0.0, sv * k ) ).r - texture2D( uDrops, t - vec2( 0.0, sv * k ) ).r ) / ( 2.0 * k ); vec3 S = normalize( N - vA * g.x - up * g.y ), o; float F;
       if ( inside > 0.5 ) { vec3 w = refract( v, - N, 0.75 ); o = refract( w, - S, 1.333 ); F = dot( o, o ) < 0.5 ? 1.0 : 0.02 + 0.98 * pow( 1.0 - max( dot( o, S ), 0.0 ), 5.0 ); if ( F > 0.99 ) o = reflect( w, - S ); }
@@ -67,7 +67,7 @@ void main() {
 
 export class GlassWeather {
   private drops = new Drops(); private tile: THREE.WebGLRenderTarget; private film: THREE.WebGLRenderTarget; private geo: THREE.InstancedBufferGeometry; private seed: THREE.InstancedBufferAttribute; private fill: THREE.ShaderMaterial; private sc = new THREE.Scene(); private fc = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private refill = 0; private acc = 0;
-  private uni = { ...shelter, uTime: air.uTime, uSky: air.uSky, uDrops: { value: null as THREE.Texture | null }, uFilm: { value: null as THREE.Texture | null }, uScene: { value: null as THREE.Texture | null }, uView: { value: new THREE.Vector4(0, 0, 1, 1) }, uHasScene: { value: 0 }, uWater: { value: 0 }, uCold: { value: 0 }, uMist: { value: 0 } };
+  private uni = { ...shelter, ...around, uTime: air.uTime, uSky: air.uSky, uDrops: { value: null as THREE.Texture | null }, uFilm: { value: null as THREE.Texture | null }, uScene: { value: null as THREE.Texture | null }, uView: { value: new THREE.Vector4(0, 0, 1, 1) }, uHasScene: { value: 0 }, uWater: { value: 0 }, uCold: { value: 0 }, uMist: { value: 0 } };
   private mat = new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: PANE_VS, fragmentShader: PANE_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false }); meshes: THREE.Mesh[] = []; private centers: THREE.Vector3[] = [];
   private fresh = false; private copy: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; /** bend the picture behind the glass (needs a copy of it), or only the sky's colours */ extras = true;
   constructor(private r: THREE.WebGLRenderer) {
