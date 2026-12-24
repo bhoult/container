@@ -62,13 +62,13 @@ def tree_atlas(sheet, LL, target, bark, droop, petiole, seed, L=.62, n=8, sub=.5
     return dict(size=2048, cells=c, leaf=SHEET)
 
 # --- forest floor and meadow
-def frond(rng, L=.82, W=.17, pairs=30, col=(.075, .135, .030)):
+def frond(rng, L=.82, W=.17, pairs=21, col=(.075, .135, .030)):
     g = G(); P = curve((0, 0, 0), (0, 1, 0), L, 12, wob=.012, rng=rng); stem(g, P, np.linspace(.0035, .0008, 13), V(.12, .11, .04), 4, rng)
     for i in range(pairs):
         s = lerp(.13, .985, (i / pairs) ** .92); p, t = along(P, s); w = W * np.interp(s, [.1, .22, .4, .7, 1], [.55, .92, 1, .62, .05])
         for sd in (-1, 1):
             d = norm(rot(V(0, 0, 1), -sd * np.radians(rng.uniform(66, 74))) @ t + V(0, 0, rng.normal(-.05, .05))); Q = curve(p, d, w, 6, bend=(0, .25, -.15), wob=.02, rng=rng); stem(g, Q, .0007, V(.10, .11, .04), 3, rng); m = max(3, int(w / .0095)); ss = (np.arange(m) + .6) / m; q = np.array([along(Q, a) for a in ss]); c0 = np.array(col) * rng.uniform(.82, 1.18)
-            for e in (-1, 1): dd = np.array([rot(V(0, 0, 1), e * np.radians(62)) @ k for k in q[:, 1]]); blades(g, q[:, 0], dd, (.026 * W / .17) * (1.05 - .8 * ss) * rng.uniform(.9, 1.1, m) + .002, .0085 * W / .17, c0 * rng.uniform(.9, 1.1, (m, 1)), c0 * 1.25, rng=rng, segs=2, nrm=(0, 0, 1), taper=(.75, 1, .3))
+            for e in (-1, 1): dd = np.array([rot(V(0, 0, 1), e * np.radians(62)) @ k for k in q[:, 1]]); blades(g, q[:, 0], dd, (.0205 * W / .17) * (1.12 - .95 * ss) * rng.uniform(.88, 1.1, m) + .0015, .0078 * W / .17, c0 * rng.uniform(.9, 1.1, (m, 1)), c0 * 1.25, rng=rng, segs=2, nrm=(0, 0, 1), taper=(.75, 1, .3))
     return g
 GRASS = (.075, .135, .030); STRAW = (.40, .31, .16)
 def tuft(rng, n, r, L, target, W=.0075, lean=.35, heads=0, HL=(.7, 1.0), hcol=(.33, .26, .14), seen_from_side=True):
@@ -98,7 +98,7 @@ def berry(rng, target=(.058, .105, .028), L=.42, fruit=(.03, .035, .10)):
     return g
 def under_atlas():
     c = {}; S = lambda k: np.random.default_rng(700 + k)
-    for i in range(2): c[f'frond{i}'] = (i * 256, 0, 256, 1024, (-.20, .20, -.02, .85), lambda i=i: frond(S(i), .82, .17 + .02 * i, 30 + 2 * i))
+    for i in range(2): c[f'frond{i}'] = (i * 256, 0, 256, 1024, (-.20, .20, -.02, .85), lambda i=i: frond(S(i), .82, .17 + .02 * i, 20 + 2 * i))
     for i in range(8): c[f'blade{i}'] = (512 + i * 64, 0, 64, 1024, (-.5, .5, 0, 1), lambda i=i: _blade(i, GRASS))
     for i in range(2): c[f'tall{i}'] = (1024 + i * 512, 0, 512, 1024, (-.44, .44, 0, 1.12), lambda i=i: tuft(S(10 + i), 105, .17, (.35, .85), (.10, .145, .038), .0085, .22, 13))
     for i in range(2): c[f'green{i}'] = (i * 512, 1024, 512, 512, (-.42, .42, 0, .46), lambda i=i: tuft(S(20 + i), 190, .18, (.14, .42), GRASS, .0065, .38))
