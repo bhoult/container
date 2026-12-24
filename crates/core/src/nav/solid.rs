@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 pub const SOLID: u8 = 0;
 pub const GLASS: u8 = 1; // solid, but one sees through it
 pub const SOFT: u8 = 2; // seen, not bumped into: rugs, curtains, things out of reach
+pub const LIGHT: u8 = 3; // chairs and other low things that people move out of their way: one can pass, but would rather not
 pub const EYE: f32 = 1.55;
 pub const BODY: f32 = 0.22; // half the width of a person, a little slim so that doors feel wide
 pub const STEP: f32 = 0.26; // the highest step taken without jumping (stairs are at most 0.21)
@@ -22,6 +23,9 @@ pub fn treads(models: &str) -> Treads {
     let Ok(serde_json::Value::Object(m)) = serde_json::from_str(models) else { return HashMap::new() };
     m.iter().filter(|(n, _)| !n.starts_with("ladder")).filter_map(|(n, v)| Some((n.clone(), v.get("treads")?.as_array()?.iter().map(|t| t.as_array().map_or(vec![], |t| t.iter().filter_map(|x| Some(x.as_f64()? as f32)).collect())).filter(|t: &Vec<f32>| t.len() >= 7).collect()))).collect()
 }
+
+/// The checker's list (check.rs): never in the way for good.
+fn light(m: &str) -> bool { ["dining_chair", "bar_stool", "office_chair", "kid_chair", "pouf", "toy", "boots", "pet_bed", "bath_stool"].iter().any(|p| m.starts_with(p)) }
 
 /// A hinged door leaf, seen from above: hinge, free edge when shut, how far it turns.
 #[derive(Clone, Copy, Debug)]
@@ -71,7 +75,7 @@ pub fn collect(h: &House, proxies: &HashMap<String, Proxy>, treads: &Treads) -> 
     }
     for o in &h.b.occ { if o.chart >= -1 { add(o.p, SOLID, -1, true); } }
     for (i, it) in h.items.iter().enumerate() {
-        let m = Mat4::from_cols_array(&it.mat); let steps = treads.get(&it.m); let k = if it.collide || steps.is_some() || it.m.starts_with("iso_doors") { SOLID } else { SOFT };
+        let m = Mat4::from_cols_array(&it.mat); let steps = treads.get(&it.m); let k = if light(&it.m) { LIGHT } else if it.collide || steps.is_some() || it.m.starts_with("iso_doors") { SOLID } else { SOFT };
         for t in steps.into_iter().flatten() { let v: Vec<Vec3> = t[1..].chunks_exact(2).map(|q| m.transform_point3(Vec3::new(q[0], t[0], q[1]))).collect(); for j in 1..v.len() - 1 { add([v[0], v[j], v[j + 1]], SOLID, i as i32, false); } }
         let Some(px) = proxies.get(&it.m) else { continue }; let v: Vec<Vec3> = px.v.iter().map(|&p| m.transform_point3(p)).collect();
         for t in &px.t {
@@ -100,7 +104,7 @@ impl Solid {
         let mut best = r * r; let mut at = None; let hi = self.lo + Vec3::new(self.n[0] as f32, self.n[1] as f32, self.n[2] as f32) * G;
         if (p + r).cmpge(self.lo).all() && (p - r).cmple(hi).all() {
             let (a, b) = (self.cell(p - r), self.cell(p + r));
-            for z in a[2]..=b[2] { for y in a[1]..=b[1] { for x in a[0]..=b[0] { let c = self.at(x, y, z) as usize; for &i in &self.ids[self.start[c] as usize..self.start[c + 1] as usize] { if !soft && self.kind[i as usize] == SOFT { continue; } let q = on_tri(p, &self.tris[i as usize]); let d = q.distance_squared(p); if d < best { best = d; at = Some(q); } } } } }
+            for z in a[2]..=b[2] { for y in a[1]..=b[1] { for x in a[0]..=b[0] { let c = self.at(x, y, z) as usize; for &i in &self.ids[self.start[c] as usize..self.start[c + 1] as usize] { if !soft && self.kind[i as usize] >= SOFT { continue; } let q = on_tri(p, &self.tris[i as usize]); let d = q.distance_squared(p); if d < best { best = d; at = Some(q); } } } } }
         }
         for t in &self.posts { let d = Vec3::new(p.x - t.x, 0.0, p.z - t.z); let l = d.length(); if p.y > t.h + r { continue; } let e = (l - t.r).max(0.0); let up = (p.y - t.h).max(0.0); if e * e + up * up < best { best = e * e + up * up; at = Some(Vec3::new(t.x, p.y.min(t.h), t.z) + d.normalize_or(Vec3::X) * t.r.min(l)); } }
         at.map(|q| (best.sqrt(), q))
@@ -112,7 +116,7 @@ impl Solid {
     pub fn floor(&self, x: f32, z: f32, lo: f32, hi: f32) -> Option<f32> {
         let p = Vec3::new(x, hi, z); let top = self.lo + Vec3::new(self.n[0] as f32, 0.0, self.n[2] as f32) * G; if x < self.lo.x || z < self.lo.z || x > top.x || z > top.z || hi < self.lo.y { return None; }
         let (a, b) = (self.cell(p), self.cell(Vec3::new(x, lo, z))); let mut best = None;
-        for y in (b[1]..=a[1]).rev() { let c = self.at(a[0], y, a[2]) as usize; for &i in &self.ids[self.start[c] as usize..self.start[c + 1] as usize] { if self.kind[i as usize] == SOFT { continue; } if let Some(h) = height(&self.tris[i as usize], x, z) && h <= hi && h >= lo && best.is_none_or(|b| h > b) { best = Some(h); } } if best.is_some() { break; } } best
+        for y in (b[1]..=a[1]).rev() { let c = self.at(a[0], y, a[2]) as usize; for &i in &self.ids[self.start[c] as usize..self.start[c + 1] as usize] { if self.kind[i as usize] >= SOFT { continue; } if let Some(h) = height(&self.tris[i as usize], x, z) && h <= hi && h >= lo && best.is_none_or(|b| h > b) { best = Some(h); } } if best.is_some() { break; } } best
     }
     /// Follow a look. Glass is seen through once noted.
     pub fn look(&self, o: Vec3, d: Vec3, tmax: f32) -> Seen {

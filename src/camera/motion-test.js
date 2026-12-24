@@ -7,7 +7,7 @@ const over = (n, dt, f) => { const m = { v: 0, w: 0, z: 0, near: 9, acc: 0 }; le
 const ptr = (t, x, y, o = {}) => el.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, bubbles: true, pointerType: 'mouse', ...o })); const key = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true })); const at = () => [cam.position.x, cam.position.y, cam.position.z].map(v => +v.toFixed(2)).join(' ');
 // 1. first frame, whole tour
 const h = d.heroPose(app.home); d.seek(0); d.play(); d.rate = 0; last = null; step(0.0001); out.hero = { eyeOff: +cam.position.distanceTo(h.eye).toFixed(4), fovOff: +(cam.fov - h.fov).toFixed(3), aimOff: +(cam.getWorldDirection(dir).angleTo(h.look.clone().sub(h.eye)) * DEG).toFixed(3) };
-last = null; out.tour = over(Math.floor(d.duration * 60) - 10, 1 / 60); out.seconds = +d.duration.toFixed(1); out.stops = d.stops.map(s => s.label + ' ' + (s.t * d.duration).toFixed(0)).join(', ');
+last = null; out.tour = over(Math.floor(d.duration * 60) - 10, 1 / 60); out.seconds = +d.duration.toFixed(1); out.notes = d.notes.length ? d.notes : ['none']; out.stops = d.stops.map(s => s.label + ' ' + (s.t * d.duration).toFixed(0)).join(', ');
 // 2. uneven frames: the same path, no spikes
 d.seek(0.3); d.play(); last = null; out.uneven = over(600, i => [0.004, 0.016, 0.05, 0.1, 0.008][i % 5]);
 // 3. taking over, indoors and out: with a drag, the wheel, a key
@@ -18,6 +18,14 @@ for (const [p, how] of [[0.05, 'drag'], [0.12, 'wheel'], [0.2, 'key'], [0.45, 'd
   if (how === 'wheel') { const wh = () => el.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 400, clientY: 250, cancelable: true, bubbles: true })); wh(); r.take = over(2, 1 / 60); r.drag = over(90, 1 / 60, i => i < 30 && i % 6 === 0 && wh()); }
   if (how === 'key') { key('keydown', 'KeyW'); r.take = over(2, 1 / 60); r.drag = over(120, 1 / 60); key('keyup', 'KeyW'); }
   r.mode = app.state.mode; r.who = d.who; over(40, 1 / 60); r.from = a; r.to = at(); d.play(); await wait(); r.trip = d.trip ? +d.trip.track.duration.toFixed(1) : null; r.back = over(Math.ceil((d.trip?.track.duration ?? 0) * 60) + 120, 1 / 60); r.who2 = d.who; out.take.push(r); }
+// 3b. touch: one finger looks, two pinch and move; the stick walks. Each from the running tour.
+const touch = (t, id, x, y) => ptr(t, x, y, { pointerId: id, pointerType: 'touch' });
+for (const [p, how] of [[0.08, 'finger'], [0.45, 'finger'], [0.45, 'stick'], [0.1, 'pinch'], [0.5, 'pinch'], [0.1, 'stick']]) {
+  d.seek(p); d.play(); d.rate = 1; last = null; over(30, 1 / 60); const a = at(); const yaw = d.now.yaw; let r = { p, how }; let x = 200, y = 250;
+  if (how === 'finger') { touch('pointerdown', 5, x, y); r.take = over(60, 1 / 60, () => touch('pointermove', 5, x += 2, y)); touch('pointerup', 5, x, y); }
+  if (how === 'pinch') { touch('pointerdown', 5, x, y); touch('pointerdown', 6, x + 100, y); let g = 100; r.take = over(60, 1 / 60, () => { g += 2; touch('pointermove', 5, x - g / 2, y); touch('pointermove', 6, x + g / 2, y); }); touch('pointerup', 5, x, y); touch('pointerup', 6, x, y); }
+  if (how === 'stick') { d.controls.stick(0, 1); r.take = over(60, 1 / 60); d.controls.stick(0, 0); }
+  r.after = over(60, 1 / 60); r.mode = app.state.mode; r.turned = +((d.now.yaw - yaw) * DEG).toFixed(0); r.from = a; r.to = at(); out.take.push(r); }
 // 4. walking into walls for a while, turning at random: never inside anything, never off the floor
 d.seek(0.45); d.pause(); step(1 / 60); d.setMode('walk'); app.state.mode = 'walk'; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; last = null; let low = 9, high = -9; key('keydown', 'KeyW'); out.walk = over(3600, 1 / 60, i => { if (i % 50 === 0) d.aim.yaw += (rnd() - 0.4) * 3; if (i % 400 === 0) key(i % 800 ? 'keydown' : 'keyup', 'ShiftLeft'); low = Math.min(low, d.stand); high = Math.max(high, d.stand); }); key('keyup', 'KeyW'); out.walk.stand = [low.toFixed(2), high.toFixed(2)]; out.walk.at = at();
 // 5. to every room and back out

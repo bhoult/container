@@ -1,5 +1,5 @@
 //! Where a person can walk: a layered height map (5 cm cells) of every floor, deck, stair and the ground round the house, linked by steps.
-use super::solid::{SOFT, Solid};
+use super::solid::{LIGHT, SOFT, Solid};
 use crate::house::House;
 use glam::Vec3;
 use std::{cmp::Reverse, collections::{BinaryHeap, VecDeque}};
@@ -17,7 +17,7 @@ const DIR: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
 /// Places to stand ("nodes"), stored column by column.
 pub struct Map { pub x0: f32, pub z0: f32, pub nx: i32, pub nz: i32, start: Vec<u32>, col: Vec<u32>, pub floor: Vec<f32>, link: Vec<[u32; 4]>, hop: Vec<[u32; 4]>, pub clear: Vec<f32>, src: Vec<[f32; 2]>, pub room: Vec<i16>, pub ok: Vec<bool>, pub extra: Vec<f32> } // extra: added to the price of a place
-struct Cut { col: u32, lo: f32, hi: f32, loose: bool }
+struct Cut { col: u32, lo: f32, hi: f32, loose: bool, light: bool }
 /// Walking distances from one place to everywhere, and the way back.
 pub struct Flow { pub dist: Vec<f32>, prev: Vec<u32> }
 
@@ -37,8 +37,9 @@ impl Map {
             if lo.z < z0 { split(&poly, 2, z0, &mut row, &mut rest); std::mem::swap(&mut poly, &mut rest); }
             for z in a..=b { split(&poly, 2, z0 + (z + 1) as f32 * CELL, &mut row, &mut rest); std::mem::swap(&mut poly, &mut rest); if row.is_empty() { continue; }
                 let (l, r) = row.iter().fold((f32::MAX, f32::MIN), |m, p: &Vec3| (m.0.min(p.x), m.1.max(p.x))); if r < x0 { continue; } if l < x0 { split(&row, 0, x0, &mut one, &mut rest); std::mem::swap(&mut row, &mut rest); }
-                for x in (((l - x0) / CELL).floor() as i32).max(0)..=(((r - x0) / CELL).floor() as i32).min(nx - 1) { split(&row, 0, x0 + (x + 1) as f32 * CELL, &mut one, &mut rest); std::mem::swap(&mut row, &mut rest); if one.is_empty() { continue; } let (l, h) = one.iter().fold((f32::MAX, f32::MIN), |m, p: &Vec3| (m.0.min(p.y), m.1.max(p.y))); cut.push(Cut { col: (z * nx + x) as u32, lo: l, hi: h, loose }); } }
+                for x in (((l - x0) / CELL).floor() as i32).max(0)..=(((r - x0) / CELL).floor() as i32).min(nx - 1) { split(&row, 0, x0 + (x + 1) as f32 * CELL, &mut one, &mut rest); std::mem::swap(&mut row, &mut rest); if one.is_empty() { continue; } let (l, h) = one.iter().fold((f32::MAX, f32::MIN), |m, p: &Vec3| (m.0.min(p.y), m.1.max(p.y))); cut.push(Cut { col: (z * nx + x) as u32, lo: l, hi: h, loose, light: s.kind[i] == LIGHT }); } }
         }
+        let low: std::collections::HashMap<u32, f32> = { let mut m = std::collections::HashMap::new(); for c in cut.iter().filter(|c| c.light) { let h = m.entry(c.col).or_insert(c.hi); *h = h.max(c.hi); } m }; cut.retain(|c| !c.light);
         cut.sort_unstable_by(|a, b| a.col.cmp(&b.col).then(a.lo.total_cmp(&b.lo)));
         // 2. pile them up: what is left open and tall enough is a place to stand, unless its floor is a piece of furniture
         let (mut start, mut col, mut floor, mut ceil) = (vec![], vec![], vec![], vec![]); let mut k = 0;
@@ -48,7 +49,7 @@ impl Map {
                 let Some(q) = q else { break }; top = if up - top > 0.08 { q.hi } else { top.max(q.hi) }; if !q.loose { firm = firm.max(q.hi); } k += 1; } }
         start.push(floor.len() as u32); let n = floor.len();
         // 3. link neighbours that differ by no more than a step
-        let mut m = Map { x0, z0, nx, nz, start, col, floor, link: vec![[NONE; 4]; n], hop: vec![[NONE; 4]; n], clear: vec![FAR; n], src: vec![[1e9; 2]; n], room: vec![-1; n], ok: vec![false; n], extra: vec![0.0; n] };
+        let mut m = Map { x0, z0, nx, nz, start, col, floor, link: vec![[NONE; 4]; n], hop: vec![[NONE; 4]; n], clear: vec![FAR; n], src: vec![[1e9; 2]; n], room: vec![-1; n], ok: vec![false; n], extra: vec![0.0; n] }; for i in 0..n { if low.get(&m.col[i]).is_some_and(|&h| h > m.floor[i] && h < m.floor[i] + 1.4) { m.extra[i] = 4.0; } }
         for i in 0..n { let (x, z) = m.xz(i as u32); for (d, (dx, dz)) in DIR.iter().enumerate() { let (a, b) = (x + dx, z + dz); if a < 0 || b < 0 || a >= nx || b >= nz { continue; } let c = (b * nx + a) as usize; for j in m.start[c]..m.start[c + 1] { let (u, v) = (m.floor[i], m.floor[j as usize]); if ceil[i].min(ceil[j as usize]) - u.max(v) < HEAD - 0.05 { continue; } let e = (u - v).abs(); if e <= RISE { m.link[i][d] = j; } else if e <= HOP && m.hop[i][d] == NONE { m.hop[i][d] = j; } } if m.link[i][d] != NONE { m.hop[i][d] = NONE; } } }
         // 4. how far is the nearest wall, piece of furniture or high edge
         let mut heap = BinaryHeap::new(); for i in 0..n { let (x, z) = m.xz(i as u32); let p = m.at(i as u32); for (d, (dx, dz)) in DIR.iter().enumerate() { let (a, b) = (x + dx, z + dz); if m.link[i][d] == NONE && m.hop[i][d] == NONE && a >= 0 && b >= 0 && a < nx && b < nz { m.clear[i] = CELL / 2.0; m.src[i] = [p.x + *dx as f32 * CELL / 2.0, p.z + *dz as f32 * CELL / 2.0]; } } if m.clear[i] < FAR { heap.push((Reverse((m.clear[i] * 1e4) as u32), i as u32)); } }
