@@ -178,7 +178,7 @@ export class Wire implements WireLike {
   // ---- drawing
   update(dt: number) {
     const to = this.on ? 1 : 0; if (this.phase !== to) this.phase = to > this.phase ? Math.min(1, this.phase + dt / SECONDS) : Math.max(0, this.phase - dt / SECONDS);
-    if (this.phase === 0) { this.offFor += dt; if (this.offFor > 6 && this.a) { this.a.depthTexture?.dispose(); this.a.dispose(); this.b!.dispose(); this.a = this.b = undefined; } } else this.offFor = 0;
+    if (this.phase === 0) { this.offFor += dt; if (this.offFor > 6 && this.a) { this.a.depthTexture?.dispose(); this.a.dispose(); this.b!.dispose(); this.a = this.b = undefined; this.u.tZ.value = this.u.tF.value = this.u.tL.value = null; /* a shader that still points at a released depth picture would make it anew, and nobody would release that one */ } } else this.offFor = 0;
   }
   private targets() {
     const s = this.ctx.renderer.getDrawingBufferSize(this.size); if (!this.a) { const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false } as const; const d = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedIntType); this.a = new THREE.WebGLRenderTarget(s.x, s.y, { ...o, depthTexture: d }); this.b = new THREE.WebGLRenderTarget(s.x, s.y, { ...o, depthBuffer: false }); } if (this.a.width !== s.x || this.a.height !== s.y) { this.a.setSize(s.x, s.y); this.b!.setSize(s.x, s.y); }

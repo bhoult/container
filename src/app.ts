@@ -9,7 +9,7 @@ import { Wire } from './engine/wireframe';
 import { type Go, roomsSeen, Staging, thrift, type View } from './engine/staging';
 import { Warmup, type Wish } from './engine/warmup';
 import { streamAhead, streamSharp } from './engine/stream';
-import { QualityControl } from './engine/quality';
+import { holdQuality, QualityControl } from './engine/quality';
 import { Home } from './house/home';
 import { Atmosphere } from './world/atmosphere';
 import { Precipitation } from './world/weather';
@@ -50,7 +50,7 @@ export class App {
       if (!this.ripe) {
         if (!this.home) { this.quality.apply(this.post); if (!(await this.staging.rehearse(() => this.post.render(0), go))) return false; this.post.snap(); if (!(await this.begin(w, go))) return false; await this.apply({ ...w, mode: 'gallery' }, 'ahead'); if (!(await go())) return false; }
         if (!(await this.staging.gently(this.post.composer.inputBuffer, go))) return false; const c = this.air.conditions; // shadows and moving things have shaders of their own
-        for (const f of [() => this.air.update(0), () => this.world?.update(0.016, c), () => this.home?.update(0.016, this.camera, c)]) { f(); if (!(await go())) return false; } this.ripe = true;
+        for (const f of [() => this.air.update(0), () => this.world?.update(0.016, c), () => this.home?.update(0.016, this.camera, c)]) { f(); if (!(await go())) return false; } if (!(await this.probes.stock(16, go))) return false; this.ripe = true;
       }
       if (this.state.design === w.design && this.world?.biome === w.biome) return true; if (!(await this.begin(w, go))) return false; const e = this.early!, h = await e.home, land = await e.world; return !!(await this.staging.ahead([h.group, ...(land ? [land.group] : [])], this.post.composer.inputBuffer, go));
     }).finally(() => this.release()); this.busy = run.catch(() => {}); return run;
@@ -108,6 +108,6 @@ export class App {
   frame(dt: number) {
     this.frames++; this.renderer.info.reset(); shared.time.value += dt; this.quality.tick(dt, this.post); if (!this.pinned) this.director.update(dt); this.camera.updateMatrixWorld(); const moving = this.air.update(dt), c = this.air.conditions;
     if (moving && this.home) { void this.home.relight(c.light); this.relit = true; this.probeWait = 0; } if (this.relit && !moving && this.home && ++this.probeWait > 3) { this.probes.request(this.home.rooms, this.camera.position); this.relit = false; }
-    shared.wet.value = c.wet; shared.snow.value = c.snow; this.world?.update(dt, c); this.falling.update(dt, c); this.home?.update(dt, this.camera, c); if (this.probes.pending && this.frames % 2 === 0 && !this.state.wire) this.probes.step(this.scene, 1); this.wire.update(dt); if (!this.wire.render(dt)) this.post.render(dt); if (this.staging.left) this.staging.tick(this.post.composer.inputBuffer);
+    shared.wet.value = c.wet; shared.snow.value = c.snow; this.world?.update(dt, c); this.falling.update(dt, c); this.home?.update(dt, this.camera, c); if (this.probes.pending || this.staging.left) holdQuality(0.5); /* one-time work after opening says nothing about the card */ if (this.probes.pending && this.frames % 2 === 0 && !this.state.wire) this.probes.step(this.scene, 1); this.wire.update(dt); if (!this.wire.render(dt)) this.post.render(dt); if (this.staging.left) this.staging.tick(this.post.composer.inputBuffer);
   }
 }

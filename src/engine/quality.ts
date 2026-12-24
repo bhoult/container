@@ -61,8 +61,16 @@ export class QualityControl {
     this.post = post; const q = this.ctx.state.quality; if (q !== 'auto') { if (q !== this.level) this.setLevel(q, 0); else if (this.step) this.setStep(0); } this.hold = this.t + 0.7; this.hist.length = 0; // loading and crossfades say nothing about the steady cost
   }
   private textures() { streamSetup({ ...TEX[this.level], anisotropy: QUALITY[this.level].anisotropy }); }
-  private setLevel(l: Quality, step = this.step) { this.level = l; this.textures(); this.step = step; this.scale = STEPS[step]; this.banned.clear(); this.hist.length = 0; this.hold = this.t + 1.5; this.size(); if (this.ctx.state.quality === 'auto') { try { localStorage.setItem(KEY, l); } catch { /* private window */ } this.ctx.emit('state', this.ctx.state); } }
-  private setStep(s: number) { this.step = s; this.scale = STEPS[s]; this.hist.length = 0; this.hold = this.t + 0.25; this.size(); }
+  private setLevel(l: Quality, step = this.step) { this.level = l; this.textures(); this.step = step; this.scale = STEPS[step]; this.banned.clear(); this.tried = null; this.vain = 0; this.hist.length = 0; this.hold = this.t + 1.5; this.size(); if (this.ctx.state.quality === 'auto') { try { localStorage.setItem(KEY, l); } catch { /* private window */ } this.ctx.emit('state', this.ctx.state); } }
+  private setStep(s: number) { this.step = s; this.scale = STEPS[s]; this.hist.length = 0; this.gaps.length = 0; this.hold = this.t + 0.25; this.size(); }
+  private tried: { gap: number; step: number } | null = null; private vain = 0; private lateFor = 0;
+  /** Another program may be busy on the same card: then our own pictures are quick and still come late. Draw fewer points until about 35 to 40 a second arrive. Where that does not help, something else is slow (the processor): back to the old size, and no new attempt for two minutes. True: no reason to draw more points. */
+  private crowded(): boolean {
+    const n = this.gaps.length; if (n < 24 || (this.still > 1500 && !document.hasFocus())) return this.tried !== null; const g = [...this.gaps].sort((a, b) => a - b).slice(0, Math.ceil(n * 0.9)), gap = g.reduce((a, b) => a + b, 0) / g.length;
+    if (this.tried) { const { gap: was, step } = this.tried; this.tried = null; if (gap > was * 0.93) { this.vain = this.t + 120; this.setStep(step); return true; } }
+    if (gap > 29 && this.t > this.vain && this.step < STEPS.length - 1) { if (++this.lateFor < 2) return true; this.lateFor = 0; let s = this.step; const c = STEPS[s] ** 2; while (s < STEPS.length - 1 && s < this.step + 3 && gap * (0.25 + 0.75 * STEPS[s] ** 2 / c) > 25) s++; this.tried = { gap, step: this.step }; this.setStep(s); return true; }
+    this.lateFor = 0; return gap > 22;
+  }
   /** Start of every frame. */
   tick(dt: number, post: Post) {
     this.t += dt; this.post = post; streamTick(performance.now() / 1000, this.ctx.scene, this.ctx.camera, this.height); if (holdFor > 0) { this.hold = Math.max(this.hold, this.t + holdFor); this.hist.length = 0; holdFor = 0; } if ((devicePixelRatio || 1) !== this.dpr) this.size(); const now = performance.now(), gap = now - this.lastRaf; this.lastRaf = now; if (gap > 1 && gap < 200) { this.gaps.push(gap); if (this.gaps.length > 40) this.gaps.shift(); }
@@ -76,7 +84,7 @@ export class QualityControl {
   private steer(ms: number) {
     const b = this.budget; if (ms > b) { this.calm = 0; if (++this.cool < 2 && ms < b * 1.6) return; this.cool = 0; if (this.raised && this.t - this.raised < 20) { this.banned.set(this.step, this.t + 30 * 2 ** Math.min(4, this.bans++)); this.raised = 0; }
       let s = this.step; const c = STEPS[s] ** 2; while (s < STEPS.length - 1 && ms * (0.25 + 0.75 * STEPS[s] ** 2 / c) > b * 0.9) s++; if (s > this.step) this.setStep(s); else if (++this.slow >= 3 && this.level !== 'low') { this.slow = 0; this.setLevel(ORDER[ORDER.indexOf(this.level) - 1], 2); } return; }
-    this.cool = 0; this.slow = 0; if (this.step > 0) { const s = this.next(true), want = ms * (STEPS[s] / STEPS[this.step]) ** 2; if (want < b * 0.82 && (this.banned.get(s) ?? 0) < this.t) { if (++this.calm >= 3) { this.calm = 0; this.raised = this.t; this.setStep(s); } } else this.calm = 0; return; }
+    this.cool = 0; this.slow = 0; if (this.crowded()) { this.calm = 0; return; } if (this.step > 0) { const s = this.next(true), want = ms * (STEPS[s] / STEPS[this.step]) ** 2; if (want < b * 0.82 && (this.banned.get(s) ?? 0) < this.t) { if (++this.calm >= 3) { this.calm = 0; this.raised = this.t; this.setStep(s); } } else this.calm = 0; return; }
     if (ms < b * 0.3 && ORDER.indexOf(this.level) < 2) { if (++this.calm >= 8) { this.calm = 0; this.setLevel(ORDER[ORDER.indexOf(this.level) + 1], 2); } } else this.calm = 0; // a much stronger chip than its name promised
   }
   /** Without a GPU timer only missed frames can be seen: lower when they pile up, and try a step up now and then, less and less often when it fails. */
