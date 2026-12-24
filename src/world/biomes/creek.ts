@@ -35,22 +35,40 @@ export async function creek(): Promise<BiomeDef> {
     height: (x, z, r) => r[0].at(x, z),
     carve(x, z, h) { if (!inside(x, z)) return h; const e = Math.min(x - x0, z - z0, x0 + S - 0.5 - x, z0 + S - 0.5 - z); return mix(h, ground(x, z), smooth(0, 10, e)); },
     hole: (ax, az, bx, bz) => isHole((ax + bx) / 2, (az + bz) / 2),
-    layers: ['ground_grass', 'ground_pebbles', 'ground_moss', 'ground_forest', 'ground_rock', 'ground_gravel'],
-    look: [{ tint: [0.95, 1, 0.85] }, { size: 0.8 }, { tint: [0.8, 0.9, 0.7] }, {}, {}, { tint: [0.8, 0.78, 0.74] }],
+    layers: ['ground_grass', 'ground_pebbles', 'ground_moss', 'ground_forest', 'ground_rock', 'ground_gravel', 'ground_dry_grass'],
+    look: [{ tint: [0.95, 1, 0.85] }, { size: 0.8 }, { tint: [0.8, 0.9, 0.7] }, {}, {}, { tint: [0.8, 0.78, 0.74] }, { tint: [0.9, 0.95, 0.75] }],
     uniforms: { tLevel: { value: level }, uLevel: { value: rect } }, snowCut: `${LV}\nfloat snowCut(vec2 xz){ vec2 q = (xz - uLevel.xy) * uLevel.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 1.; vec4 e = textureLod(tLevel, q, 0.); return e.y > .02 ? mix(1., smoothstep(-.02, .26, e.z / e.y), smoothstep(.0, .5, e.y)) : 1.; }`,
     splat: /* glsl */`
       float ow = overWater(s.p), bank = 1. - smoothstep(.12, .75, ow + (s.fine.y - .5) * .7); float way = smoothstep(.15, -.2, s.path + (s.fine.y - .5) * .5);
-      w[0] = 1.1 * smoothstep(.25, .6, s.wide.w + (s.mid.x - .5) * .5) * (1. - bank); w[1] = bank * 2.6; w[2] = smoothstep(.45, .72, s.mid.y * .6 + s.fine.x * .45) * (1. - bank * .8); w[3] = 1.2 * smoothstep(.85, .35, s.wide.w) * (1. - bank); w[4] = smoothstep(.18, .4, s.slope) * 2.4 * (1. - bank); w[5] = way * 2.8 + bank * smoothstep(.5, .7, s.fine.z) * 2.2;`,
+      w[0] = 1.1 * smoothstep(.25, .6, s.wide.w + (s.mid.x - .5) * .5) * (1. - bank); w[1] = bank * 2.6; w[2] = smoothstep(.45, .72, s.mid.y * .6 + s.fine.x * .45) * (1. - bank * .8); w[3] = 1.2 * smoothstep(.85, .35, s.wide.w) * (1. - bank); w[4] = smoothstep(.18, .4, s.slope) * 2.4 * (1. - bank); w[6] = w[0] * smoothstep(.42, .68, s.mid.z * .5 + s.big.x * .35 + s.fine.w * .15) * 1.6; w[5] = way * 2.8 + bank * smoothstep(.5, .7, s.fine.z) * 2.2;`,
     tweak: /* glsl */`
       if (ow2 < 50.) { float n1 = (s.fine.x - .5) * .16; float wb = smoothstep(.17, .03, ow2 + n1), un = smoothstep(.015, -.03, ow2); vec3 bc, bo; vec2 bn; if (un > 0.) { gLayer(1, s, dx, dy, bc, bn, bo); bc *= mix(vec3(1.), vec3(.95, .9, .62), smoothstep(.35, .7, s.fine.w)); g.albedo = mix(g.albedo, bc, un); g.n = normalize(mix(g.n, n + vec3(bn.x, 0., bn.y) * 1.3, un)); g.snow *= 1. - un; g.ao = mix(g.ao, bo.r, un); } g.albedo *= mix(1., .48, wb * (1. - g.snow)); g.rough = mix(g.rough, .32, wb * (1. - g.snow)); g.puddle *= 1. - un; }`.replace(/ow2/g, 'overWater(s.p)'),
     way: () => [[46, -44, 1.4], [32, -26, 1.4], [23, -9, 1.4], [15, 3, 1.5], [10, 6.6, 1.4]], footpath: 0.6,
     scatter: [
-      { plants: ['fir_a', 'fir_b', 'fir_c', 'fir_d', 'pine_b', 'aspen_a', 'aspen_b', 'aspen_c'], share: [1, 1, 1, 0.8, 0.4, 0.5, 0.5, 0.4], spacing: 5.6, to: 150, from: 16, house: 9, path: 2.6, scale: [0.6, 1.1], lean: 2, solid: 0.3, crown: true, slope: 1, density: (x, z, p) => trees(x, z, p.r) * (1 - p.view) },
-      { plants: ['fir_a', 'fir_b', 'fir_c', 'pine_a'], share: [1, 1, 1, 0.5], spacing: 8.5, from: 150, to: 900, scale: [0.7, 1.15], crown: true, slope: 1.3, density: (x, z) => 0.85 * (1 - corridor(x, z)) },
+      { plants: ['fir_a', 'fir_b', 'fir_c', 'fir_d', 'pine_d'], share: [1, 1, 1, 0.8, 0.35], spacing: 5.2, to: 150, from: 14, house: 8, path: 2.6, scale: [0.62, 1.1], lean: 2, solid: 0.3, crown: true, slope: 1, density: (x, z, p) => trees(x, z, p.r) * (1 - p.view) * (1 - 0.85 * aspens(x, z)) },
+      { plants: ['aspen_a', 'aspen_b', 'aspen_c'], share: [1, 1, 0.8], spacing: 3.6, to: 120, from: 13, house: 7, path: 2, scale: [0.6, 1.05], lean: 3, solid: 0.2, crown: true, slope: 0.8, density: (x, z, p) => 0.8 * aspens(x, z) * smooth(2.6, 4.2, toPath(x, z)) * (1 - p.view) * (1 - 0.8 * corridor(x, z)) },
+      { plants: ['fir_a', 'fir_b', 'fir_c', 'pine_a'], share: [1, 1, 1, 0.3], spacing: 8, from: 150, to: 620, scale: [0.7, 1.15], crown: true, slope: 1.3, density: (x, z) => 0.88 * (1 - corridor(x, z)) },
+      { plants: ['fir_a', 'fir_b', 'fir_c'], spacing: 11, from: 620, to: 1190, scale: [0.8, 1.2], slope: 1.3, shadow: false, density: () => 0.8 },
+      { plants: ['fir_d', 'sapling_a', 'sapling_b', 'sapling_c', 'sapling_d'], spacing: 4.4, to: 170, house: 4, path: 1.6, scale: [0.5, 1.1], density: (x, z, p) => 0.34 * smooth(0, 0.35, noise(x / 11 + 3, z / 11)) * smooth(2.6, 4, toPath(x, z)) * (1 - p.view) },
+      { plants: ['deadwood_log_a', 'deadwood_log_b'], spacing: 8, to: 60, house: 4.5, path: 1.6, scale: [0.8, 1.25], sink: 0.05, solid: 0.5, density: (x, z, p) => (0.08 + 0.4 * trees(x, z, p.r)) * smooth(2.4, 3.4, toPath(x, z)) * (1 - 0.7 * p.view) },
+      { plants: ['stump_a', 'stump_b'], spacing: 11, to: 60, house: 4, path: 1, scale: [0.8, 1.2], sink: 0.03, solid: 0.35, density: (x, z, p) => 0.3 * trees(x, z, p.r) },
+      { plants: ['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'], spacing: 7, to: 200, house: 4, path: 1.2, scale: [0.35, 1.15], lean: 12, sink: 0.24, solid: 0.7, density: (x, z, p) => { const c = toPath(x, z); return (0.1 + 0.34 * smooth(9, 4, c)) * smooth(2.8, 3.6, c) * (1 - 0.6 * p.view); } },
+      { plants: ['river_stone_a', 'river_stone_b', 'river_stone_d', 'rock_a', 'rock_c'], share: [1, 1, 0.7, 0.4, 0.3], spacing: 0.62, to: 46, house: 3, scale: [0.6, 1.5], lean: 14, sink: 0.05, cover: true, density: (x, z, p) => { const c = toPath(x, z); if (c > 5.5) return 0; const w = over(x, z, p.h); return w < 0.02 || w > 0.75 ? 0 : 0.42 * smooth(0.75, 0.3, w); } },
+      { plants: ['fern_a', 'fern_b', 'fern_c'], share: [1, 1, 0.8], spacing: 1, to: 46, house: 1, path: 0.4, scale: [0.6, 1.2], lean: 6, cover: true, density: (x, z, p) => dry(x, z, p.h, 0.35) * smooth(0.05, 0.3, noise(x / 6.5, z / 6.5) - 0.1 + 0.3 * trees(x, z, p.r)) * 0.75 },
+      { plants: ['shrub_berry_a', 'shrub_berry_b'], spacing: 1.8, to: 110, house: 1.2, path: 0.6, scale: [0.6, 1.2], density: (x, z, p) => dry(x, z, p.h, 0.3) * 0.5 * smooth(0.12, 0.36, noise(x / 8 - 5, z / 8 + 3)) * (1 - 0.6 * p.view) },
+      { plants: ['grass_green_a', 'grass_green_b', 'grass_green_c'], share: [1, 1.2, 0.9], spacing: 0.4, to: 42, house: 0.25, path: 0.05, scale: [0.55, 1.1], lean: 5, cover: true, shadow: false, density: (x, z, p) => dry(x, z, p.h, 0.14) * clamp(1.05 - 0.75 * trees(x, z, p.r) + 0.25 * noise(x / 4, z / 4)) },
+      { plants: ['grass_tall_a', 'grass_tall_b'], spacing: 0.75, to: 70, house: 1.6, path: 0.4, scale: [0.5, 0.95], lean: 6, cover: true, density: (x, z, p) => { const w = over(x, z, p.h); return dry(x, z, p.h, 0.1) * (0.55 * smooth(1.1, 0.25, w) + 0.5 * smooth(0.12, 0.35, noise(x / 7 + 1, z / 7))) * (1 - 0.7 * p.view); } },
+      { plants: ['flowers_lupine', 'flowers_daisy', 'flowers_yellow'], share: [1.1, 1, 0.8], spacing: 0.85, to: 42, house: 0.6, path: 0.2, scale: [0.65, 1.1], cover: true, shadow: false, density: (x, z, p) => dry(x, z, p.h, 0.25) * 0.75 * smooth(0.08, 0.32, noise(x / 6, z / 6 + 7)) * (1 - trees(x, z, p.r)) },
+      { plants: ['moss_clump', 'pine_litter', 'leaf_litter_aspen'], share: [1, 0.6, 0.6], spacing: 1.2, to: 32, house: 0.2, path: 0.5, scale: [0.7, 1.2], cover: true, shadow: false, density: (x, z, p) => dry(x, z, p.h, 0.12) * (0.15 + 0.5 * trees(x, z, p.r)) },
     ],
     ground: s => s === 'winter' ? SNOWY.clone() : groundColor(['ground_grass', 2], ['ground_moss', 1], ['ground_forest', 1]), horizon: s => s === 'winter' ? new THREE.Color(0.75, 0.78, 0.84) : new THREE.Color(0.62, 0.7, 0.64),
     sunAzimuth: h => ({ morning: 118, noon: 165, golden: 240, dusk: 255, night: 150 })[h], build,
   };
+  /** Height over the creek's surface nearby; large away from it. */
+  function over(x: number, z: number, h: number) { const at = [0, 0]; const c = Math.abs(toPath(x, z, at)); if (c > 9 || !inside(x, z)) return 9; const k = Math.min(path.length / 4 - 1, Math.round(at[0])) * 4; return c > path[k + 3] + 1.6 ? 9 : h - path[k + 2]; }
+  const dry = (x: number, z: number, h: number, by: number) => smooth(by, by + 0.18, over(x, z, h));
+  /** Aspens stand in groups on the damp ground near the water. */
+  const aspens = (x: number, z: number) => smooth(0.12, 0.3, noise(x / 27 + 11, z / 27 - 4) + 0.12 * smooth(26, 8, toPath(x, z)));
   /** Open ground up the valley, towards the peak: 0 closed forest, 1 open. */
   function corridor(x: number, z: number) { const r = Math.hypot(x, z); if (x > 0 || z > 0) return 0; const b = Math.atan2(-x, -z) * 180 / Math.PI; return smooth(26, 14, Math.abs(b - 43 + 7 * noise(r / 60, 3))) * smooth(520, 200, r); }
   function trees(x: number, z: number, r: number) { const c = toPath(x, z); const open = Math.max(corridor(x, z), smooth(6.5, 4, c), smooth(34, 22, r + 9 * noise(x / 13, z / 13)) * (z > 4 ? 1 : 0.8)); return clamp(0.8 * (1 - open) * (0.8 + 0.9 * noise(x / 21, z / 21)), 0, 1); }
