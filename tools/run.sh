@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run something heavy inside the project's shared resource slice, taking a slot first.
-# usage: tools/run.sh <pool> <mem> <command...>     pools: chrome(3) blender(3) build(2) cpu(3)
+# usage: tools/run.sh <pool> <mem> <command...>     pools: chrome(4) blender(3) build(2) cpu(3)
 # The slice as a whole is capped (CPU 1200%, 24 GB) because the machine is shared with the owner's other work.
 set -euo pipefail
 pool=$1; mem=$2; shift 2
-case $pool in chrome) n=3;; blender) n=3;; build) n=2;; cpu) n=3;; *) echo "unknown pool $pool" >&2; exit 2;; esac
+case $pool in chrome) n=4;; blender) n=3;; build) n=2;; cpu) n=3;; *) echo "unknown pool $pool" >&2; exit 2;; esac
 dir=${XDG_RUNTIME_DIR:-/tmp}/container-slots; mkdir -p "$dir"
 systemctl --user set-property --runtime container.slice CPUQuota=1200% MemoryMax=24G MemorySwapMax=2G 2>/dev/null || true
 while :; do
