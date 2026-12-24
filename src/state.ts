@@ -42,6 +42,8 @@ export interface WorldLike {
   sunAzimuth(hour: Hour): number;
   /** False when this design needs the place built differently (creek and lake exist turned east to west too): the app then loads it again. Absent: the place suits every home. */
   suits?(design: string | null): Promise<boolean>;
+  /** Metres of snow lying on open ground in deep winter, and how patchy it is (0 even .. 1 mostly bare), so that decks and roofs carry as much as the land round them. */
+  snowDepth?: number; snowPatchy?: number;
   /** Fit clearings, plants and the ground's contact shadow to a home. */
   setHome(home: Home | null): void;
   /** Called every frame. */
