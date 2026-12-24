@@ -14,6 +14,8 @@ const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( positi
 const target = (o: THREE.RenderTargetOptions = {}): RT => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
 /** Small floats without alpha, for glow only: in dark rooms their steps would show on the walls. */
 const SMALL: THREE.RenderTargetOptions = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat };
+/** Ten bits per colour, for the finished picture stored as square roots. (three passes the names of WebGL constants on.) */
+const TEN: THREE.RenderTargetOptions = { type: 'UNSIGNED_INT_2_10_10_10_REV' as unknown as THREE.TextureDataType, format: THREE.RGBAFormat, internalFormat: 'RGB10_A2' as THREE.PixelFormatGPU };
 const shader = (name: string, uniforms: U, fragmentShader: string) => new THREE.ShaderMaterial({ name, uniforms, vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fragmentShader}`, depthTest: false, depthWrite: false, toneMapped: false });
 const v2 = () => ({ value: new THREE.Vector2() }), tex = () => ({ value: null as THREE.Texture | null }), num = (x = 0) => ({ value: x });
 /** Exposure as every step sees it: the incident reading from eye.ts, nudged a little by what the picture itself holds. */
@@ -29,7 +31,7 @@ export class Post {
   /** Lens focus for close-ups: distance in metres (null: everything sharp) and f-number of a 35 mm lens. */ focus: { distance: number | null; stop: number } = { distance: null, stop: 2.8 };
   /** Exposure correction in stops, by hand. */ bias = 0;
   upscale = new UpscalePass(); eye: Eye; look!: LookSettings; private over: Partial<LookSettings> = {};
-  scene!: RT; private aoT = target({ type: THREE.UnsignedByteType }); private shaftT = target(); private a = target(); private b = target(); private hist = [target(), target()]; private ldr = target();
+  scene!: RT; private aoT = target({ type: THREE.UnsignedByteType }); private shaftT = target(); private a = target(); private b = target(); private hist = [target(), target()]; private ldr = target(TEN);
   private lumT = target({ format: THREE.RGFormat }); private g1 = target({ format: THREE.RGFormat }); private g2 = target({ format: THREE.RGFormat }); private small = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); private meters = [0, 1].map(() => target({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private down: RT[] = []; private up: RT[] = [];
   private w = 0; private h = 0; private level = ''; private frame = 0; private last = 0; private jump = 4; private fresh = true; private vp = new THREE.Matrix4(); private vpOld = new THREE.Matrix4(); private inv = new THREE.Matrix4(); private eyePos = new THREE.Vector3(); private px = new THREE.Vector2();
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private sc = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private ao: any;
@@ -38,7 +40,7 @@ export class Post {
     const { renderer: r, scene, camera } = ctx; this.eye = new Eye(ctx); this.quad.frustumCulled = false; this.sc.add(this.quad); this.small.setSize(64, 64); this.meters.forEach(m => m.setSize(1, 1));
     this.ao = new N8AOPostPass(scene, camera, 4, 4); this.ao.autoDetectTransparency = false; // left on, it draws all glass twice more
     Object.assign(this.ao.configuration, { aoRadius: 0.55, distanceFalloff: 0.5, intensity: 1.7, denoiseRadius: 10, gammaCorrection: false, colorMultiply: false, renderMode: 1, color: new THREE.Color(0, 0, 0) });
-    this.upscale.grain = 0.006; this.upscale.sharp = 0.5; this.apply();
+    this.upscale.grain = 0.006; this.upscale.sharp = 0.5; this.upscale.rooted = true; this.apply();
   }
   private apply() {
     const l = this.ctx.quality(); if (l === this.level) return; this.level = l; const q = this.look = { ...LOOK[l], ...this.over }, c = this.ao.configuration, w = Math.max(2, this.w), h = Math.max(2, this.h); if (q.ao !== 'off') { c.halfRes = q.ao === 'half'; c.aoSamples = q.aoSamples; c.denoiseSamples = l === 'ultra' ? 12 : 6; }
@@ -100,7 +102,7 @@ export class Post {
     void main() { vec3 c = max( texelFetch( tIn, ivec2( gl_FragCoord.xy ), 0 ).rgb, 0.0 ); float e = evNow();
       if ( local > 0.0 ) { vec2 ab = texture2D( tBase, vUv ).rg; float d = ab.x * stops( c, ev ) + ab.y + e - ev, t = d > 1.1 ? 1.1 + ( d - 1.1 ) * 0.62 : d < - 1.6 ? - 1.6 + ( d + 1.6 ) * 0.8 : d; e += ( t - d ) * local; } // holds bright windows and opens deep shade, as a printer does by hand; edges stay clean
       c = white * ( c * exp2( e ) + texture2D( tBloom, vUv ).rgb * glow ); vec2 q = ( vUv - 0.5 ) * vec2( 1.0, 0.8 ); c = max( c * ( 1.0 - vignette * smoothstep( 0.15, 0.75, dot( q, q ) * 2.0 ) ), 0.0 );
-      c = photo( c ); gl_FragColor = vec4( c, 1.0 ); }`);
+      c = photo( c ); gl_FragColor = vec4( sqrt( c ), 1.0 ); }`);
 
   // ------------------------------------------------------------ the frame
   render(dt: number) {
