@@ -12,7 +12,7 @@
   {"id":"L","size":20,"x":-4.3,"z":-3.0,"y":0.45,"dir":"z","color":"#b9a585"},
   {"id":"K","size":20,"x":-1.862,"z":-3.0,"y":0.45,"dir":"z","color":"#b9a585"},
   {"id":"M","size":20,"x":2.2,"z":-5.6,"y":0.45,"dir":"z"},
-  {"id":"S","size":20,"x":6.3,"z":-7.4,"y":0.45,"dir":"z","color":"#a5563a"}
+  {"id":"S","size":20,"x":6.3,"z":-8.4,"y":0.45,"dir":"z","color":"#a5563a"}
  ],
  "openings": [
   {"c":"G","side":"south","type":"glass","span":[-8.25,-6.512],"head":2.3,"panes":2},
@@ -33,16 +33,16 @@
   {"c":"M","side":"east","type":"window","span":[-1.262,0.238],"sill":0.45,"head":2.15,"panes":2},
   {"c":"M","side":"north","type":"window","span":[3.15,3.7],"sill":1.5,"head":2.15},
   {"c":"S","side":"south","type":"glass","span":[6.65,8.388],"head":2.3,"panes":2},
-  {"c":"S","side":"west","type":"door","span":[-4.25,-3.4],"head":2.1,"style":"glass"},
-  {"c":"S","side":"west","type":"door","span":[-6.85,-6.0],"head":2.1},
-  {"c":"S","side":"east","type":"window","span":[-4.2,-3.6],"sill":1.5,"head":2.1},
+  {"c":"S","side":"west","type":"door","span":[-5.25,-4.4],"head":2.1,"style":"glass"},
+  {"c":"S","side":"west","type":"door","span":[-7.85,-7.0],"head":2.1},
+  {"c":"S","side":"east","type":"window","span":[-5.2,-4.6],"sill":1.5,"head":2.1},
   {"c":"S","side":"north","type":"window","span":[7.25,7.85],"sill":1.2,"head":2.1}
  ],
  "partitions": [
   {"c":"G","from":[-8.6,1.42],"to":[-6.162,1.42],"openings":[{"type":"pocket","span":[-7.002,-6.282],"hinge":"a"}]},
   {"c":"M","from":[2.2,-3.9],"to":[4.638,-3.9],"openings":[{"type":"pocket","span":[2.31,3.015],"hinge":"b"}]},
-  {"c":"S","from":[6.3,-5.3],"to":[8.738,-5.3]},
-  {"c":"S","from":[6.3,-3.35],"to":[8.738,-3.35],"openings":[{"type":"glass","span":[6.65,7.37],"swing":-1,"hinge":"a"}]}
+  {"c":"S","from":[6.3,-6.3],"to":[8.738,-6.3]},
+  {"c":"S","from":[6.3,-4.35],"to":[8.738,-4.35],"openings":[{"type":"glass","span":[6.65,7.37],"swing":-1,"hinge":"a"}]}
  ],
  "rooms": [
   {"id":"bath2","name":"Guest shower room","type":"bath","c":"G","rect":[-8.6,-0.2,-6.162,1.42],"floor":{"set":"floor_slate"},"wall":{"set":"tile_zellige","tint":"#e6dfcf"}},
@@ -51,15 +51,15 @@
   {"id":"kitchen","name":"Kitchen","type":"kitchen","c":"K","rect":[-1.862,-3.0,0.576,3.058],"panels":[{"side":"east","span":[-0.24,2.34],"y":[0.91,1.42],"set":"tile_zellige","tint":"#d9b49a"}]},
   {"id":"bath","name":"Bathroom","type":"bath","c":"M","rect":[2.2,-5.6,4.638,-3.9],"floor":{"set":"floor_slate"},"wall":{"set":"tile_zellige","tint":"#e6dfcf"}},
   {"id":"bed1","name":"Main bedroom","type":"bedroom","c":"M","rect":[2.2,-3.9,4.638,0.458],"accent":{"north":{"set":"plywood_birch"}}},
-  {"id":"laundry","name":"Laundry and store","type":"laundry","c":"S","rect":[6.3,-7.4,8.738,-5.3],"floor":{"set":"floor_slate"}},
-  {"id":"shower","name":"Shower and changing","type":"bath","c":"S","rect":[6.3,-5.3,8.738,-3.35],"floor":{"set":"floor_slate"},"wall":{"set":"tile_zellige","tint":"#e6dfcf"}},
-  {"id":"sauna","name":"Sauna","type":"sauna","c":"S","rect":[6.3,-3.35,8.738,-1.342],"floor":{"set":"wood_deck"},"wall":{"set":"cedar_clad"},"ceiling":{"set":"cedar_clad"}},
+  {"id":"laundry","name":"Laundry and store","type":"laundry","c":"S","rect":[6.3,-8.4,8.738,-6.3],"floor":{"set":"floor_slate"}},
+  {"id":"shower","name":"Shower and changing","type":"bath","c":"S","rect":[6.3,-6.3,8.738,-4.35],"floor":{"set":"floor_slate"},"wall":{"set":"tile_zellige","tint":"#e6dfcf"}},
+  {"id":"sauna","name":"Sauna","type":"sauna","c":"S","rect":[6.3,-4.35,8.738,-2.342],"floor":{"set":"wood_deck"},"wall":{"set":"cedar_clad"},"ceiling":{"set":"cedar_clad"}},
   {"id":"dgl","name":"Garden walk","type":"deck","c":"G","rect":[-6.162,-0.1,-4.3,3.058],"outdoor":true},
   {"id":"dkm","name":"Passage deck","type":"deck","c":"K","rect":[0.576,-2.9,2.2,3.058],"outdoor":true},
   {"id":"stoop","name":"Front step","type":"porch","c":"K","rect":[-1.762,-4.3,-0.162,-3.0],"outdoor":true},
-  {"id":"dms","name":"Bathing deck","type":"deck","c":"M","rect":[4.638,-7.1,6.3,0.458],"outdoor":true},
+  {"id":"dms","name":"Bathing deck","type":"deck","c":"M","rect":[4.638,-8.1,6.3,0.458],"outdoor":true},
   {"id":"sunny","name":"Sun deck","type":"deck","c":"M","rect":[2.2,0.458,6.3,3.058],"outdoor":true},
-  {"id":"cool","name":"Cooling deck","type":"deck","c":"S","rect":[6.3,-1.342,8.738,0.95],"outdoor":true},
+  {"id":"cool","name":"Cooling deck","type":"deck","c":"S","rect":[6.3,-2.342,8.738,0.95],"outdoor":true},
   {"id":"front","name":"Pergola terrace","type":"deck","c":"L","rect":[-6.162,3.058,3.3,5.958],"outdoor":true}
  ],
  "items": [
@@ -80,35 +80,35 @@
   {"m":"towel_hooks","p":[4.038,0,-3.945],"r":180,"on":"bath"},
   {"m":"plant_hanging","p":[4.28,0,0.098],"on":"bed1"},{"m":"bed_platform_queen","p":[3.73,0,-2.54],"on":"bed1"},{"m":"art_f","p":[3.688,1.4,-3.855],"on":"bed1"},{"m":"rug_120x180","p":[2.95,0,-2.5],"on":"bed1"},{"m":"sconce_a","p":[4.398,1.35,-3.855],"on":"bed1"},
   {"m":"sconce_a","p":[3.038,1.35,-3.855],"on":"bed1"},{"m":"armchair_b","p":[4.018,0,-0.292],"r":-160,"on":"bed1"},{"m":"ceiling_disc","p":[3.4,0,-2.6],"on":"bed1"},
-  {"m":"washer_dryer_stack","p":[8.318,0,-7.29],"on":"laundry"},{"m":"utility_sink_60","p":[7.688,0,-7.29],"on":"laundry"},{"m":"ceiling_disc","p":[7.5,0,-6.35],"on":"laundry"},{"m":"drying_rack_wall","p":[7.8,1.5,-5.345],"r":180,"on":"laundry"},
-  {"m":"laundry_basket","p":[7.638,0,-5.65],"on":"laundry"},
-  {"m":"shower_80x80","p":[8.638,0,-4.85],"r":-90,"on":"shower"},{"m":"towel_hooks","p":[7.0,0,-5.255],"on":"shower"},{"m":"bath_stool","p":[8.338,0,-3.55],"on":"shower"},{"m":"ceiling_disc","p":[7.3,0,-4.2],"on":"shower"},
-  {"m":"sauna_bench_180","p":[8.638,0,-2.38],"r":-90,"on":"sauna"},{"m":"sauna_heater","p":[6.65,0,-1.742],"r":90,"on":"sauna"},{"m":"ceiling_disc","p":[7.3,0,-2.4],"on":"sauna"},
+  {"m":"washer_dryer_stack","p":[8.318,0,-8.29],"on":"laundry"},{"m":"utility_sink_60","p":[7.688,0,-8.29],"on":"laundry"},{"m":"ceiling_disc","p":[7.5,0,-7.35],"on":"laundry"},{"m":"drying_rack_wall","p":[7.8,1.5,-6.345],"r":180,"on":"laundry"},
+  {"m":"laundry_basket","p":[7.638,0,-6.65],"on":"laundry"},
+  {"m":"shower_80x80","p":[8.638,0,-5.85],"r":-90,"on":"shower"},{"m":"towel_hooks","p":[7.0,0,-6.255],"on":"shower"},{"m":"bath_stool","p":[8.338,0,-4.55],"on":"shower"},{"m":"ceiling_disc","p":[7.3,0,-5.2],"on":"shower"},
+  {"m":"sauna_bench_180","p":[8.638,0,-3.38],"r":-90,"on":"sauna"},{"m":"sauna_heater","p":[6.65,0,-2.742],"r":90,"on":"sauna"},{"m":"ceiling_disc","p":[7.3,0,-3.4],"on":"sauna"},
   {"m":"pots_group","p":[-5.712,0,2.2],"r":90,"on":"dgl"},{"m":"planter_square","p":[-4.7,0,0.3],"on":"dgl"},
   {"m":"planter_square","p":[1.8,0,-2.45],"on":"dkm"},{"m":"pots_group","p":[0.976,0,2.62],"r":90,"on":"dkm"},
   {"m":"planter_square","p":[5.038,0,-5.2],"on":"dms"},{"m":"bench_out","p":[4.988,0,-2.6],"r":90,"on":"dms"},
   {"m":"lounge_chair_out","p":[3.0,0,1.75],"r":15,"on":"sunny"},{"m":"lounge_chair_out","p":[4.4,0,1.75],"r":-15,"on":"sunny"},{"m":"lantern_out","p":[3.7,0,1.6],"on":"sunny"},
-  {"m":"sun_lounger","p":[8.138,0,-0.2],"on":"cool"},
+  {"m":"sun_lounger","p":[8.088,0,-0.95],"on":"cool"},{"m":"sun_lounger","p":[7.088,0,-0.95],"on":"cool"},
   {"m":"pergola_300x240","p":[-4.582,0,4.558],"on":"front"},{"m":"pergola_300x240","p":[-1.502,0,4.558],"on":"front"},{"m":"pergola_300x240","p":[1.578,0,4.558],"on":"front"},{"m":"dining_set_out","p":[1.438,0,4.558],"r":90,"on":"front"},
   {"m":"sofa_out_200","p":[-2.162,0,5.408],"r":180,"on":"front"},{"m":"coffee_table_out","p":[-2.162,0,4.358],"on":"front"},{"m":"lounge_chair_out","p":[-3.612,0,4.458],"r":90,"on":"front"},
   {"m":"doormat","p":[-1.082,0,-3.4],"r":180,"on":"stoop"},{"m":"light_wall_out","p":[-0.362,1.7,-3.0],"r":180,"on":"stoop"},{"m":"firepit_stone","p":[5.7,0,5.6],"on":"ground"},{"m":"adirondack","p":[4.5,0,6.6],"r":140,"on":"ground"},
-  {"m":"adirondack","p":[6.4,0,7.0],"r":-160,"on":"ground"},{"m":"adirondack","p":[7.2,0,5.2],"r":-80,"on":"ground"},{"m":"heat_pump","p":[-3.1,0,-3.6],"r":180,"on":"ground"},{"m":"rain_barrel","p":[9.188,0,-6.7],"r":90,"on":"ground"},
-  {"m":"firewood_stack_200","p":[9.238,0,-3.0],"r":90,"on":"ground"},{"m":"canoe_rack","p":[-6.9,0,8.4],"r":8,"on":"ground"}
+  {"m":"adirondack","p":[6.4,0,7.0],"r":-160,"on":"ground"},{"m":"adirondack","p":[7.2,0,5.2],"r":-80,"on":"ground"},{"m":"heat_pump","p":[-3.1,0,-3.6],"r":180,"on":"ground"},{"m":"rain_barrel","p":[9.188,0,-7.7],"r":90,"on":"ground"},
+  {"m":"firewood_stack_200","p":[9.238,0,-4.2],"r":90,"on":"ground"},{"m":"canoe_rack","p":[-6.9,0,8.4],"r":8,"on":"ground"}
  ],
  "decks": [
   {"rect":[-6.162,-0.1,-4.3,3.058],"y":0.6,"steps":["north"],"boards":"x"},
   {"rect":[0.576,-2.9,2.2,3.058],"y":0.6,"steps":["north"],"boards":"x"},
   {"rect":[-1.762,-4.3,-0.162,-3.0],"y":0.6,"steps":["north"],"boards":"z"},
-  {"rect":[4.638,-7.1,6.3,0.458],"y":0.6,"steps":["north"],"boards":"x"},
+  {"rect":[4.638,-8.1,6.3,0.458],"y":0.6,"steps":["north"],"boards":"x"},
   {"rect":[-6.162,3.058,3.3,5.958],"y":0.6,"steps":["south"],"boards":"x"},
   {"rect":[2.2,0.458,6.3,3.058],"y":0.6,"steps":["south"],"boards":"x"},
-  {"rect":[6.3,-1.342,8.738,0.95],"y":0.6,"steps":["south"],"boards":"x"}
+  {"rect":[6.3,-2.342,8.738,0.95],"y":0.6,"steps":["south"],"boards":"x"}
  ],
  "roofs": [
   {"type":"shed","rect":[-8.78,-0.5,-5.982,6.858],"y":3.386,"rise":0.55,"high":"south","set":"steel_black","soffit":"pine_boards"},
   {"type":"shed","rect":[-4.48,-3.3,0.756,4.058],"y":3.386,"rise":0.55,"high":"south","set":"steel_black","soffit":"pine_boards"},
   {"type":"shed","rect":[2.02,-5.9,4.818,1.458],"y":3.386,"rise":0.55,"high":"south","set":"steel_black","soffit":"pine_boards"},
-  {"type":"shed","rect":[6.12,-7.7,8.918,-0.342],"y":3.386,"rise":0.55,"high":"south","set":"steel_black","soffit":"pine_boards"}
+  {"type":"shed","rect":[6.12,-8.7,8.918,-1.342],"y":3.386,"rise":0.55,"high":"south","set":"steel_black","soffit":"pine_boards"}
  ],
  "hero": {"eye": [9.5, 3.4, 13.0], "look": [-0.6, 1.4, -0.2], "fov": 50}
 }
