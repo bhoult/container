@@ -4,12 +4,14 @@
 // Vertex colour of the plant files: R ambient occlusion, G flex (wind travel, 1 = 0.5 m), B phase of the branch, A how open the point is to the sky (snow).
 import * as THREE from 'three';
 import { asset, loadGLB, loadKTX2 } from '../engine-assets';
+import { sunData } from './sun';
 
 export const veg = {
   uTime: { value: 0 },                                   // seconds
   uWind: { value: new THREE.Vector3(0.35, 0.15, 0.6) },  // xz: direction times strength (0 still, 0.3 breeze, 1 storm); z: gustiness 0..1
   uSnow: { value: 0 }, uWet: { value: 0 },               // 0..1
   uCanopy: { value: new THREE.Vector4(0, 18, 0, 0) },    // x: how closed the forest is (0..1), y: its height; darkens sky light under the trees
+  uDither: { get value() { return 5.588238 * sunData[38]; } },   // the picture chain averages frames: its counter moves the noise of the fades, so that no pattern stands still
   uVegCam: { value: new THREE.Vector3() },               // viewer position for the cross-fades (VegField.update sets it)
 };
 export const setVegTime = (t: number) => { veg.uTime.value = t; };
@@ -63,10 +65,10 @@ vVeg = color; vVegW = vP; { float d = distance(vO, uVegCam); vVegI = vec4(fract(
 const FPARS = /* glsl */`
 #include <common>
 ${NOISE}
-uniform float uSnow, uWet; uniform vec4 uCanopy; uniform sampler2D uNrm; uniform vec4 uTint; uniform vec4 uLeaf; // leaf: transmission, normal strength, roughness, gloss of the wet leaf
+uniform float uSnow, uWet, uDither; uniform vec4 uCanopy; uniform sampler2D uNrm; uniform vec4 uTint; uniform vec4 uLeaf; // leaf: transmission, normal strength, roughness, gloss of the wet leaf
 varying vec4 vVeg; varying vec3 vVegW; varying vec4 vVegI; float vegAO = 1., vegTrans = 0., vegSnow = 0.; vec3 vegThrough = vec3(0.);
 // cross-fade between levels; must come after every texture lookup that needs derivatives
-void vegFade(){ float g = vIGN(gl_FragCoord.xy); if (g < vVegI.z || g >= vVegI.w) discard; }
+void vegFade(){ float g = vIGN(gl_FragCoord.xy + uDither); if (g < vVegI.z || g >= vVegI.w) discard; }
 float vegCanopy(float y){ return mix(1., mix(.42, 1., smoothstep(0., 1.05, y / uCanopy.y)), uCanopy.x); }`;
 // light coming through leaves, and soft wrap: added to three's own direct term (directLight.color already holds the shadow)
 const FLIGHT = /* glsl */`
@@ -177,7 +179,7 @@ export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpM
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(vP, 1.); gl_Position = projectionMatrix * mvPosition;').replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(vP, 1.);').replace('#include <fog_vertex>', `#include <fog_vertex>\n${VOUT}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `${FPARS}${SNOW}\n${HEAD}`).replace('#include <lights_physical_pars_fragment>', FLIGHT)
       .replace('#include <map_fragment>', /* glsl */`
-        float rw = floor(min(vImpF.y, float(ROWS) - 1.001) + step(vIGN(gl_FragCoord.yx + 17.), smoothstep(.15, .85, fract(min(vImpF.y, float(ROWS) - 1.001))))); vec2 ua = vec2(vImpUv.x, (rw + vImpUv.y) / float(ROWS)), ub = vec2(vImpUv.z, ua.y); vec2 gx = dFdx(vec2(vImpUv.x, vImpUv.y / float(ROWS))), gy = dFdy(vec2(vImpUv.x, vImpUv.y / float(ROWS)));
+        float rw = floor(min(vImpF.y, float(ROWS) - 1.001) + step(vIGN(gl_FragCoord.yx + 17. + uDither), smoothstep(.15, .85, fract(min(vImpF.y, float(ROWS) - 1.001))))); vec2 ua = vec2(vImpUv.x, (rw + vImpUv.y) / float(ROWS)), ub = vec2(vImpUv.z, ua.y); vec2 gx = dFdx(vec2(vImpUv.x, vImpUv.y / float(ROWS))), gy = dFdy(vec2(vImpUv.x, vImpUv.y / float(ROWS)));
         vec4 ta = textureGrad(map, ua, gx, gy), tb = textureGrad(map, ub, gx, gy), na = textureGrad(uNrm, ua, gx, gy), nb = textureGrad(uNrm, ub, gx, gy); float wb = vImpF.x, wa = 1. - wb; vec4 tx = vec4((ta.rgb * ta.a * wa + tb.rgb * tb.a * wb) / max(ta.a * wa + tb.a * wb, 1e-3), mix(ta.a, tb.a, wb)); vec4 nn = mix(na, nb, clamp(tb.a * wb / max(ta.a * wa + tb.a * wb, 1e-3), 0., 1.));
         float hv = vVegI.x, h2 = fract(hv * 7.31 + .17); diffuseColor = vec4(tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2), tx.a);
         vec3 wN = normalize(vImpR * (nn.xyz * 2. - 1.)); vegAO = nn.a; vegSnow = vegSnowAt(normalize(wN + vec3(0., .35, 0.)), nn.a, 0.);`)
@@ -249,8 +251,8 @@ export class VegField extends THREE.Group {
     }
     const mk = (parts: PlantPart[], cap: number, range: [number, number], level: number, isShadow = false): Batch => { const attr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); attr.setUsage(THREE.DynamicDrawUsage); const meshes = parts.map((p, part) => { const q = new THREE.InstancedMesh(p.geometry, p.material, 0); q.userData.veg = { plant, level, part, shadow: isShadow } satisfies VegTag; q.instanceMatrix = attr; q.count = 0; q.frustumCulled = false; q.receiveShadow = true; q.castShadow = false; q.matrixAutoUpdate = false; if (p.depth) q.customDepthMaterial = p.depth; this.add(q); return q; }); return { meshes, attr, n: 0, range }; };
     const ranges = setLodRanges(plant, this.opts.lodScale ?? 1); const lv = [...plant.lods, ...(plant.imp ? [plant.imp] : [])]; const view = lv.map((p, i) => mk(p, N, ranges[i], i)); let shadow: Batch | null = null;
-    if ((this.opts.shadow ?? 60) > 0 && o.shadow !== false) { // separate casters: they must not follow the view's culling, and may be coarser. Drawn only in shadow passes.
-      const sl = Math.min(plant.lods.length - 1, this.opts.shadowLod ?? 1); shadow = mk(plant.lods[sl], N, [0, this.opts.shadow ?? 60], sl, true); const b = shadow; for (const q of b.meshes) { q.castShadow = true; q.receiveShadow = false; q.onBeforeShadow = () => { q.count = b.n; }; q.onAfterShadow = () => { q.count = 0; }; q.onBeforeRender = () => { q.count = 0; }; }
+    if ((this.opts.shadow ?? 75) > 0 && o.shadow !== false) { // separate casters: they must not follow the view's culling, and may be coarser. Drawn only in shadow passes.
+      const sl = Math.min(plant.lods.length - 1, this.opts.shadowLod ?? 1); shadow = mk(plant.lods[sl], N, [0, this.opts.shadow ?? 75], sl, true); const b = shadow; for (const q of b.meshes) { q.castShadow = true; q.receiveShadow = false; q.onBeforeShadow = () => { q.count = b.n; }; q.onAfterShadow = () => { q.count = 0; }; q.onBeforeRender = () => { q.count = 0; }; }
     }
     this.e.push({ plant, m, cells, view, shadow, ranges, top }); this.last.x = 1e9;
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Impostor atlases: imp.py pine_a ...   renders the views through veg.html?bake=<name> (tools/shot.sh), then writes tex/imp_<name>_{color,nrm}.ktx2 and the `imp` entry of the sidecar"""
-import sys, json, subprocess, base64, io, numpy as np
+import os, sys, json, subprocess, base64, io, numpy as np; os.environ['NOPREP'] = '1'
 from PIL import Image
 from atlas import dilate, mips, save_ktx, u8, enc, half; from veglib import OUT, ROOT, CACHE
 for name in sys.argv[1:]:
