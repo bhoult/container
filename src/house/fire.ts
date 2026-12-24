@@ -1,5 +1,6 @@
 // Fire: flames marched through the volume each fireplace marks (`fire_*` meshes), sparks over open pits, smoke from chimney cowls.
 import * as THREE from 'three';
+import { moves } from '../engine/look-settings';
 
 let noise: THREE.Data3DTexture | undefined;
 /** Soft tiling noise in two channels, 32³. */
@@ -41,15 +42,15 @@ export function flames(lo: THREE.Vector3, hi: THREE.Vector3, u: FireLevel, seed:
           vec3 p = vE + d * ( t0 + ( float( k ) + j ) * dt ); p.y += uSize.y * 0.5; float h, v = heat( p, h ); if ( v < 0.004 ) continue; float T = clamp( v * 1.1 - h * 0.75 + 0.15, 0.0, 1.0 );
           c += mix( vec3( 0.85, 0.13, 0.014 ), vec3( 1.0, 0.46, 0.13 ), T ) * v * ( 0.35 + T ) * dt; thick += v * dt;
         }
-        float s = 1.0 / ( uSize.y * 0.14 ); c = 1.0 - exp( - c * s * 1.7 ); o = vec4( c * uGlow, min( 0.9, thick * s * 0.7 ) ); // thick flame grows yellow and hides what is behind it
+        float s = 1.0 / ( uSize.y * 0.14 ); c = 1.0 - exp( - c * s * 1.7 ); o = vec4( c * uGlow, min( 0.9, max( thick * s * 0.7, 0.6 * max( c.r, max( c.g, c.b ) ) ) ) ); // thick flame grows yellow and hides what is behind it
       }`,
   });
-  const mesh = new THREE.Mesh(box, m); mesh.name = 'flames'; mesh.scale.copy(grow); mesh.position.copy(lo).add(hi).multiplyScalar(0.5); mesh.position.y = lo.y + grow.y / 2; mesh.renderOrder = 7; mesh.castShadow = mesh.receiveShadow = false; mesh.userData.cat = 'fire'; return mesh;
+  moves(m); const mesh = new THREE.Mesh(box, m); mesh.name = 'flames'; mesh.scale.copy(grow); mesh.position.copy(lo).add(hi).multiplyScalar(0.5); mesh.position.y = lo.y + grow.y / 2; mesh.renderOrder = 7; mesh.castShadow = mesh.receiveShadow = false; mesh.userData.cat = 'fire'; return mesh;
 }
 
 const quad = new THREE.PlaneGeometry(1, 1);
 const billboards = (n: number) => { const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv); const a = new Float32Array(n * 4).map((_, i) => Math.abs(Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1); g.setAttribute('seed', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n; return g; };
-const sprite = (name: string, n: number, m: THREE.ShaderMaterial, at: THREE.Vector3) => { const mesh = new THREE.Mesh(billboards(n), m); mesh.position.copy(at); mesh.frustumCulled = false; mesh.renderOrder = 8; mesh.name = name; mesh.userData.cat = 'fire'; return mesh; };
+const sprite = (name: string, n: number, m: THREE.ShaderMaterial, at: THREE.Vector3) => { moves(m); const mesh = new THREE.Mesh(billboards(n), m); mesh.position.copy(at); mesh.frustumCulled = false; mesh.renderOrder = 8; mesh.name = name; mesh.userData.cat = 'fire'; return mesh; };
 /** Sparks rising from an open fire at `at` (radius r). */
 export function sparks(at: THREE.Vector3, r: number, u: FireLevel): THREE.Mesh {
   return sprite('sparks', 26, new THREE.ShaderMaterial({
