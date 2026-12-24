@@ -14,7 +14,7 @@ interface World extends WorldLike { waterAt?(x: number, z: number): number; obst
 type Free = 'walk' | 'orbit' | 'fly';
 
 export class Director implements DirectorLike {
-  stops: TourStop[] = []; duration = 0; playing = true; speed = 1; controls: Controls; /** Metres to what is looked at, for depth of field. */ focus = 6; /** Resolves when the tour of the present home is planned. */ ready: Promise<void> = Promise.resolve(); notes: string[] = [];
+  stops: TourStop[] = []; duration = 0; playing = true; speed = 1; controls: Controls; /** Metres to what is looked at, for depth of field. */ focus = 6; /** Resolves when the tour of the present home is planned. */ ready: Promise<void> = Promise.resolve(); notes: string[] = []; /** Called when the picture jumps (seeking): set it to `() => post.snap()`. */ onCut: (() => void) | null = null;
   private time = 0; private rate = 0; private stopAt = -1; private tour?: Track; private doors: [number, number, number, number][] = []; private leaves: Leaf[] = []; private home: Home | null = null; private land: World | null = null; private walker?: Walker; private worker?: Worker; private calls = new Map<number, (m: any) => void>(); private n = 0; private gen = 0;
   private who: 'tour' | 'trip' | 'free' = 'tour'; private free: Free = 'walk'; private trip?: { track: Track; t: number; then: 'tour' | Free; wait?: boolean }; private asked = 0;
   private now = pose(); private tmp = pose(); private hero = look({ x: 9, y: 2, z: 10 }, { x: 0, y: 1.5, z: 0 }, 50);
@@ -35,7 +35,7 @@ export class Director implements DirectorLike {
   }
   play() { if (this.who === 'free') { this.back(); return; } this.playing = true; if (this.trip && this.trip.then !== 'tour') this.back(); this.tell('tour'); }
   pause() { this.playing = false; }
-  seek(p: number) { this.time = Math.min(1, Math.max(0, p)) * this.duration; if (this.who !== 'tour') { this.who = 'tour'; this.trip = undefined; this.playing = false; this.tell('tour'); } this.rest.k = 0; this.stopAt = -1; }
+  seek(p: number) { this.time = Math.min(1, Math.max(0, p)) * this.duration; if (this.who !== 'tour') { this.who = 'tour'; this.trip = undefined; this.playing = false; this.tell('tour'); } this.rest.k = 0; this.stopAt = -1; if (this.tour) { const a = this.tour.at(this.time, this.tmp), c = this.ctx.camera.position; if (Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > 0.6) this.onCut?.(); } }
   goRoom(id: string) { void this.travel({ room: id }, 'walk'); }
   setMode(m: Mode) {
     if (m === 'tour') { this.play(); return; } if (m === 'gallery') { this.playing = false; return; } const was = this.who; if (was !== 'free') this.take(m); else this.free = m; const c = this.now;
