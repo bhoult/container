@@ -32,7 +32,7 @@ if (mode === 'memory') await page.evaluateOnNewDocument(() => {
   w('generateMipmap', a => { const e = all.get(cur(a[0])); if (e && !/ m\d| mips/.test(e.what)) { e.bytes *= 1.333; e.what += ' mips'; } }); w('renderbufferStorage', a => put(bound.get('rb'), a[2] * a[3] * (B[a[1]] ?? 4), `rb ${a[2]}x${a[3]} ${a[1].toString(16)}`)); w('renderbufferStorageMultisample', a => put(bound.get('rb'), a[1] * a[3] * a[4] * (B[a[2]] ?? 4), `rb ${a[3]}x${a[4]} x${a[1]} ${a[2].toString(16)}`));
   w('bufferData', a => put(bound.get('b' + a[0]), typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1]?.byteLength ?? 0, 'buffer')); for (const d of ['deleteTexture', 'deleteBuffer', 'deleteRenderbuffer']) w(d, a => all.delete(a[0]));
 });
-const open = async (q = '') => { await page.goto(`${base}index.html?noui${q}`, { timeout: 120000 }); await page.waitForFunction('window.__ready === true', { timeout: 200000, polling: 100 }); };
+const open = async (q = '') => { await page.goto(`${base}index.html?noui&stream${q}`, { timeout: 120000 }); await page.waitForFunction('window.__ready === true', { timeout: 200000, polling: 100 }); };
 const set = s => page.evaluate(s => window.__app.set(s), s);
 try {
   if (mode === 'scenes') {

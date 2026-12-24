@@ -19,7 +19,9 @@ export function serve({ dir = 'dist', port = 4180, host = '127.0.0.1', base = '/
       const ext = extname(f).slice(1).toLowerCase(), tag = `"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`; const h = { 'content-type': TYPES[ext] ?? 'application/octet-stream', etag: tag, 'cache-control': /-[\w-]{8}\.(js|css|wasm)$/.test(f) ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff' };
       if (q.headers['if-none-match'] === tag) { r.writeHead(304, h).end(); return; } const ae = String(q.headers['accept-encoding'] ?? ''), enc = SQUEEZE.has(ext) && s.size > 900 ? (/\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null) : null;
       if (enc) { const k = `${f}|${tag}|${enc}`; let b = packed.get(k); if (!b) { b = readFile(f).then(d => enc === 'br' ? br(d, { params: { [constants.BROTLI_PARAM_QUALITY]: ext === 'glb' ? 4 : 6, [constants.BROTLI_PARAM_SIZE_HINT]: d.length } }) : gz(d, { level: 6 })); packed.set(k, b); } const d = await b; h['content-encoding'] = enc; h.vary = 'accept-encoding'; h['content-length'] = d.length; r.writeHead(200, h); r.end(q.method === 'HEAD' ? undefined : d); return; }
-      h['content-length'] = s.size; r.writeHead(200, h); if (q.method === 'HEAD') r.end(); else createReadStream(f).on('error', () => r.destroy()).pipe(r);
+      h['accept-ranges'] = 'bytes'; let a = 0, z = s.size - 1; const m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? ''); // a piece of a file: textures load their small sizes first
+      if (m) { a = Number(m[1]); if (m[2]) z = Math.min(z, Number(m[2])); if (a > z) { r.writeHead(416, { 'content-range': `bytes */${s.size}` }).end(); return; } h['content-range'] = `bytes ${a}-${z}/${s.size}`; }
+      h['content-length'] = s.size ? z - a + 1 : 0; r.writeHead(m ? 206 : 200, h); if (q.method === 'HEAD' || !s.size) r.end(); else createReadStream(f, { start: a, end: z }).on('error', () => r.destroy()).pipe(r);
     } catch { if (!r.headersSent) r.writeHead(500); r.end(); }
   }); return new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => ok(server)); });
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { streamSetup, streamTexture } from './engine/stream';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export const BASE = new URL('./', document.baseURI).href;
@@ -10,6 +11,7 @@ let ktx: KTX2Loader | undefined, gltf: GLTFLoader | undefined;
 
 export function initLoaders(renderer: THREE.WebGLRenderer) {
   ktx = new KTX2Loader().setTranscoderPath(`${BASE}lib/basis/`).setWorkerLimit(4).detectSupport(renderer);
+  streamSetup({ all: navigator.webdriver && !new URLSearchParams(location.search).has('stream') }, renderer, ktx); // pictures and tests wait for the large sizes
   gltf = new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
 }
 const glbCache = new Map<string, Promise<GLTF>>();
@@ -18,9 +20,11 @@ export function loadGLB(path: string): Promise<GLTF> {
   let p = glbCache.get(path); if (!p) glbCache.set(path, p = gltf!.loadAsync(asset(path))); return p;
 }
 const texCache = new Map<string, Promise<THREE.Texture>>();
-/** Load a .ktx2 texture once, repeating, with anisotropy. */
+/** Load a .ktx2 texture once, repeating, with anisotropy. It resolves with the small sizes; the large ones follow while it is drawn (engine/stream.ts). A broken file gives plain grey. */
 export function loadKTX2(path: string): Promise<THREE.Texture> {
-  let p = texCache.get(path);
-  if (!p) texCache.set(path, p = ktx!.loadAsync(asset(path)).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t; }));
-  return p;
+  let p = texCache.get(path); if (p) return p; const url = asset(path), color = /color/.test(path);
+  p = streamTexture(url, color).then(s => s ?? ktx!.loadAsync(url).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t as THREE.Texture; })).catch(e => {
+    if (!/^(textures|veg)\//.test(path)) throw e;
+    console.warn(`texture ${path}: ${e?.message ?? e}`); const t = new THREE.DataTexture(new Uint8Array(color ? [150, 145, 138, 255] : /normal|nrm/.test(path) ? [128, 128, 255, 255] : [255, 200, 0, 255]), 1, 1); if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+  }); texCache.set(path, p); return p;
 }

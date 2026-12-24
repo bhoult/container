@@ -3,6 +3,7 @@
 import type { Ctx, Quality } from '../state';
 import type { Post } from './post';
 import { LOOK, type LookSettings } from './look-settings';
+import { streamSetup, streamTick } from './stream';
 import { GpuTimer, profile } from './perf';
 
 /** What each level means: the look's own table (sky, shadows, picture) plus the rest. Modules read `settings(ctx)` when they build things and again when the state event fires with another level. */
@@ -17,6 +18,8 @@ export const QUALITY: Record<Quality, QualitySettings> = {
   high: { ...LOOK.high, maxPixels: 9, vegShadow: 60, vegLod: 1, groundCover: 1, probe: 256, mirror: 0.5, drops: 1, anisotropy: 8, extras: true },
   ultra: { ...LOOK.ultra, maxPixels: 34, vegShadow: 100, vegLod: 1.6, groundCover: 1.4, probe: 256, mirror: 0.75, drops: 1.3, anisotropy: 16, extras: true },
 };
+/** Textures: largest edge and MB of video memory for the large sizes. */
+const TEX: Record<Quality, { max: number; budget: number }> = { low: { max: 1024, budget: 160 }, medium: { max: 1024, budget: 260 }, high: { max: 2048, budget: 480 }, ultra: { max: 4096, budget: 900 } };
 export const settings = (ctx: Ctx) => QUALITY[ctx.quality()];
 let holdFor = 0;
 /** Keep the resolution as it is for a while (the switch to lines draws two pictures at once). */
@@ -40,7 +43,7 @@ export class QualityControl {
   constructor(private ctx: Ctx) {
     this.timer = new GpuTimer(ctx.renderer); (window as any).__profile = profile; // for tools/perf.mjs, also in the built program
     const gl = ctx.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); this.chip = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER)); let saved: Quality | null = null; try { saved = localStorage.getItem(KEY) as Quality; } catch { /* private window */ }
-    this.level = saved && ORDER.includes(saved) ? saved : guess(this.chip, matchMedia('(pointer: coarse)').matches); if (this.level === 'ultra' || TEST) this.level = 'high';
+    this.level = saved && ORDER.includes(saved) ? saved : guess(this.chip, matchMedia('(pointer: coarse)').matches); if (this.level === 'ultra' || TEST) this.level = 'high'; this.textures();
   }
   /** Size of the canvas on the page, in CSS pixels. */
   resize(w: number, h: number, post: Post) { this.w = w; this.h = h; this.post = post; this.size(); }
@@ -55,11 +58,12 @@ export class QualityControl {
   apply(post: Post) {
     this.post = post; const q = this.ctx.state.quality; if (q !== 'auto') { if (q !== this.level) this.setLevel(q, 0); else if (this.step) this.setStep(0); } this.hold = this.t + 0.7; this.hist.length = 0; // loading and crossfades say nothing about the steady cost
   }
-  private setLevel(l: Quality, step = this.step) { this.level = l; this.step = step; this.scale = STEPS[step]; this.banned.clear(); this.hist.length = 0; this.hold = this.t + 1.5; this.size(); if (this.ctx.state.quality === 'auto') { try { localStorage.setItem(KEY, l); } catch { /* private window */ } this.ctx.emit('state', this.ctx.state); } }
+  private textures() { streamSetup({ ...TEX[this.level], anisotropy: QUALITY[this.level].anisotropy }); }
+  private setLevel(l: Quality, step = this.step) { this.level = l; this.textures(); this.step = step; this.scale = STEPS[step]; this.banned.clear(); this.hist.length = 0; this.hold = this.t + 1.5; this.size(); if (this.ctx.state.quality === 'auto') { try { localStorage.setItem(KEY, l); } catch { /* private window */ } this.ctx.emit('state', this.ctx.state); } }
   private setStep(s: number) { this.step = s; this.scale = STEPS[s]; this.hist.length = 0; this.hold = this.t + 0.25; this.size(); }
   /** Start of every frame. */
   tick(dt: number, post: Post) {
-    this.t += dt; this.post = post; if (holdFor > 0) { this.hold = Math.max(this.hold, this.t + holdFor); this.hist.length = 0; holdFor = 0; } if ((devicePixelRatio || 1) !== this.dpr) this.size(); const now = performance.now(), gap = now - this.lastRaf; this.lastRaf = now; if (gap > 1 && gap < 200) { this.gaps.push(gap); if (this.gaps.length > 40) this.gaps.shift(); }
+    this.t += dt; this.post = post; streamTick(performance.now() / 1000); if (holdFor > 0) { this.hold = Math.max(this.hold, this.t + holdFor); this.hist.length = 0; holdFor = 0; } if ((devicePixelRatio || 1) !== this.dpr) this.size(); const now = performance.now(), gap = now - this.lastRaf; this.lastRaf = now; if (gap > 1 && gap < 200) { this.gaps.push(gap); if (this.gaps.length > 40) this.gaps.shift(); }
     if (this.manual) return; if (this.timer.ok) { for (const x of this.timer.poll()) if (x.ms > 0 && x.ms < 500) this.sample(x.ms); this.timer.next(); this.timer.begin('frame'); queueMicrotask(() => { if (!this.manual) this.timer.end(); }); } else if (gap > 1 && gap < 200) this.sample(gap);
   }
   private sample(ms: number) {

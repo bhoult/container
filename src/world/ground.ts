@@ -1,7 +1,8 @@
 // The ground's material: up to eight library sets blended by a biome's rule, without visible repeats, plus snow, wetness, puddles and the shade of the trees.
 // Everything is mapped by world position, so any mesh lying on the land can use it. Built on groundMaterial (engine/lighting.ts), which adds the house's contact shadow and lamplight.
 import * as THREE from 'three';
-import { loadKTX2 } from '../engine-assets';
+import { asset } from '../engine-assets';
+import { streamArray } from '../engine/stream';
 import { groundMaterial } from '../engine/lighting';
 import { libSet } from '../engine/library';
 import type { BiomeDef } from './biomes/types';
@@ -18,11 +19,8 @@ function arrays(names: string[]): Promise<Arrays> {
   const key = names.join(); let p = cache.get(key); if (p) return p;
   p = (async () => {
     const sets = names.map(n => libSet(n)); const pack = async (file: string, on: (i: number) => boolean, srgb: boolean) => {
-      const t = await Promise.all(names.map((n, i) => on(i) ? loadKTX2(`textures/${n}/${file}.ktx2`).then(x => x as THREE.CompressedTexture, () => null) : null)); const w = Math.min(...t.map(x => x ? x.mipmaps![0].width : 1e9)), ref = t.find(x => x);
-      if (!ref) { const d = new THREE.DataArrayTexture(new Uint8Array(4 * names.length).fill(128), 1, 1, names.length); d.needsUpdate = true; return { tex: d as THREE.Texture, ok: names.map(() => false) }; }
-      const chain = (x: THREE.CompressedTexture) => (x.mipmaps as THREE.CompressedTextureMipmap[]).slice(Math.max(0, x.mipmaps!.findIndex(m => m.width === w))); const lv = chain(ref); const ok = t.map(x => !!x && x.format === ref.format && x.mipmaps!.some(m => m.width === w)); const mips: THREE.CompressedTextureMipmap[] = [];
-      for (let l = 0; l < lv.length; l++) { const size = (lv[l].data as Uint8Array).byteLength, d = new Uint8Array(size * names.length); t.forEach((x, i) => { if (ok[i]) { const m = chain(x!)[l]; if (m) { const q = m.data as Uint8Array; d.set(new Uint8Array(q.buffer, q.byteOffset, q.byteLength), i * size); } } }); mips.push({ data: d, width: lv[l].width, height: lv[l].height }); }
-      const a = new THREE.CompressedArrayTexture(mips, w, w, names.length, ref.format as THREE.CompressedPixelFormat, ref.type); a.wrapS = a.wrapT = THREE.RepeatWrapping; a.minFilter = lv.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; a.magFilter = THREE.LinearFilter; a.anisotropy = 8; a.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; a.needsUpdate = true; return { tex: a as THREE.Texture, ok };
+      const r = await streamArray(names.map((n, i) => on(i) ? asset(`textures/${n}/${file}.ktx2`) : null), srgb); if (r) return r;
+      const d = new THREE.DataArrayTexture(new Uint8Array(4 * names.length).fill(128), 1, 1, names.length); d.needsUpdate = true; return { tex: d as THREE.Texture, ok: names.map(() => false) };
     };
     const [c, n, o] = await Promise.all([pack('color', i => !!sets[i]?.maps.color, true), pack('normal', i => !!sets[i]?.maps.normal, false), pack('orm', i => !!sets[i]?.maps.orm, false)]);
     return { col: c.tex, nrm: n.tex, orm: o.tex, lay: sets.map((s, i) => new THREE.Vector4(1 / (s?.size_m ?? 2), 1, c.ok[i] && n.ok[i] && o.ok[i] ? 1 : 0, s?.rough ?? 0.9)), avg: sets.map(s => new THREE.Vector3(...(s?.avg ?? [0.2, 0.18, 0.14]))) };
