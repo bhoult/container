@@ -47,6 +47,7 @@ export class App {
   /** Bring reflections, exposure and moving things to rest. The graphics driver sometimes drops draws of a new material without an error; only a repeat a moment later is safe
    *  (BRIEF.md, "Found on the way"), so the reflections are taken again: at once for pictures (`snap`), else little by little while the program runs. */
   private async settle(snap: boolean) {
+    if (snap) await this.home?.settled(); // the sun's bounce in its final quality
     // all shaders first and in the background, where the driver compiles them side by side; whatever draws before that compiles its own one after the other
     streamAhead(this.scene, this.camera, this.quality.height); await compileScene(this.renderer, this.scene, this.camera, this.post.composer.inputBuffer, f => this.ctx.emit('loading', 0.8 + 0.15 * f));
     this.air.update(0); this.world?.update(0.016, this.air.conditions); this.home?.update(0.016, this.camera, this.air.conditions);

@@ -145,14 +145,18 @@ export class Home {
   private worker!: Worker; private waiting?: (v: any) => void; private lmTex!: THREE.DataTexture; private fireTex!: THREE.DataTexture;
   private async startWorker(id: string, design: string, sets: string, models: string) {
     const [w, h] = this.info.atlas; const tex = () => { const t = new THREE.DataTexture(new Uint16Array(w * h * 4), w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }; this.lmTex = tex(); this.fireTex = tex(); (this.lmTex.image.data as Uint16Array).fill(0x3800);
-    const res = await fetch(asset(`bake/${id}.gib.gz`)); if (!res.ok) { console.warn(`no baked light for ${id}`); return; } const baked = await res.arrayBuffer(); const proxies = await this.proxies();
-    this.worker = new Worker(new URL('./light-worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = e => { if (e.data.type === 'error') console.warn('light:', e.data.message); this.waiting?.(e.data); this.waiting = undefined; }; const r = await this.ask({ type: 'load', design, sets, models, baked, proxies }); this.hasLight = r.type === 'loaded';
+    const res = await fetch(asset(`bake/${id}.gib.gz`)); if (!res.ok) { console.warn(`no baked light for ${id}`); this.finer(); return; } const baked = await res.arrayBuffer(); const proxies = await this.proxies();
+    this.worker = new Worker(new URL('./light-worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = e => { if (e.data.type === 'finer') { if (e.data.message) console.warn('light:', e.data.message); this.finer(); return; } if (e.data.type === 'error') console.warn('light:', e.data.message); this.waiting?.(e.data); this.waiting = undefined; }; const r = await this.ask({ type: 'load', design, sets, models, baked, proxies }); this.hasLight = r.type === 'loaded'; if (!this.hasLight) this.finer();
   }
   private ask(m: any): Promise<any> { return new Promise(res => { this.waiting = res; this.worker.postMessage(m); }); }
-  private busy = false; private next?: SkyLight;
+  private busy = false; private next?: SkyLight; private last?: SkyLight; private work: Promise<void> = Promise.resolve();
+  /** The worker has its finer table for the sun's bounce: solve the last sky again. A question that is under way already uses it. */
+  private finer = () => {}; private fine = new Promise<void>(f => { this.finer = () => { f(); if (this.last && !this.busy) this.work = this.relight(this.last); }; });
+  /** Resolves when the light has its final quality, a few seconds after loading. Pictures wait for it. */
+  async settled() { await this.fine; await this.work; }
   /** Solve the light for this sky and upload it. Calls that arrive while busy collapse into the last one. */
   async relight(s: SkyLight): Promise<void> {
-    this.lampsOut.value = s.lamps; shared.lm.value = this.lmTex; shared.lmFire.value = this.fireTex; if (!this.hasLight) return; if (this.busy) { this.next = s; return; } this.busy = true;
+    this.lampsOut.value = s.lamps; shared.lm.value = this.lmTex; shared.lmFire.value = this.fireTex; if (!this.hasLight) return; this.last = s; if (this.busy) { this.next = s; return; } this.busy = true;
     const a = new Float32Array(27); s.sky.forEach((c, i) => a.set([c.r, c.g, c.b], i * 3)); a.set(s.sunDir.toArray(), 18); a.set([s.sun.r, s.sun.g, s.sun.b], 21); a[24] = s.lamps; a[25] = s.fire; a[26] = s.auto ? 1 : 0; const r = await this.ask({ type: 'light', sky: a }); this.busy = false;
     if (r.type === 'light') { this.lightMs = r.ms; (this.lmTex.image as any).data = r.map; this.lmTex.needsUpdate = true; (this.fireTex.image as any).data = r.fire; this.fireTex.needsUpdate = true; this.rooms.forEach((q, i) => { q.lamp.value = r.rooms[i]; this.hearth[i] = s.fire > 0.01 ? r.rooms[this.rooms.length + i] / s.fire : 1; }); this.volumes(r.vol); } if (this.next) { const n = this.next; this.next = undefined; await this.relight(n); }
   }
@@ -165,7 +169,7 @@ export class Home {
     for (const [r, q] of mean) r.probeLum.value = Math.max(1e-5, q[0] / q[1] * 0.886);
   }
   dispose() {
-    this.worker?.terminate(); for (const d of this.disposables) d.dispose(); this.veil.dispose(); this.mirrors.dispose(); this.glow.dispose(); this.group.traverse(o => notInProbes.delete(o));
+    this.last = undefined; this.finer(); this.worker?.terminate(); for (const d of this.disposables) d.dispose(); this.veil.dispose(); this.mirrors.dispose(); this.glow.dispose(); this.group.traverse(o => notInProbes.delete(o));
     for (const r of this.rooms) { r.vol.forEach(v => v.value?.dispose()); (r.env?.userData as any)?.rt?.dispose(); } this.lmTex?.dispose(); this.fireTex?.dispose(); forgetMaterials(this.mats);
   }
 }
