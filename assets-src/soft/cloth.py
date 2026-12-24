@@ -1,5 +1,6 @@
 """Cloth recipes, settled on bed_queen and sofa_200. All return Parts and cache the result under a key naming their parameters."""
 from soft import *
+drop_ob = drop
 def jit(x, y, z, a, f, seed=0): return A(noise.turbulence_vector(Vector((x * f + seed * 3.7, y * f - seed * 1.3, z * f + seed)), 2, False)) * a
 def crumple(V, seed=0, big=.012, small=.005, k=(.3, .3, 1)): return V + A([jit(*p, big, 3, seed) + jit(*p, small, 9, seed + 4) for p in V]) * A(k)
 def key(*a, **k): return hashlib.md5(repr((a, sorted(k.items()))).encode()).hexdigest()[:12]
@@ -39,11 +40,14 @@ def pillow(w=.70, d=.48, vol=.030, colliders=(), M=None, seed=0, mat='lib_cotton
     return cached('pillow_' + key(w, d, vol, [np.round(c.V.sum(0), 3).tolist() + [len(c.V)] for c in colliders], None if M is None else np.round(A(M), 4).tolist(), seed, mat, tris, pressure, bend, tension, shrink, flange, res, frames, k, smooth, gravity, piping, corner, wr), run)
 
 def sstep(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def fill(w, d, vol, seed=0, **k):
+    """A cushion inflated while lying on a flat floor: calm, taut shape for prop(); +Z is its front."""
+    return pillow(w, d, vol, [rbox(w * 2, d * 2, .1, z=-.1, bevel=.01)], Matrix.Translation((0, 0, .05)), seed=seed, **{**dict(pressure=60, bend=.2, tension=45, shrink=-.01), **k})
 def prop(parts, x, yb, h, lean=14, rz=0, roll=0, slump=.3, chop=0, sink=.014, bend=0, squash=1, crease=.5):
     """Stand free-inflated cushions up (list from pillow()): the back leans `lean` degrees against the plane y = yb, the bottom edge rests at height h and spreads, the filling sags, the top may be chopped in."""
     P = np.vstack([p.V for p in parts]); d = P[:, 1].max(); w = P[:, 0].max(); L = math.radians(lean); n0 = 0; out = []; tr = []
     for p in parts:
-        V = p.V.copy(); u, v, n = V.T.copy(); t = v / d; n = n * squash * (1 - slump * t * (1 - .3 * t)); n = n + bend * (t ** 2) * .04
+        V = p.V.copy(); u, v, n = V.T.copy(); t = v / d; n = (n - n.min() if False else n - .5 * n.max()) * squash * (1 - slump * t * (1 - .3 * t)); n = n + bend * (t ** 2) * .04
         if chop: g = np.exp(-(u / (w * .34)) ** 2) * sstep(-.35, 1, t); v = v - chop * g; n = n * (1 - .35 * chop / .05 * np.exp(-(u / (w * .10)) ** 2) * sstep(.1, 1, t))
         a = math.radians(roll); u, v = u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a); y = v * math.sin(L) - n * math.cos(L); z = v * math.cos(L) + n * math.sin(L); a = math.radians(rz); X = u * math.cos(a) - y * math.sin(a); Y = u * math.sin(a) + y * math.cos(a); tr.append(np.stack([X, Y, z], 1))
     B = np.vstack(tr); dy = yb + .012 - B[:, 1].max(); dz = h - sink - B[:, 2].min()
@@ -68,7 +72,7 @@ def throw(w, d, colliders, pos, seed=0, mat='lib_knit@c', t=.007, tris=2200, res
     """Blanket: one sheet laid out by pos(u, v) -> x, y, z above the colliders and dropped; gets thickness, optionally tassels along its two x ends."""
     def run():
         V, F, uv, (nx, ny) = sheet(w, d, res, pos); V = crumple(V, seed, big, small, (.4, .4, 1)); ob = ob_from(V, F, uv); cs = [collider(c, friction=friction) for c in colliders]
-        simulate(ob, frames, cs, mass=.12, tension=tension, shear=tension / 3, bend=bend, shrink=shrink, sd=t * 1.3, cd=t + .003, quality=7, selfcol=selfcol, friction=friction, self_friction=12); P = np.empty(len(V) * 3, np.float32); ob.data.vertices.foreach_get('co', P); P = P.reshape(-1, 3).astype(float); ob2 = [shell(finish(ob, mat, tris, smooth=smooth), t)]
+        simulate(ob, frames, cs, mass=.12, tension=tension, shear=tension / 3, bend=bend, shrink=shrink, sd=min(t * 1.3, .4 * res), cd=t + .003, quality=7, selfcol=selfcol, friction=friction, self_friction=12); P = np.empty(len(V) * 3, np.float32); ob.data.vertices.foreach_get('co', P); P = P.reshape(-1, 3).astype(float); ob2 = [shell(finish(ob, mat, tris, smooth=smooth), t)]
         if fringe:
             s = ny + 1; ends = [(list(range(ny + 1)), list(range(s, s + ny + 1))), (list(range(nx * s, nx * s + ny + 1)), list(range((nx - 1) * s, (nx - 1) * s + ny + 1)))]; rg = np.random.default_rng(seed); T = BVHTree.FromPolygons(np.vstack([c.V for c in colliders]).tolist(), np.vstack([c.F + o for c, o in zip(colliders, np.cumsum([0] + [len(c.V) for c in colliders[:-1]]))]).tolist())
             for e, e2 in ends:
@@ -106,3 +110,55 @@ def pad(sx, sy, sz, r=.02, mat='lib_linen@a', crown=(0, 0, 0), n=(8, 8, 8), seg=
     V[:, 2] += H[2]; K, inv = np.unique(np.round(V, 5), axis=0, return_inverse=True); F = inv.reshape(-1)[F]; T = np.vstack([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]); T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; p = Part(K, T, np.zeros((len(T), 3, 2)), np.zeros((len(T), 3, 3)), mat); box_uv(p, grain)
     if shape: p.V = shape(p.V)
     p.N = corner_normals(p.V, p.F, angle); p.V = p.V + A([x, y, z]); return p
+def boxcushion(w, d, h, seed=0, mat='lib_linen@a', tris=2600, res=.022, bulge=1.12, pressure=60, tension=45, bend=.4, shrink=-.012, piping=None, corner=.045, frames=60, notch=None, smooth=1, wr=.004, k='', crown=.022):
+    """Foam cushion with a boxed edge: six sewn panels blown up a little past their volume on a flat base. Centred in x and y, bottom near z = 0. piping = (radius, segments, material)."""
+    def run():
+        n = [max(3, round(q / res)) for q in (w, d, h)]; idx = {}; P = []; F = []; U = []
+        def vid(q):
+            if q not in idx: idx[q] = len(P); P.append([(q[0] / n[0] - .5) * w, (q[1] / n[1] - .5) * d, q[2] / n[2] * h])
+            return idx[q]
+        for ax in range(3):
+            j, l = (ax + 1) % 3, (ax + 2) % 3
+            for s in (0, n[ax]):
+                for a in range(n[j]):
+                    for b in range(n[l]):
+                        c = []
+                        for da, db in ((0, 0), (1, 0), (1, 1), (0, 1)): q = [0, 0, 0]; q[ax] = s; q[j] = a + da; q[l] = b + db; c.append(vid(tuple(q)))
+                        if s == 0: c = c[::-1]
+                        o = [i for i in range(3) if i != ax]; F.append(c); U.append([[P[i][o[0]] + ax * .37, P[i][o[1]] + ax * .21] for i in c])
+        V = A(P); r = min(corner, w / 2, d / 2); cx, cy = np.maximum(np.abs(V[:, 0]) - (w / 2 - r), 0), np.maximum(np.abs(V[:, 1]) - (d / 2 - r), 0); L = np.hypot(cx, cy); s = np.where(L > 0, np.maximum(cx, cy) / np.maximum(L, 1e-9), 1); R = V.copy(); V[:, 0] = np.where(L > 0, np.sign(V[:, 0]) * (w / 2 - r + cx * s), V[:, 0]); V[:, 1] = np.where(L > 0, np.sign(V[:, 1]) * (d / 2 - r + cy * s), V[:, 1])
+        if notch: notch(V)
+        V0 = V
+        for go in range(4):   # Blender's cloth now and then loses a vertex: try again with other wrinkles
+            V = crumple(V0, seed + 20 * go, wr, wr * .5, (1, 1, 1)); V[:, 2] += .012; ob = ob_from(V, A(F), A(U)); fl = collider(rbox(w * 1.6, d * 1.6, .1, z=-.1, bevel=.01)); simulate(ob, frames, [fl], mass=.1, tension=tension, shear=tension / 3, bend=bend, pressure=pressure * min(1, .02 / res) ** 2.5 * (1, .7, .5, .35)[go], volume=w * d * h * bulge, shrink=shrink, selfcol=False, quality=10 + 4 * go)
+            if not ob['bad'] or go == 3: break
+            drop(fl); drop(ob)
+        Q = np.empty(len(V) * 3, np.float32); ob.data.vertices.foreach_get('co', Q); Q = Q.reshape(-1, 3).astype(float); g = lambda q, m: 1 - np.abs(np.clip(q / m, -1, 1)) ** 2.6; Q[:, 2] += crown * g(Q[:, 0], w / 2) * g(Q[:, 1], d / 2) * np.clip(Q[:, 2] / h, 0, 1); ob.data.vertices.foreach_set('co', Q.astype(np.float32).reshape(-1)); ob.data.update(); out = [finish(ob, mat, tris, smooth=smooth)]; drop(fl)
+        if piping:
+            for z in (0, h):
+                e = np.where((np.abs(R[:, 2] - z) < 1e-6) & ((np.abs(np.abs(R[:, 0]) - w / 2) < 1e-6) | (np.abs(np.abs(R[:, 1]) - d / 2) < 1e-6)))[0]; per = lambda x, y: (x + w / 2 if y < -d / 2 + 1e-6 else w + (y + d / 2) if x > w / 2 - 1e-6 else w + d + (w / 2 - x) if y > d / 2 - 1e-6 else 2 * w + d + (d / 2 - y)); e = sorted(e, key=lambda i: per(R[i, 0], R[i, 1])); lp = smooth_loop(Q[e], 1); q = lp[np.linspace(0, len(lp), piping[1], endpoint=False).astype(int)]; out.append(sweep(q, piping[0], piping[2] if len(piping) > 2 else mat, seg=5, closed=True))
+        return out
+    return cached('box_' + key(w, d, h, seed, mat, tris, res, bulge, pressure, tension, bend, shrink, piping, corner, frames, smooth, wr, k, crown), run)
+def along(points, off=.012, r=.03):
+    """Starting pose for a throw: u runs along this (x, z) path, the middle of the cloth at the middle of the path."""
+    Q = A(points, float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); t = np.linspace(0, s[-1], 200); X, Z = np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1]); k = max(1, int(r / s[-1] * 200)); ker = np.ones(2 * k + 1) / (2 * k + 1); f = lambda a: np.convolve(np.pad(a, k, mode='reflect', reflect_type='odd'), ker, 'valid'); X, Z = f(X), f(Z); return s[-1], lambda u: (np.interp(u + s[-1] / 2, t, X), np.interp(u + s[-1] / 2, t, Z) + off)
+def curtain(w, drop, z, seed=0, mat='lib_linen@a', x=0, y=0, tris=2600, flat=1.35, amp=.045, folds=None, thick=.0025, res=.02, frames=45, lean=0):
+    """One gathered curtain panel: `flat` metres of cloth hung on `w` metres of rail at height z. The heading is pinned in pinch pleats and the rest hangs by simulation."""
+    def run():
+        nf = folds or max(3, round(flat / .15)); rg = np.random.default_rng(seed); ph = np.cumsum(rg.uniform(.75, 1.25, nf)); ph = np.concatenate([[0], ph / ph[-1]]); amps = rg.uniform(.75, 1.2, nf + 1)
+        def pos(u, v):
+            t = np.clip(u / flat + .5, 0, 1); k = np.interp(t, np.linspace(0, 1, nf + 1), np.arange(nf + 1)); f = (.5 - v / drop); am = amp * np.interp(k, np.arange(nf + 1), amps) * (.55 + .6 * f); xx = np.interp(k, np.arange(nf + 1), ph) - .5
+            return xx * w * (1 + .10 * f) + .010 * np.sin(k * 2 * math.pi * 2) * f, am * np.cos(k * 2 * math.pi), z - (.5 - v / drop) * drop
+        V, F, uv, (nx, ny) = sheet(flat, drop, res * 1.0, pos); s = ny + 1; V = crumple(V, seed, .010, 0, (.6, 1, 0)); pin = {i * s + ny: 1 for i in range(nx + 1)}; pin.update({i * s + ny - 1: 1 for i in range(nx + 1)}); V0 = A(pos(*[q.reshape(-1) for q in np.meshgrid(np.linspace(-flat / 2, flat / 2, nx + 1), np.linspace(-drop / 2, drop / 2, ny + 1), indexing='ij')])).T; top = list(pin); V[top] = V0[top]
+        ob = ob_from(V, F, uv); wall = collider(rbox(3, .05, drop + .2, y=amp * 1.75 + .025, z=z - drop - .1, bevel=0)); simulate(ob, frames, [wall], mass=.12, tension=25, shear=6, bend=.6, air=2, sd=.35 * res, cd=.004, quality=6, selfcol=True, pin=pin, damping=8); p = shell(finish(ob, mat, tris // 2, smooth=2), thick); drop_ob(wall); return p
+    return cached('curt_' + key(w, drop, seed, mat, tris, flat, amp, folds, thick, res, frames, z), run).at(x=x, y=y)
+def fit(parts, x=None, y0=None, y1=None, soft=.035):
+    """Press bedding inside limits (|x| <= x, y0 <= y <= y1), as if tucked in against the mattress: only what lies in the last `soft` metres or beyond is squeezed."""
+    sq = lambda q, lim: np.where(q > lim - soft, lim - soft + soft * np.tanh((q - lim + soft) / soft), q); out = []
+    for p in parts:
+        q = p.copy()
+        if x is not None: q.V[:, 0] = np.sign(q.V[:, 0]) * sq(np.abs(q.V[:, 0]), x)
+        if y0 is not None: q.V[:, 1] = -sq(-q.V[:, 1], -y0)
+        if y1 is not None: q.V[:, 1] = sq(q.V[:, 1], y1)
+        q.N = corner_normals(q.V, q.F, 120); out.append(q)
+    return out

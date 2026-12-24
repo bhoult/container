@@ -12,7 +12,7 @@ for d in (RAW, CACHE, MODELS): os.makedirs(d, exist_ok=True)
 A = np.asarray
 
 # plain colours (sRGB) for materials without a tint: used by the preview until the texture sets exist, and by the light-bake proxy
-PLAIN = dict(oak_light='#c8a578', walnut='#6b4630', plywood_birch='#d9bf95', steel_black='#1d1d1e', brass='#b98f4a', chrome='#c9ccd0', steel_brushed='#a9abad', plastic_black='#1b1b1c', plastic_white='#e8e8e6',
+PLAIN = dict(cotton='#eeece6', linen='#e6e2d9', paint_satin='#eceae4', oak_light='#c8a578', walnut='#6b4630', plywood_birch='#d9bf95', steel_black='#1d1d1e', brass='#b98f4a', chrome='#c9ccd0', steel_brushed='#a9abad', plastic_black='#1b1b1c', plastic_white='#e8e8e6',
              rubber_black='#161616', rug_kilim='#a8694c', rug_persian='#7d3b34', jute='#b99a6c', wicker='#b48a58', wood_black='#262321', pine_boards='#d2ab74', oak='#c8a578', copper='#b8734f')
 def srgb(h): c = [int(h.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]; return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c]
 
@@ -165,12 +165,13 @@ def simulate(ob, frames=60, colliders=(), mass=.15, tension=15, compression=None
         g = ob.vertex_groups.new(name='pin'); [g.add([int(i)], float(w), 'REPLACE') for i, w in pin.items()]; s.vertex_group_mass = 'pin'
     if shrink_group:
         g = ob.vertex_groups.new(name='shrink'); [g.add([int(i)], float(w), 'REPLACE') for i, w in shrink_group.items()]; s.vertex_group_shrink = 'shrink'
-    t = time.time()
+    t = time.time(); rest = np.empty(len(ob.data.vertices) * 3, np.float32); ob.data.vertices.foreach_get('co', rest); rest = rest.reshape(-1, 3)
     for f in range(1, frames + 1):
         if on_frame: on_frame(f, m)
         sc.frame_set(f)
     me = evaluated(ob); V = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', V); bpy.data.meshes.remove(me); ob.modifiers.remove(m); V = V.reshape(-1, 3).astype(float); ob.data.vertices.foreach_set('co', V.astype(np.float32).reshape(-1)); ob.data.update()
-    print(f'  cloth {len(V)} verts, {frames} frames: {time.time() - t:.0f} s, z {V[:, 2].min():.3f}..{V[:, 2].max():.3f}'); return ob
+    e = np.empty(len(ob.data.edges) * 2, np.int32); ob.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); l = np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1); l0 = np.linalg.norm(rest[e[:, 0]] - rest[e[:, 1]], axis=1); st = (l / np.maximum(l0, 1e-4)); bad = int((st > 2.2).sum())
+    print(f'  cloth {len(V)} verts, {frames} frames: {time.time() - t:.0f} s, z {V[:, 2].min():.3f}..{V[:, 2].max():.3f}' + (f'  WARNING {bad} overstretched edges, max {st.max():.1f}' if bad else '')); ob['bad'] = bad; return ob
 def finish(ob, mat, tris, subdiv=0, smooth=0, angle=180):
     """Turn a settled cloth into a part: relax, optionally subdivide, reduce to `tris`, and keep the shading of the dense version by transferring its normals."""
     if smooth: mod(ob, 'SMOOTH', factor=.5, iterations=smooth)
@@ -238,3 +239,25 @@ def save(name, parts, category, tags=(), anchor='floor', tints=None, proxy=None,
     json.dump(dict(proxy=proxy or 500), open(os.path.join(RAW, name + '.opt'), 'w')); by = {}
     for p in parts: by[p.mat] = by.get(p.mat, 0) + p.tris
     print(f'RAW {name}: {sum(by.values())} tris, x {lo[0]:.3f}..{hi[0]:.3f}  y {lo[1]:.3f}..{hi[1]:.3f}  z {lo[2]:.3f}..{hi[2]:.3f}  {by}', flush=True)
+def fillet(points, r=.05, k=6, closed=False):
+    """Polyline with its corners rounded to radius r (exact arcs): for bent tube and bar."""
+    P = A(points, float); n = len(P); out = []
+    for i in range(n):
+        if not closed and i in (0, n - 1): out.append(P[i]); continue
+        a, b, c = P[i - 1], P[i], P[(i + 1) % n]; u, v = (a - b), (c - b); lu, lv = np.linalg.norm(u), np.linalg.norm(v); u, v = u / lu, v / lv; th = math.acos(np.clip(u @ v, -1, 1)); rr = r[i] if hasattr(r, '__len__') else r
+        if th > math.pi - .02 or rr <= 0: out.append(b); continue
+        t = min(rr / math.tan(th / 2), lu * .49, lv * .49); rr = t * math.tan(th / 2); w = (u + v) / np.linalg.norm(u + v); cen = b + w * (rr / math.sin(th / 2)); p, q = b + u * t - cen, b + v * t - cen; om = math.acos(np.clip(p @ q / rr ** 2, -1, 1))
+        for s in np.linspace(0, 1, k + 1): out.append(cen + (math.sin((1 - s) * om) * p + math.sin(s * om) * q) / math.sin(om))
+    return A(out)
+def surf(fn, nu, nv, mat, closed=False, uv=None, angle=80, flip=False, caps=False):
+    """Surface from fn(s, t) on s, t in 0..1 (arrays) -> x, y, z; closed joins s = 1 to s = 0. UVs follow arc length. caps closes the t ends with a fan."""
+    s, t = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij'); P = np.stack([A(q) + 0 * s for q in fn(s, t)], -1); du = np.concatenate([np.zeros((1, nv + 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2), 0)]); dv = np.concatenate([np.zeros((nu + 1, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
+    U = np.stack([du.max(1)[:, None] + 0 * s, dv.max(0)[None] + 0 * s], -1) if uv is None else np.stack([A(q) + 0 * s for q in uv(s, t)], -1); V = P.reshape(-1, 3); W = U.reshape(-1, 2); m = nv + 1; i, j = np.meshgrid(np.arange(nu), np.arange(nv), indexing='ij'); a = (i * m + j).reshape(-1); F = np.concatenate([np.stack([a, a + m, a + m + 1], 1), np.stack([a, a + m + 1, a + 1], 1)])
+    if flip: F = F[:, ::-1]
+    uvc = W[F]; mp = np.arange(len(V))
+    if closed: mp[nu * m:] = np.arange(m)
+    F = mp[F]
+    if caps:
+        for q, sg in ((0, 1), (nv, -1)):
+            c = len(V); V = np.vstack([V, P[:nu, q].mean(0)]); ring = np.arange(nu) * m + q; nx = np.roll(ring, -1); f = np.stack([np.full(nu, c), nx, ring], 1)[:, ::sg * (1 if not flip else -1)]; F = np.vstack([F, f]); ax = np.argsort(np.ptp(P[:nu, q], axis=0))[1:]; uvc = np.concatenate([uvc, V[f][:, :, ax]])
+    ar = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) > 1e-10; F, uvc = F[ar], uvc[ar]; return Part(V, F, uvc, corner_normals(V, F, angle), mat)
