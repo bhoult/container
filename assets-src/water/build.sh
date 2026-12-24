@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Bakes the creek and lake places: assets-src/water/build.sh <mountains|near> <creek|lake>. Work files go to assets-src/cache/world/, results to public/assets/world/.
+set -euo pipefail
+cd "$(dirname "$0")/../.."; c=assets-src/cache/world; mkdir -p $c; b=$1; [ $c/$b -nt assets-src/water/$b.rs ] && [ $c/$b -nt assets-src/water/places.rs ] && [ $c/$b -nt assets-src/water/common.rs ] || rustc --edition 2021 -A warnings -O -C target-cpu=native -o $c/$b assets-src/water/$b.rs
+tools/run.sh cpu 6G $c/$b "$2" $c "${@:3}"
