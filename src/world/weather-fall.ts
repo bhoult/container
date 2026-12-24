@@ -54,7 +54,8 @@ void main() {
   #endif
   a = min( a, 1.0 ); gl_FragColor = vec4( vC.rgb * a, a );
 }`;
-function blended(o: THREE.ShaderMaterialParameters) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, toneMapped: false, ...o }); }
+/** Alpha is blended so that it marks these pixels as moving: the antialiasing averages pictures over time and would wipe thin fast things away (see moves() in look-settings.ts). */
+function blended(o: THREE.ShaderMaterialParameters) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.AddEquation, side: THREE.DoubleSide, toneMapped: false, ...o }); }
 /** Many small cards that differ only by four random numbers. */
 function cards(n: number, seedOf?: (i: number, a: Float32Array) => void) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new Float32Array(n * 4); let s = 12345; for (let i = 0; i < n * 4; i++) { s = (s * 1664525 + 1013904223) >>> 0; a[i] = s / 4294967296; } if (seedOf) for (let i = 0; i < n; i++) seedOf(i, a); g.setAttribute('seed', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n; return g;
