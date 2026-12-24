@@ -32,7 +32,7 @@ impl Planner {
     pub fn tour(&mut self) -> Vec<f32> { if let Some(n) = &self.nav { self.tour = n.tour(); } keys(&self.tour.mv) }
     /// Only for tests: a crash like the ones that must not happen. It leaves this wasm instance unusable, as they do.
     pub fn crash(&mut self) { panic!("a crash on request"); }
-    pub fn tour_info(&self) -> String { json!({"stops": self.tour.stops.iter().map(|s| json!({"label": s.label, "room": s.room, "time": s.time})).collect::<Vec<_>>(), "doors": self.tour.doors, "notes": self.tour.notes, "clear": self.tour.clear}).to_string() }
+    pub fn tour_info(&self) -> String { json!({"stops": self.tour.stops.iter().map(|s| json!({"label": s.label, "room": s.room, "time": s.time, "from": s.from, "again": s.again})).collect::<Vec<_>>(), "doors": self.tour.doors, "notes": self.tour.notes, "clear": self.tour.clear}).to_string() }
     /// A trip from one pose to another through doors and round the house.
     pub fn route(&self, from: &[f32], to: &[f32], hurry: f32) -> Vec<f32> { self.nav.as_ref().map_or(vec![], |n| keys(&n.route(pose(from), pose(to), hurry))) }
     pub fn room(&self, id: &str) -> Vec<f32> { self.nav.as_ref().and_then(|n| n.room_pose(id)).map_or(vec![], |p| flat(&p)) }

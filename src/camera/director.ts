@@ -9,6 +9,8 @@ import { Controls, type Wish } from './controls';
 import { circle, fitFov, flat, look, pose, smooth, Track, wrap, type Pose } from './track';
 
 const EYE = 1.55, D = Math.PI / 180, IN_FOV = 62, OUT_FOV = 50, OUT = 42, FAR = 110, HIGH = 45, CLEAR = 0.35;
+/** A chapter of the tour. `t`: the camera comes into the room; `view`: the moment that shows it best (both 0..1). `again`: another walk through a room with a chapter of its own; it has no `room`. */
+export interface Chapter extends TourStop { view: number; again?: boolean }
 interface Leaf { mover: number; hinge: [number, number, number]; edge: [number, number, number]; turn: number; /** how far it can open before it meets a thing, as built and the other way: 1 is fully open */ free: [number, number]; side: number }
 interface World extends WorldLike { waterAt?(x: number, z: number): number; obstacles?(): Float32Array }
 type Free = 'walk' | 'orbit' | 'fly';
@@ -38,7 +40,8 @@ export class Director implements DirectorLike {
   }
   play() { if (this.who === 'free') { this.back(); return; } this.playing = true; if (this.trip && this.trip.then !== 'tour') this.back(); this.tell('tour'); }
   pause() { this.playing = false; }
-  seek(p: number) { this.time = Math.min(1, Math.max(0, p)) * this.duration; if (this.who !== 'tour') { this.who = 'tour'; this.trip = undefined; this.playing = false; this.tell('tour'); } this.rest.k = 0; this.stopAt = -1; if (this.tour) { const a = this.tour.at(this.time, this.tmp), c = this.ctx.camera.position; if (Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > 0.6) this.onCut?.(); } }
+  /** Jump to a place in the tour. Given exactly the `t` of a chapter it goes to the moment that shows that room best. */
+  seek(p: number) { const q = this.stops.find(s => s.t === p && p > 0) as Chapter | undefined; if (q?.view) p = q.view; this.time = Math.min(1, Math.max(0, p)) * this.duration; if (this.who !== 'tour') { this.who = 'tour'; this.trip = undefined; this.playing = false; this.tell('tour'); } this.rest.k = 0; this.stopAt = -1; if (this.tour) { const a = this.tour.at(this.time, this.tmp), c = this.ctx.camera.position; if (Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z) > 0.6) this.onCut?.(); } }
   /** The first `seconds` of the tour as `n` poses, the first being the hero view, with the vertical field of view for this window. Moves nothing. Empty while no tour is planned: wait for `ready`. */
   preview(seconds: number, n: number): Pose[] { const t = this.tour; if (!t) return []; return Array.from({ length: n }, (_, i) => { const s = Math.min(t.duration, n > 1 ? seconds * i / (n - 1) : 0), p = t.at(s, pose()); p.fov = fitFov(p.fov, this.ctx.camera.aspect, smooth(Math.min(s, t.duration - s) / 5)); return p; }); }
   goRoom(id: string) { void this.travel({ room: id }, 'walk'); }
@@ -61,7 +64,7 @@ export class Director implements DirectorLike {
     // a second try with a fresh worker; if that fails too there is still a turn round the house
     for (let k = 0; k < 2 && !r; k++) { if (!await this.hold(home)) { if (gen !== this.gen) return; continue; } if (gen !== this.gen) return; const heights = new Float32Array(n * n); if (this.land) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = this.low((i / (n - 1) * 2 - 1) * half, (j / (n - 1) * 2 - 1) * half); const crash = this.breakPlans > 0; if (crash) this.breakPlans--; const q = await this.call({ type: 'tour', half, heights, things: things.slice(), hero: new Float32Array([...v.eye.toArray(), ...v.look.toArray(), v.fov]), crash }, [heights.buffer]); if (gen !== this.gen) return; if (!q.error && q.keys?.length) r = q; }
     this.walker?.things(things); let track: Track; const before = this.stops, dur = this.duration; let stops: TourStop[];
-    if (r) { track = new Track(r.keys); stops = r.info.stops.map((s: any) => ({ label: s.label, t: track.duration ? s.time / track.duration : 0, ...(s.room ? { room: s.room } : {}) })); this.notes = r.info.notes; this.doors = r.info.doors; }
+    if (r) { track = new Track(r.keys); stops = r.info.stops.map((s: any) => ({ label: s.label, t: track.duration ? s.from / track.duration : 0, view: track.duration ? s.time / track.duration : 0, ...(s.room ? { room: s.room } : {}), ...(s.again ? { again: true } : {}) })); this.notes = r.info.notes; this.doors = r.info.doors; }
     else { track = circle(this.hero, v.look, home.info.lo, home.info.hi, (x, z) => this.low(x, z)); stops = [{ label: 'Outside', t: 0 }]; this.doors = []; this.notes = ['planning failed: only a turn round the house']; }
     for (const w of this.notes) console.info('tour:', w);
     // the setting changed under a running tour: stay at the same place in it
