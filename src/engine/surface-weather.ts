@@ -74,14 +74,19 @@ if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
     }
   }
   if ( uSnow > 0.001 ) {
+    float wxS = uSnow * ( 1.0 - 0.9 * wxBare( vWp ) );
     vec3 nW = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ); float n1 = wxNoise( vWp.xz * 4.3 + vWp.y * 2.1 ), n2 = wxNoise( vWp.xz * 19.0 - vWp.y * 13.0 ), n3 = wxNoise( wxT * 61.0 );
     float op = openAbove( wxQ + vec3( n1 - 0.5, 0.0, n2 - 0.5 ) * 0.2 * wxFlat ); float a = max( wxUp, 0.0 ) * 0.72 + max( nW.y, 0.0 ) * 0.28 + ( n1 - 0.5 ) * 0.30 + ( n2 - 0.5 ) * 0.22 + ( n3 - 0.5 ) * 0.12;
-    float lie = smoothstep( 1.02 - 0.72 * uSnow, 1.10 - 0.66 * uSnow, a ) * op; float dust = smoothstep( 0.62, 0.95, n1 * 0.5 + n2 * 0.3 + n3 * 0.2 + 0.35 * dot( wxN.xz, - normalize( uFallSlope + 1e-4 ) ) ) * 0.35 * op * uSnow * step( -0.2, wxUp );
-    float sn = clamp( max( lie, dust ), 0.0, 1.0 ) * min( 1.0, uSnow * 3.0 ) * uHabit.w; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.87, 0.92 ), sn ); roughnessFactor = mix( roughnessFactor, 0.88, sn ); metalnessFactor *= 1.0 - sn;
+    float lie = smoothstep( 1.02 - 0.72 * wxS, 1.10 - 0.66 * wxS, a ) * op; float dust = smoothstep( 0.62, 0.95, n1 * 0.5 + n2 * 0.3 + n3 * 0.2 + 0.35 * dot( wxN.xz, - normalize( uFallSlope + 1e-4 ) ) ) * 0.35 * op * wxS * step( -0.2, wxUp );
+    float sn = clamp( max( lie, dust ), 0.0, 1.0 ) * min( 1.0, wxS * 3.0 ) * uHabit.w * wxCold( vWp ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.87, 0.92 ), sn ); roughnessFactor = mix( roughnessFactor, 0.88, sn ); metalnessFactor *= 1.0 - sn;
     normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( normalize( mix( wxN, vec3( 0.0, 1.0, 0.0 ), 0.3 ) + vec3( n2 - 0.5, 0.0, n3 - 0.5 ) * 0.35 ), 0.0 ) ).xyz ), sn * 0.85 ) );
   }
 }
 `;
+/** Fires in the open keep the snow away: x, z, radius, how hot (0..1). */
+export const melt = { uMelt: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0.1, 0)) }, /** how deep the place's snow lies (1 = a snowy forest) and the share of ground that it leaves bare */ uLay: { value: new THREE.Vector2(1, 0) } };
+export const MELT_GLSL = 'uniform vec2 uLay; float wxBare( vec3 p ) { float t = mix( 1.15, 0.27, uLay.y ); return smoothstep( t - 0.05, t + 0.05, 0.6 * wxNoise( p.xz * 0.8 + p.y ) + 0.28 * wxNoise( p.xz * 2.9 ) + 0.12 * wxNoise( p.xz * 11.0 ) ); }\n' +
+  'uniform vec4 uMelt[ 3 ]; float wxCold( vec3 p ) { float k = 1.0; for ( int i = 0; i < 3; i ++ ) k *= 1.0 - uMelt[ i ].w * smoothstep( uMelt[ i ].z * 1.25, uMelt[ i ].z * 0.75, distance( p.xz, uMelt[ i ].xy ) ); return k; }\n';
 /** What wet surfaces mirror low down is not sky but trees and hills: sine of the height up to which the place is closed in, and how bright that is. */
 export const around = { uAround: { value: new THREE.Vector2(0.5, 0.25) } };
 const MIRROR = /* glsl */`
@@ -93,7 +98,7 @@ if ( wxGloss > 0.0 ) { vec3 r = normalize( ( vec4( reflect( - geometryViewDir, g
 export const falling = { uRain: { value: 0 } };
 /** Add weather to a patched physical shader. `mode` is the light mode of lighting.ts; the ground (4) looks after itself. */
 export function applySurface(s: THREE.WebGLProgramParametersWithUniforms, mode: number, m: THREE.Material) {
-  if (mode === 0 || mode === 4 || m.transparent || m.userData.noWeather) return; Object.assign(s.uniforms, shelter, falling, around, { uTime: lighting.shared.time, uWet: lighting.shared.wet, uSnow: lighting.shared.snow, uHabit: { value: habit(m.name) } });
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime, uWet, uSnow, uRain; uniform vec4 uHabit; uniform vec2 uAround;\n${WX_NOISE}${SHELTER_GLSL}`).replace('#include <emissivemap_fragment>', `${BODY}\n#include <emissivemap_fragment>`).replace('#include <lights_fragment_end>', `${MIRROR}\n#include <lights_fragment_end>`);
+  if (mode === 0 || mode === 4 || m.transparent || m.userData.noWeather) return; Object.assign(s.uniforms, shelter, falling, around, melt, { uTime: lighting.shared.time, uWet: lighting.shared.wet, uSnow: lighting.shared.snow, uHabit: { value: habit(m.name) } });
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime, uWet, uSnow, uRain; uniform vec4 uHabit; uniform vec2 uAround;\n${WX_NOISE}${SHELTER_GLSL}${MELT_GLSL}`).replace('#include <emissivemap_fragment>', `${BODY}\n#include <emissivemap_fragment>`).replace('#include <lights_fragment_end>', `${MIRROR}\n#include <lights_fragment_end>`);
 }
 lighting.surface.key = 'wx'; lighting.surface.apply = applySurface;

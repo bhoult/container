@@ -3,22 +3,22 @@ import * as THREE from 'three';
 import type { Home } from '../house/home';
 import type { Biome, Conditions, Ctx, PrecipitationLike } from '../state';
 import { settings } from '../engine/quality';
-import { around, falling as rainNow } from '../engine/surface-weather';
+import { around, falling as rainNow, melt } from '../engine/surface-weather';
 import { shared } from '../engine/lighting';
 import { veg } from './veg-material';
 import { setWaterWeather } from './water';
 import { air, Falling, MAX_LAMPS } from './weather-fall';
 import { GlassWeather } from './weather-glass';
 import { Shelter, WX_LAYER } from './weather-shelter';
-import { SnowLayer } from './weather-snow';
+import { DEPTH, SnowLayer } from './weather-snow';
 
 const AROUND: Record<Biome, [number, number]> = { forest: [0.55, 0.16], creek: [0.42, 0.22], lake: [0.16, 0.35], meadow: [0.14, 0.35], desert: [0.06, 0.6] };
 const LUX = 1 / 15000; // light units per lux, as in crates/core/src/gi.rs
 export class Precipitation implements PrecipitationLike {
-  shelter: Shelter; fall = new Falling(); glass: GlassWeather; snow: SnowLayer; private home: Home | null = null; private panes: { p: THREE.Vector3; n: THREE.Vector3; area: number; room: number }[] = []; private outs: { p: THREE.Vector3; c: THREE.Color }[] = []; private t = 0; private lampAge = 0;
+  shelter: Shelter; fall = new Falling(); glass: GlassWeather; snow: SnowLayer; private home: Home | null = null; private panes: { p: THREE.Vector3; n: THREE.Vector3; area: number; room: number }[] = []; private outs: { p: THREE.Vector3; c: THREE.Color }[] = []; private pits: THREE.Vector3[] = []; private t = 0; private lampAge = 0;
   constructor(private ctx: Ctx) { this.shelter = new Shelter(ctx.renderer); this.glass = new GlassWeather(ctx.renderer); this.snow = new SnowLayer(this.shelter); this.snow.onEaves = e => this.eaves(e); ctx.scene.add(this.fall.group, this.snow.group); ctx.camera.layers.enable(WX_LAYER); }
   setHome(h: Home | null) {
-    this.home = h; this.panes = []; this.outs = []; this.glass.setHome(h); this.snow.setHome(h); this.fall.setEaves(null); if (!h) { this.shelter.set(null); return; } this.shelter.set(h.group);
+    this.home = h; this.panes = []; this.outs = []; this.pits = (h?.info.lamps ?? []).filter(l => l.fire && (l.room < 0 || h!.info.rooms[l.room]?.outdoor)).slice(0, 3).map(l => new THREE.Vector3(...l.p)); this.glass.setHome(h); this.snow.setHome(h); this.fall.setEaves(null); if (!h) { this.shelter.set(null); return; } this.shelter.set(h.group);
     for (const q of h.info.panes) { const a = new THREE.Vector3(...q.a), b = new THREE.Vector3(...q.b), d = b.clone().sub(a); const w = Math.hypot(d.x, d.z); this.panes.push({ p: a.clone().add(b).multiplyScalar(0.5), n: new THREE.Vector3(...q.n), area: Math.abs(w * d.y), room: q.room }); }
     for (const l of h.info.lamps) if (!l.fire && (l.room < 0 || h.info.rooms[l.room]?.outdoor)) this.outs.push({ p: new THREE.Vector3(...l.p), c: new THREE.Color(1, 0.72, 0.42).multiplyScalar(l.lm * LUX / (4 * Math.PI)) });
   }
@@ -38,6 +38,8 @@ export class Precipitation implements PrecipitationLike {
   update(dt: number, c: Conditions) {
     this.t += dt; this.shelter.update(Math.min(dt, 0.05)); const { camera, state } = this.ctx, on = !state.wire; const u = veg.uWind.value, L = Math.hypot(u.x, u.y) || 1, gust = 1 + 0.22 * Math.sin(this.t * 0.7) * Math.sin(this.t * 0.31 + 1), sp = c.wind * 5; const wx = u.x / L * sp, wz = u.y / L * sp; rainNow.uRain.value = c.rain; around.uAround.value.fromArray(AROUND[state.biome]); setWaterWeather(c.rain, u.x / L * c.wind, u.y / L * c.wind);
     if (Math.max(c.rain, c.snowfall, c.wet, c.snow) > 0.004) { const s = c.rain >= c.snowfall ? 7.5 : 0.95 / 0.55; this.shelter.setSlope(wx / s, wz / s); air.uTime.value = shared.time.value; for (let i = 0; i < 6; i++) air.uSky.value[i].copy(c.light.sky[i]); const hpx = this.ctx.renderer.domElement.height || 1080; air.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / hpx; if ((this.lampAge += dt) > 0.25 || dt > 0.015) { this.lampAge = 0; this.lamps(c); } }
+    for (let i = 0; i < 3; i++) { const q = this.pits[i]; melt.uMelt.value[i].set(q?.x ?? 0, q?.z ?? 0, 0.62, q ? Math.min(1, c.light.fire * 1.5) : 0); }
+    const land = this.ctx.world() as { snowDepth?: number; snowPatchy?: number } | null; melt.uLay.value.set(Math.min(1.2, (land?.snowDepth ?? DEPTH) / DEPTH), land?.snowPatchy ?? 0);
     void this.layer(); this.snow.update(c.snow, on); const cold = Math.max(0, c.snow * 1.6 - 0.6), q = settings(this.ctx); this.glass.extras = q.extras; this.glass.update(dt, camera, c.rain, c.wet, cold * 0.8, Math.max(cold * 0.9, c.rain * 0.35), on);
     this.fall.share = q.drops; this.fall.update(dt, camera, c.rain, c.snowfall, wx * gust, wz * gust, on);
   }

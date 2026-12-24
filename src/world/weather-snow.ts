@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import type { Home } from '../house/home';
 import { patch, shared } from '../engine/lighting';
-import { WX_NOISE } from '../engine/surface-weather';
+import { MELT_GLSL, melt, WX_NOISE } from '../engine/surface-weather';
 import type { SnowMesh, SnowOpts } from './snow-build';
 import { buildSills } from './snow-sills';
 import type { Shelter } from './weather-shelter';
 
-const DEPTH = 0.15; // metres on an open roof when it is full winter
+const WALL = 0.10; // from the finished inside face to the outside of a wall, and a little less than the frames stand out
+export const DEPTH = 0.15; // metres on an open roof when it is full winter
 const plain = (m: THREE.Mesh, name: string) => { m.name = name; m.userData = { wire: false, treatAsOpaque: true, weather: true }; m.visible = false; return m; };
 const join = (a: Float32Array, b: ArrayLike<number>) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
 /** Add the drifts on the window ledges to the big mesh, lit by the half of the sky that a wall sees. */
@@ -20,7 +21,7 @@ export class SnowLayer {
   constructor(private shelter: Shelter) {
     this.group.name = 'lying snow'; const m = this.mat = new THREE.MeshStandardMaterial({ name: 'snow', roughness: 0.75, metalness: 0 }); m.color.setRGB(0.86, 0.885, 0.93); m.shadowSide = THREE.DoubleSide;
     patch(m, 1, undefined, s => {
-      s.uniforms.uSnow = shared.snow; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 base; attribute vec2 ao; varying vec2 vSo; uniform float uSnow;\n' + WX_NOISE).replace('#include <begin_vertex>', 'float grow = clamp( uSnow * 1.35 - 0.6 * ( 0.65 * wxNoise( position.xz * 2.3 ) + 0.35 * wxNoise( position.xz * 7.1 ) ) * ( 1.0 - uSnow ), 0.0, 1.0 ); vec3 transformed = mix( base, position, grow ); vSo = ao;');
+      s.uniforms.uSnow = shared.snow; Object.assign(s.uniforms, melt); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 base; attribute vec2 ao; varying vec2 vSo; uniform float uSnow;\n' + WX_NOISE + MELT_GLSL).replace('#include <begin_vertex>', 'float grow = uLay.x * clamp( uSnow * 1.35 - 0.6 * ( 0.65 * wxNoise( position.xz * 2.3 ) + 0.35 * wxNoise( position.xz * 7.1 ) ) * ( 1.0 - uSnow ) - 1.4 * ( 1.0 - wxCold( position ) ) - 1.4 * wxBare( position ), 0.0, 1.0 ); vec3 transformed = mix( base, position, grow ); vSo = ao;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSo;\n${WX_NOISE}`).replace(/vec4 lmT = texture2D\( uLm, vLm \);/g, 'vec4 lmT = mix( vec4( 0.0, 0.0, 0.0, vSo.x ), texture2D( uLm, vLm ) * vSo.x, smoothstep( 0.9, 1.0, vSo.y ) );')
         .replace('#include <normal_fragment_maps>', /* glsl */`{ vec2 p = vWp.xz + vWp.y * vec2( 0.7, 0.3 ); float d = length( vViewPosition ); vec2 e = vec2( 0.01, 0.0 ); float a = 1.0, f = 2.3; vec2 g = vec2( 0.0 ); for ( int i = 0; i < 4; i ++ ) { float k = smoothstep( 90.0 / f, 25.0 / f, d ); if ( k > 0.0 ) g += a * k * vec2( wxNoise( p * f + e * f ) - wxNoise( p * f - e * f ), wxNoise( p * f + e.yx * f ) - wxNoise( p * f - e.yx * f ) ); a *= 0.36; f *= 3.7; } normal = normalize( normal - ( viewMatrix * vec4( g.x, 0.0, g.y, 0.0 ) ).xyz * 2.2 ); }`)
         .replace('#include <aomap_fragment>', /* glsl */`#if NUM_DIR_LIGHTS > 0
@@ -36,7 +37,7 @@ export class SnowLayer {
   private async make(h: Home, fine: boolean) {
     const b = this.shelter.box, area = (b.max.x - b.min.x) * (b.max.z - b.min.z), step = area > 260 ? 0.0125 : 0.01; const scan = await this.shelter.scan(step); if (!scan || this.made !== h) return;
     const sill = await buildSills(h, scan); if (this.made !== h) return;
-    const paths = h.info.panes.filter(p => p.entry || p.kind === 'slider').map(p => { const cx = (p.a[0] + p.b[0]) / 2, cz = (p.a[2] + p.b[2]) / 2, L = p.entry ? 7 : 0.5; return [cx, cz, cx + p.n[0] * L, cz + p.n[2] * L, p.entry ? 0.42 : 0.35, Math.min(p.a[1], p.b[1])]; }); const opts: SnowOpts = { k: fine ? 2 : 4, depth: DEPTH, paths };
+    const paths = h.info.panes.filter(p => p.entry || p.kind === 'slider').map(p => { const cx = (p.a[0] + p.b[0]) / 2, cz = (p.a[2] + p.b[2]) / 2, L = p.entry ? 7 : 0.5; return [cx, cz, cx + p.n[0] * L, cz + p.n[2] * L, p.entry ? 0.42 : 0.35, Math.min(p.a[1], p.b[1])]; }); const opts: SnowOpts = { k: fine ? 2 : 4, depth: DEPTH, paths, heaps: h.info.items.filter(q => q.m === 'firepit' || q.m === 'firepit_stone').map(q => [q.mat[12], q.mat[14], q.m === 'firepit' ? 0.6 : 0.78]), rooms: h.info.rooms.filter(q => !q.outdoor).map(q => [q.lo[0] - WALL, q.lo[2] - WALL, q.hi[0] + WALL, q.hi[2] + WALL, q.lo[1] - 0.2, q.hi[1]]) };
     const w = new Worker(new URL('./snow-worker.ts', import.meta.url), { type: 'module' }); const m = await new Promise<SnowMesh>((ok, no) => { w.onmessage = e => e.data.error ? no(new Error(e.data.error)) : ok(e.data); w.onerror = e => no(new Error(e.message)); w.postMessage({ scan, opts }, [scan.top, scan.under, scan.lu, scan.lv].map(a => a.buffer)); }).finally(() => w.terminate()); if (this.made !== h) return;
     this.clear(); const g = new THREE.BufferGeometry(); if (sill.idx.length) addSills(m, sill); for (const [k, a, n] of [['position', m.pos, 3], ['base', m.base, 3], ['normal', m.nor, 3], ['lmuv', m.lm, 2], ['ao', m.ao, 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(a, n)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); this.mesh = plain(new THREE.Mesh(g, this.mat), 'snow'); this.mesh.receiveShadow = true; this.group.add(this.mesh); this.ms = m.ms; this.tris = m.idx.length / 3; this.eaves = m.eaves; this.onEaves?.(m.eaves); this.icicles(m.eaves);
   }
@@ -45,5 +46,5 @@ export class SnowLayer {
     for (let i = 0; i < e.length; i += 7) { const [x, y, z, ox, oz, fall, t] = e.subarray(i, i + 7); if (fall < 1.2 || t < 0.12) continue; const s = Math.abs(ox) > Math.abs(oz) ? z : x, side = Math.abs(ox) > Math.abs(oz) ? ox * 31 : oz * 57; const band = n1(s * 0.9 + side), r = n1(s * 211.3 + side * 1.7); if (r > 0.10 + 0.42 * Math.max(0, band - 0.35)) continue; const v = n1(s * 97.7 + side * 3.1), len = 0.03 + (0.08 + 0.34 * band * band) * v * v, rad = 0.0045 + len * 0.028; at.push(new THREE.Matrix4().compose(new THREE.Vector3(x + ox * 0.004, y - 0.004, z + oz * 0.004), q.setFromAxisAngle(up, v * 40), new THREE.Vector3(rad, len, rad))); }
     if (!at.length) return; const c = new THREE.LatheGeometry([[0, -1], [0.10, -0.97], [0.24, -0.78], [0.42, -0.5], [0.62, -0.24], [0.9, -0.05], [1.15, 0.02]].map(([a, b]) => new THREE.Vector2(a, b)), 7); const m = this.ice = new THREE.InstancedMesh(c, this.iceMat, at.length); at.forEach((a, i) => m.setMatrixAt(i, a)); m.computeBoundingSphere(); plain(m, 'icicles'); m.renderOrder = 3; this.group.add(m);
   }
-  update(snow: number, on: boolean) { if (this.mesh) this.mesh.visible = on && snow > 0.01; this.grow.value = Math.min(1, Math.max(0, snow * 2 - 1)); if (this.ice) this.ice.visible = on && this.grow.value > 0.02; }
+  update(snow: number, on: boolean) { if (this.mesh) this.mesh.visible = on && snow > 0.01; this.grow.value = Math.min(1, Math.max(0, snow * 2 - 1)) * Math.min(1, melt.uLay.value.x * 1.2 - 0.2); if (this.ice) this.ice.visible = on && this.grow.value > 0.02; }
 }
