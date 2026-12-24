@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { settings } from '../../engine/quality';
 import { clamp, fbm, mix, noise, smooth } from '../noise';
 import { loadBackdrop } from '../mountains';
-import { loadPack } from '../pack';
+import { flipList, flipRows, loadPack } from '../pack';
 import { sprayMesh } from '../spray';
 import { Stones } from '../stones';
 import { shared } from '../../engine/lighting';
@@ -13,10 +13,12 @@ import type { BiomeDef, BuildEnv } from './types';
 import { groundColor, SNOWY } from './util';
 
 const NONE = -Infinity;
-export async function creek(): Promise<BiomeDef> {
-  const P = await loadPack('creek/near.bin.gz'); const n: number = P.n, d: number = P.d, x0: number = P.x0, z0: number = P.z0, S = n * d, gn = n / 2, gd = d * 2; const G: Uint16Array = P.ground, W: Uint16Array = P.water, F: Uint8Array = P.flow, path: Float32Array = P.path; const dec = (v: number) => P.ylo + v * P.yk;
+/** `mirrored`: turned east to west, for homes whose best view looks north-east (side.ts). The shape is turned, not the light, the stones or the textures. */
+export async function creek(mirrored = false): Promise<BiomeDef> {
+  const fl = mirrored ? -1 : 1;
+  const P = await loadPack('creek/near.bin.gz'); const n: number = P.n, d: number = P.d, z0: number = P.z0, S = n * d, gn = n / 2, gd = d * 2, x0: number = mirrored ? -P.x0 - S + d : P.x0, gx0 = mirrored ? x0 + d : x0; const G: Uint16Array = mirrored ? flipRows(P.ground, gn) : P.ground, W: Uint16Array = mirrored ? flipRows(P.water, n) : P.water, F: Uint8Array = mirrored ? flipRows(P.flow, n, 4) : P.flow, path: Float32Array = mirrored ? flipList(P.path, 4) : P.path, rocks: Float32Array = mirrored ? flipList(P.rocks, 8, 6) : P.rocks; if (mirrored) for (let i = 0; i < F.length; i += 4) F[i] = 255 - F[i]; const dec = (v: number) => P.ylo + v * P.yk;
   const inside = (x: number, z: number) => x >= x0 && z >= z0 && x < x0 + S - 0.5 && z < z0 + S - 0.5;
-  const ground = (x: number, z: number) => { const u = clamp((x - x0) / gd, 0, gn - 1.001), v = clamp((z - z0) / gd, 0, gn - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * gn + i; return dec((G[o] * (1 - a) + G[o + 1] * a) * (1 - b) + (G[o + gn] * (1 - a) + G[o + gn + 1] * a) * b); };
+  const ground = (x: number, z: number) => { const u = clamp((x - gx0) / gd, 0, gn - 1.001), v = clamp((z - z0) / gd, 0, gn - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * gn + i; return dec((G[o] * (1 - a) + G[o + 1] * a) * (1 - b) + (G[o + gn] * (1 - a) + G[o + gn + 1] * a) * b); };
   const waterAt = (x: number, z: number) => { if (!inside(x, z)) return NONE; const i = Math.round((x - x0) / d), j = Math.round((z - z0) / d), w = W[j * n + i]; if (!w) return NONE; const y = dec(w); return y > ground(x, z) - 0.02 ? y : NONE; };
   const toPath = (x: number, z: number, out?: number[]) => { let b = 1e9, k = 0, t = 0; for (let i = 0; i < path.length - 4; i += 4) { const ax = path[i], az = path[i + 1], bx = path[i + 4] - ax, bz = path[i + 5] - az; const s = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)); const e = (x - ax - bx * s) ** 2 + (z - az - bz * s) ** 2; if (e < b) { b = e; k = i; t = s; } } const r = Math.sqrt(b); if (out) { const bx = path[k + 4] - path[k], bz = path[k + 5] - path[k + 1]; out[0] = k / 4 + t; out[1] = r * Math.sign(bx * (z - path[k + 1]) - bz * (x - path[k])); } return r; };
 
@@ -27,12 +29,12 @@ export async function creek(): Promise<BiomeDef> {
 /** height over the creek's surface; large where there is no creek */ float overWater(vec3 p){ vec2 q = (p.xz - uLevel.xy) * uLevel.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 99.; vec2 e = textureLod(tLevel, q, 0.).rg; return e.y > .5 ? p.y - e.x / e.y : 99.; }`;
 
   // blocks of 4 m along the channel, outside the shared mesh's finest ring, that get a fine mesh of their own
-  const B = 4, HALF = 24, blocks = new Set<string>(); for (let bz = z0 / B; bz < (z0 + S) / B; bz++) for (let bx = x0 / B; bx < (x0 + S) / B; bx++) { const cx = (bx + 0.5) * B, cz = (bz + 0.5) * B; if (Math.max(Math.abs(cx), Math.abs(cz)) < HALF || bx * B < x0 + 2 || bz * B < z0 + 2 || (bx + 1) * B > x0 + S - 2 || (bz + 1) * B > z0 + S - 2) continue; if (toPath(cx, cz) < 7.5) blocks.add(`${bx},${bz}`); }
+  const B = 4, HALF = 24, blocks = new Set<string>(); for (let bz = Math.floor(z0 / B); bz < (z0 + S) / B; bz++) for (let bx = Math.floor(x0 / B); bx < (x0 + S) / B; bx++) { const cx = (bx + 0.5) * B, cz = (bz + 0.5) * B; if (Math.max(Math.abs(cx), Math.abs(cz)) < HALF || bx * B < x0 + 2 || bz * B < z0 + 2 || (bx + 1) * B > x0 + S - 2 || (bz + 1) * B > z0 + S - 2) continue; if (toPath(cx, cz) < 7.5) blocks.add(`${bx},${bz}`); }
   const isHole = (x: number, z: number) => blocks.has(`${Math.floor(x / B)},${Math.floor(z / B)}`); const cellAt = (m: number) => m <= 24.01 ? 0.25 : m <= 48.01 ? 0.5 : m <= 96.01 ? 1 : 2;
 
   const def: BiomeDef = {
     id: 'creek', radius: 1200, snowDepth: 0.2, blend: 24, canopy: [0.55, 16], reliefs: ['creek/land.rlf.gz'],
-    height: (x, z, r) => r[0].at(x, z),
+    height: (x, z, r) => r[0].at(fl * x, z),
     carve(x, z, h) { if (!inside(x, z)) return h; const e = Math.min(x - x0, z - z0, x0 + S - 0.5 - x, z0 + S - 0.5 - z); return mix(h, ground(x, z), smooth(0, 10, e)); },
     hole: (ax, az, bx, bz) => isHole((ax + bx) / 2, (az + bz) / 2),
     layers: ['ground_grass', 'ground_pebbles', 'ground_moss', 'ground_forest', 'ground_rock', 'ground_gravel', 'ground_dry_grass'],
@@ -43,7 +45,7 @@ export async function creek(): Promise<BiomeDef> {
       w[0] = 1.1 * smoothstep(.25, .6, s.wide.w + (s.mid.x - .5) * .5) * (1. - bank); w[1] = bank * 2.6; w[2] = smoothstep(.45, .72, s.mid.y * .6 + s.fine.x * .45) * (1. - bank * .8); w[3] = 1.2 * smoothstep(.85, .35, s.wide.w) * (1. - bank); w[4] = smoothstep(.18, .4, s.slope) * 2.4 * (1. - bank); w[6] = w[0] * smoothstep(.42, .68, s.mid.z * .5 + s.big.x * .35 + s.fine.w * .15) * 1.6; w[5] = way * 2.8 + bank * smoothstep(.5, .7, s.fine.z) * 2.2;`,
     tweak: /* glsl */`
       if (ow2 < 50.) { float n1 = (s.fine.x - .5) * .16; float wb = smoothstep(.17, .03, ow2 + n1), un = smoothstep(.015, -.03, ow2); vec3 bc, bo; vec2 bn; if (un > 0.) { gLayer(1, s, dx, dy, bc, bn, bo); bc *= mix(vec3(1.), vec3(.95, .9, .62), smoothstep(.35, .7, s.fine.w)); g.albedo = mix(g.albedo, bc, un); g.n = normalize(mix(g.n, n + vec3(bn.x, 0., bn.y) * 1.3, un)); g.snow *= 1. - un; g.ao = mix(g.ao, bo.r, un); } g.albedo *= mix(1., .48, wb * (1. - g.snow)); g.rough = mix(g.rough, .32, wb * (1. - g.snow)); g.puddle *= 1. - un; }`.replace(/ow2/g, 'overWater(s.p)'),
-    way: () => [[46, -44, 1.4], [32, -26, 1.4], [23, -9, 1.4], [15, 3, 1.5], [10, 6.6, 1.4]], footpath: 0.6,
+    way: () => [[46 * fl, -44, 1.4], [32 * fl, -26, 1.4], [23 * fl, -9, 1.4], [15 * fl, 3, 1.5], [10 * fl, 6.6, 1.4]], footpath: 0.6,
     scatter: [
       { plants: ['fir_a', 'fir_b', 'fir_c', 'fir_d', 'pine_d'], share: [1, 1, 1, 0.8, 0.35], spacing: 5.2, to: 150, from: 14, house: 8, path: 2.6, scale: [0.62, 1.1], lean: 2, solid: 0.3, crown: true, slope: 1, density: (x, z, p) => trees(x, z, p.r) * (1 - p.view) * (1 - 0.85 * aspens(x, z)) },
       { plants: ['aspen_a', 'aspen_b', 'aspen_c'], share: [1, 1, 0.8], spacing: 3.6, to: 120, from: 13, house: 7, path: 2, scale: [0.6, 1.05], lean: 3, solid: 0.2, crown: true, slope: 0.8, density: (x, z, p) => 0.8 * aspens(x, z) * smooth(2.6, 4.2, toPath(x, z)) * (1 - p.view) * (1 - 0.8 * corridor(x, z)) },
@@ -70,7 +72,7 @@ export async function creek(): Promise<BiomeDef> {
   /** Aspens stand in groups on the damp ground near the water. */
   const aspens = (x: number, z: number) => smooth(0.12, 0.3, noise(x / 27 + 11, z / 27 - 4) + 0.12 * smooth(26, 8, toPath(x, z)));
   /** Open ground up the valley, towards the peak: 0 closed forest, 1 open. */
-  function corridor(x: number, z: number) { const r = Math.hypot(x, z); if (x > 0 || z > 0) return 0; const b = Math.atan2(-x, -z) * 180 / Math.PI; return smooth(26, 14, Math.abs(b - 43 + 7 * noise(r / 60, 3))) * smooth(520, 200, r); }
+  function corridor(x: number, z: number) { x *= fl; const r = Math.hypot(x, z); if (x > 0 || z > 0) return 0; const b = Math.atan2(-x, -z) * 180 / Math.PI; return smooth(26, 14, Math.abs(b - 43 + 7 * noise(r / 60, 3))) * smooth(520, 200, r); }
   function trees(x: number, z: number, r: number) { const c = toPath(x, z); const open = Math.max(corridor(x, z), smooth(6.5, 4, c), smooth(34, 22, r + 9 * noise(x / 13, z / 13)) * (z > 4 ? 1 : 0.8)); return clamp(0.8 * (1 - open) * (0.8 + 0.9 * noise(x / 21, z / 21)), 0, 1); }
 
   function meshLand(e: BuildEnv) { // finer ground along the channel
@@ -93,7 +95,7 @@ export async function creek(): Promise<BiomeDef> {
     const o: number[] = []; for (let j = 6; j < n - 6; j += 3) for (let i = 6; i < n - 6; i += 3) { const k = j * n + i; if (!W[k]) continue; const f = F[k * 4 + 2] / 255; if (f < 0.42) continue; const vx = (F[k * 4] / 255 - 0.5) * 8, vz = (F[k * 4 + 1] / 255 - 0.5) * 8, sp = Math.hypot(vx, vz); const a = Math.round(i - vx / (sp + 0.01) * 4), b = Math.round(j - vz / (sp + 0.01) * 4), up = W[b * n + a]; if (!up) continue; const drop = (up - W[k]) * P.yk; const s = clamp((drop - 0.05) * 3.2) * clamp(f * 1.3) + clamp(sp - 1.6, 0, 1) * 0.15; const x = x0 + i * d, z = z0 + j * d; if (s < 0.16 || Math.hypot(x, z) > 62) continue; o.push(x, dec(W[k]), z, vx, vz, clamp(s)); } return o;
   }
   async function build(e: BuildEnv) {
-    const { ctx, group } = e; const r = ctx.renderer; const grab = new Grab(() => settings(ctx).mirror > 0), around = new Around(256); around.at(new THREE.Vector3(-8, 0.4, 14.5));
+    const { ctx, group } = e; const r = ctx.renderer; const grab = new Grab(() => settings(ctx).mirror > 0), around = new Around(256); around.at(new THREE.Vector3(-8 * fl, 0.4, 14.5));
     const mat = openWater({ key: 'creek', grab, around, absorb: new THREE.Vector3(0.42, 0.16, 0.22), scatter: new THREE.Vector3(0.012, 0.030, 0.024), uniforms: { tFlow: { value: flow }, uLevel: { value: rect } }, vertexPars: 'attribute vec2 along; varying vec2 vAlong;', vertex: 'vAlong = along;',
       pars: 'uniform sampler2D tFlow; uniform vec4 uLevel; varying vec2 vAlong;', surf: /* glsl */`
         vec2 fq = ( p - uLevel.xy ) * uLevel.z; vec4 f = textureLod( tFlow, fq, 0. ); vec2 v0 = ( f.rg - .5 ) * 8., v = mix( ( textureLod( tFlow, fq, 3.6 ).rg - .5 ) * 8., v0, .08 ); float sp = length( v0 ), sv = min( 1.6, length( v ) ), fo = f.b; w.depth = f.a * 1.5 - .3; w.speed = sp; float nz = texture2D( uRipple, p * .13 ).w * .18; float t = uTime;
@@ -107,7 +109,7 @@ export async function creek(): Promise<BiomeDef> {
         w.slope += waterRings( p, t, uRain ) * .3 * ( 1. - w.foam );
         if ( uSnow > .02 ) { // shelves of ice from the banks and round the stones, snow on them
           float e = w.depth + sp * .30 + texture2D( uRipple, p * .22 ).w * .035 + texture2D( uRipple, p * .9 + .3 ).w * .012; float lim = .30 * uSnow; w.ice = smoothstep( lim, lim - .02, e ); if ( w.ice > 0. ) { float rim = smoothstep( lim - .13, lim - .02, e + texture2D( uRipple, p * 1.3 ).w * .012 ); w.iceCol = mix( vec3( .85, .88, .93 ), vec3( .34, .43, .47 ), rim * .85 ); w.slope = mix( w.slope, b.xy * .03 - vec2( 0. ), w.ice ); w.foam *= 1. - w.ice; } }` });
-    const waters = meshWater(mat, grab), land = meshLand(e), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, P.rocks, { level: { tex: level, rect }, moss: 0.42 }); const far = await loadBackdrop('creek'); const spray = sprayMesh(breaks()); group.add(land, waters, stones.group, far.group, spray);
+    const waters = meshWater(mat, grab), land = meshLand(e), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, rocks, { level: { tex: level, rect }, moss: 0.42 }); const far = await loadBackdrop('creek', { mirrored }); const spray = sprayMesh(breaks()); group.add(land, waters, stones.group, far.group, spray);
     const last = new THREE.Vector3(), lastC = new THREE.Color(); let wait = 0, first = true;
     return {
       waterAt, setHome(p: any) { void p; stones.setHome(ctx.home()); around.request(); first = true; },

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { settings } from '../engine/quality';
 import type { Home } from '../house/home';
 import type { Biome, Conditions, Ctx, WorldLike } from '../state';
-import { biomes } from './biomes';
+import { biomes, sided } from './biomes';
+import { turned } from './side';
 import type { BiomeParts } from './biomes/types';
 import { loadRelief } from './relief';
 import { Scatter } from './scatter';
@@ -14,13 +15,14 @@ import { setVegAlphaToCoverage, setVegTime, veg } from './veg-material';
 
 export interface World extends WorldLike { terrain: Terrain; scatter: Scatter; /** Height of the water's surface, -Infinity where dry. */ waterAt(x: number, z: number): number; /** x, z, radius, height of trunks, boulders and big shrubs within 45 m of the house. Valid after setHome. */ obstacles(): Float32Array }
 export async function loadWorld(ctx: Ctx, biome: Biome, design: string | null = null): Promise<World> {
-  const def = await biomes[biome](); const reliefs = await Promise.all((def.reliefs ?? []).map(loadRelief)); const q = () => { const s = settings(ctx); return { lod: s.vegLod, shadow: s.vegShadow, cover: s.groundCover }; };
+  const side = sided.includes(biome), mirrored = side && await turned(design); const def = await biomes[biome](mirrored); const reliefs = await Promise.all((def.reliefs ?? []).map(loadRelief)); const q = () => { const s = settings(ctx); return { lod: s.vegLod, shadow: s.vegShadow, cover: s.groundCover }; };
   setVegAlphaToCoverage(settings(ctx).msaa > 0); const group = new THREE.Group(); group.name = `world:${biome}`; const terrain = await Terrain.create(def, reliefs); const scatter = new Scatter(def, terrain, q()); group.add(terrain.group); const woods = (def.distant ?? []).map(d => treeline(terrain, d, settings(ctx).msaa > 0)); for (const w of woods) group.add(w);
   const parts: BiomeParts = (await def.build?.({ ctx, terrain, scatter, group, reliefs })) || {}; await scatter.prepare(terrain.plot); group.add(scatter.group); const shade = new TreeShade(); Object.assign(terrain.shared.uniforms, shade.uniforms); let level = ctx.quality(), time = 0; const wind = new THREE.Vector2(0.82, 0.57);
   const off = ctx.on('state', () => { if (ctx.quality() !== level) { level = ctx.quality(); scatter.setQuality(q()); } });
   return {
     biome, group, terrain, scatter, heightAt: (x, z) => terrain.heightAt(x, z), ground: s => def.ground(s), horizon: s => def.horizon(s), sunAzimuth: h => def.sunAzimuth(h), waterAt: (x, z) => parts.waterAt?.(x, z) ?? -Infinity, obstacles: () => scatter.obstacles(),
     setHome(h: Home | null) { terrain.setHome(h); scatter.setHome(terrain.plot); shade.setTrees(scatter.crowns, def.crownFrom); terrain.upload(); parts.setHome?.(terrain.plot); },
+    suits: side ? async d => !d || await turned(d) === mirrored : undefined,
     update(dt: number, c: Conditions) { time += dt; setVegTime(time); veg.uSnow.value = c.snow; veg.uWet.value = c.wet; veg.uWind.value.set(wind.x * c.wind, wind.y * c.wind, 0.6); veg.uCanopy.value.set(def.canopy?.[0] ?? 0, def.canopy?.[1] ?? 18, 0, 0); scatter.update(ctx.camera, c.snow); shade.update(ctx.renderer, c.sunDir); parts.update?.(dt, c); },
     dispose() { off(); shade.dispose(); parts.dispose?.(); scatter.dispose(); terrain.dispose(); for (const w of woods) for (const m of w.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } },
   };
