@@ -23,7 +23,7 @@ export class Ui {
   on(w: What, f: () => void) { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }
   emit(w: What) { this.subs.get(w)?.forEach(f => f()); }
   find(id: string) { return this.list.find(s => s.id === id) ?? null; }
-  design(id: string) { let p = this.files.get(id); if (!p) this.files.set(id, p = fetch(`${BASE}designs/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(ready)); return p; }
+  design(id: string) { let p = this.files.get(id); if (!p) this.files.set(id, p = fetch(`${BASE}designs/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(ready).catch(e => { this.files.delete(id); throw e; })); return p; }
   models(): Promise<Models> { return this.modelsP ??= fetch(asset('models/index.json')).then(r => r.ok ? r.json() : {}).then((m: Models) => this.modelsNow = m); }
   likes(id: string): [boolean, boolean] { return this.liked.get()[id] ?? [false, false]; }
   like(id: string, i: number) { const l = [...this.likes(id)] as [boolean, boolean]; l[i] = !l[i]; this.liked.set({ ...this.liked.get(), [id]: l }); this.emit('likes'); }
@@ -46,7 +46,7 @@ export class Ui {
       if (!cam && app.home) { const p = app.director.heroPose(app.home); await app.set({ eye: p.eye.toArray(), look: p.look.toArray(), fov: p.fov } as any, true); }
       off(); this.gallery.el.inert = true; this.paper(true); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); await this.stage.lift(s.shot ? 1100 : 500); if (turn !== this.turn) return;
       await app.set({ mode: o.mode ?? 'tour', ...(o.wire ? { wire: true } : {}) }); this.emit('open');
-    } catch (e) { off(); if (turn !== this.turn) return; console.error(e); this.viewer.trouble(`${s.name} could not be opened.`, () => void this.open(id, { ...o, from: null, push: false })); }
+    } catch (e) { off(); if (turn !== this.turn) return; console.error(e); app.state.design = app.home?.design.id ?? null; this.viewer.trouble(`${s.name} could not be opened.`); }
   }
   /** Back into the picture, and the picture back into its place in the gallery. */
   async close(push = true) {
