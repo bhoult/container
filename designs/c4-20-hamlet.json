@@ -65,7 +65,7 @@
   {"m":"doormat","p":[3.98,0,-5.28],"r":90,"on":"passage"},{"m":"ceiling_disc","p":[3.98,0,-5.28],"on":"passage"},
   {"m":"mudroom_120","p":[-5.67,0,-6.5],"on":"coats"},{"m":"shoe_rack","p":[-6.14,0,-5.62],"r":90,"on":"coats"},{"m":"boots","p":[-4.35,0,-6.25],"r":-20,"on":"coats"},{"m":"ceiling_disc","p":[-5.2,0,-5.75],"on":"coats"},
   {"m":"mirror_arch","p":[-6.3,1.05,-5.6],"r":90,"on":"coats"},{"m":"umbrella_stand","p":[-4.75,0,-6.32],"on":"coats"},
-  {"m":"sofa_200","p":[-5.813,0,-2.55],"r":90,"on":"living"},{"m":"stove_small","p":[-4.62,0,-4.36],"r":-90,"on":"living"},{"m":"hearth_plate_90","p":[-4.55,0,-4.36],"r":-90,"on":"living"},{"m":"rug_160x230","p":[-4.98,0,-2.75],"on":"living"},
+  {"m":"sofa_200","p":[-5.813,0,-2.55],"r":90,"on":"living"},{"m":"stove_small","p":[-4.62,0,-4.36],"r":-90,"on":"living"},{"m":"hearth_plate_90","p":[-4.55,0,-4.36],"r":-90,"on":"living"},{"m":"rug_160x230","p":[-4.98,0,-2.62],"on":"living"},
   {"m":"pouf","p":[-4.8,0,-2.75],"on":"living"},{"m":"window_seat_180","p":[-5.18,0,-0.914],"r":180,"on":"living"},{"m":"bookshelf_80","p":[-6.137,0,-4.38],"r":90,"on":"living"},{"m":"sconce_a","p":[-6.3,1.45,-3.65],"r":90,"on":"living"},
   {"m":"ceiling_disc","p":[-5.18,0,-2.9],"on":"living"},{"m":"plant_hanging","p":[-4.32,0,-1.0],"on":"living"},{"m":"throw_folded","p":[-5.75,0.45,-0.95],"r":180,"on":"living"},{"m":"cushion_a","p":[-4.6,0.45,-0.85],"r":180,"on":"living"},
   {"m":"k_fridge_60_wood","p":[-2.28,0,-6.89],"on":"kitchen"},{"m":"k_base_oven_60","p":[-1.68,0,-6.89],"on":"kitchen"},{"m":"k_base_sink_80","p":[-0.98,0,-6.89],"on":"kitchen"},{"m":"k_base_dishwasher_60","p":[-0.28,0,-6.89],"on":"kitchen"},

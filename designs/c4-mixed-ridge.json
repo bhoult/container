@@ -81,7 +81,7 @@
   {"m":"c_utensils","p":[0.14,0.91,-2.2],"on":"kitchen"},{"m":"c_pan","p":[0.65,0.916,-2.05],"on":"kitchen"},{"m":"c_jars","p":[0.99,0.91,-2.22],"on":"kitchen"},{"m":"rug_runner_70x240","p":[-0.9,0,-1.25],"r":90,"on":"kitchen"},
   {"m":"track_light_120","p":[-1.0,0,-1.5],"on":"kitchen"},
   {"m":"plant_mid_b","p":[-2.78,0,0.3],"on":"living"},{"m":"stove_tall","p":[-2.55,0,1.1],"r":90,"on":"living"},{"m":"hearth_plate_90","p":[-2.5,0,1.1],"r":90,"on":"living"},{"m":"log_rack_indoor","p":[-2.78,0,2.05],"r":90,"on":"living"},
-  {"m":"sofa_240","p":[0.2,0,0.95],"r":-90,"on":"living"},{"m":"rug_200x300","p":[-1.15,0,1.0],"on":"living"},{"m":"coffee_table_b","p":[-1.0,0,0.95],"r":90,"on":"living"},{"m":"tray_set","p":[-1.0,0.38,1.1],"r":90,"on":"living"},
+  {"m":"sofa_240","p":[0.2,0,0.95],"r":-90,"on":"living"},{"m":"rug_200x300","p":[-0.98,0,1.0],"on":"living"},{"m":"coffee_table_b","p":[-1.0,0,0.95],"r":90,"on":"living"},{"m":"tray_set","p":[-1.0,0.38,1.1],"r":90,"on":"living"},
   {"m":"books_stack_b","p":[-1.0,0.38,0.7],"r":20,"on":"living"},{"m":"ceiling_disc","p":[-1.2,0,1.2],"on":"living"},
   {"m":"dining_table_160","p":[1.92,0,1.25],"on":"dining"},{"m":"dining_chair_b","p":[1.5,0,0.62],"on":"dining"},{"m":"dining_chair_b","p":[2.3,0,0.62],"on":"dining"},{"m":"dining_chair_b","p":[1.5,0,1.88],"r":180,"on":"dining"},
   {"m":"dining_chair_b","p":[2.3,0,1.88],"r":180,"on":"dining"},{"m":"pendant_linear_120","p":[1.92,0,1.25],"on":"dining"},{"m":"bowl_a","p":[1.92,0.74,1.25],"on":"dining"},{"m":"plant_hanging","p":[2.7,0,2.1],"on":"dining"},
