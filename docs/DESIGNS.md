@@ -17,7 +17,7 @@ One JSON file per home in `designs/`. The exact schema, with a comment on every 
 - **rooms** are rectangles that tile the inside (to partition centre lines and container outsides). Finishes and `accent` walls hang on them. Outdoor rooms (`"outdoor": true`, type deck, porch, roofdeck) light the furniture standing there.
 - **items**: `m` model name (see `public/assets/models/index.json` for names, sizes, anchors, tints), `p` = [x, height above that room's floor, z], `r` degrees anticlockwise seen from above. 0 faces +Z (south), 90 faces +X (east), 180 north, −90 west. Wall items: the point is the centre of their back at their bottom edge, on the finished wall face (0.10 inside the container's outside; 0.045 from a partition's centre line). Ceiling items: height 0 means "at the ceiling". Rooms without any ceiling item get downlights by themselves.
 - `on: "ground"` stands something outside on the land.
-- **palette.item_tints** sets colours by model-name prefix, so that a kitchen or a set of chairs matches.
+- **palette.item_tints** sets colours by model-name prefix, so that a kitchen or a set of chairs matches. Where several prefixes fit, the longest wins (`k_island` before `k_`).
 - **hero** is the thumbnail and the first frame of the tour: a flattering three-quarter view, eye 1.6 to 4 m high, 9 to 16 m away, fov 35 to 50.
 - **tour** is optional: without it the path is worked out from the rooms.
 

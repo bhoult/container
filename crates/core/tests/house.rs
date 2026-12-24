@@ -73,6 +73,10 @@ fn look(n: &str, h: &House, tris: &[[Vec3; 3]], what: &dyn Fn(u32) -> (String, b
         if (c.y - w.low).abs() < 0.1 && p.x > w.r[0] && p.x < w.r[2] && p.z > w.r[1] && p.z < w.r[3] { bad.push(format!("{n}: a downlight at {p:.2}")); } } } }
     assert!(seen > 3, "no stair wells found"); assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+#[test] fn the_longest_name_colours_a_model() {
+    let mut d = designs().into_iter().find(|(n, _)| n == "t-stairs").unwrap().1; let t = |c: &str| BTreeMap::from([("a".to_string(), c.to_string())]); d.palette.item_tints = BTreeMap::from([("stair_".into(), t("#111111")), ("stair_spiral".into(), t("#222222"))]); let h = build(&d, &library());
+    let of = |p: &str| h.items.iter().find(|i| i.m.starts_with(p)).unwrap().tint["a"].clone(); assert_eq!((of("stair_straight"), of("stair_spiral")), ("#111111".to_string(), "#222222".to_string()));
+}
 #[test] fn openings_have_glass_and_frames() {
     let lib = library(); let mut bad = vec![];
     for (n, d) in designs() { let h = build(&d, &lib); let near = |lo: Vec3, hi: Vec3, f: &dyn Fn(&Key) -> bool| h.b.parts.iter().filter(|(k, _)| f(k)).map(|(_, b)| b.idx.chunks(3).filter(|t| { let c = t.iter().map(|&i| Vec3::from_slice(&b.pos[i as usize * 3..])).sum::<Vec3>() / 3.0; c.cmpge(lo).all() && c.cmple(hi).all() }).count()).sum::<usize>();

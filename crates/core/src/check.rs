@@ -134,6 +134,8 @@ impl<'a> Ck<'a> {
         for b in bs { let ob = b.obb(); let sh = Obb { half: (ob.half - 0.012).max(Vec2::splat(0.005)), ..ob }; if b.is(&SOFT) {
                 // soft things may touch anything, but a curtain placed at 0 instead of at its rail hangs under the floor
                 if let Some(r) = b.room.and_then(|r| self.d.rooms.get(r)).filter(|_| b.is(&["curtain_", "blind_"])) { let f = self.d.room_floor(r); if b.y[0] < f - 0.06 { msg.push(format!("{} hangs {:.0} cm below the floor (curtains and blinds are placed by their rail)", b.name(), (f - b.y[0]) * 100.0)); } if b.y[1] > self.d.room_ceil(r) + 0.02 { msg.push(format!("{} reaches {:.0} cm through the ceiling", b.name(), (b.y[1] - self.d.room_ceil(r)) * 100.0)); } }
+                // and a rug may lie under anything, but not come out on the other side of a wall
+                if b.is(&["rug_", "bath_mat", "doormat"]) { let through = self.walls.iter().filter(|w| w.lo.y < b.y[0] + 0.05 && w.hi.y > b.y[0] + 0.1).map(|w| { let wr = Obb::rect([w.lo.x, w.lo.z, w.hi.x, w.hi.z]); let ax = wr.ax[if wr.half.x < wr.half.y { 0 } else { 1 }]; (ob.overlap(&wr), if sh.overlap(&wr) > 0.012 { ob.reach(ax) - wr.half.min_element() - (ob.c - wr.c).dot(ax).abs() } else { 0.0 }, &w.name) }).filter(|t| t.1 > 0.003).max_by(|a, b| a.0.total_cmp(&b.0)); if let Some((_, p, n)) = through { msg.push(format!("{} comes {:.0} cm through {n} and shows on the other side", b.name(), (p * 100.0).max(1.0))); } }
                 continue;
             }
             // walls: the deepest one only
@@ -241,6 +243,7 @@ mod tests {
     fn has(v: &[String], s: &str) -> bool { v.iter().any(|l| l.contains(s)) }
     #[test] fn good_things_pass() { let v = run(r#"{"m":"sofa_200","p":[3,0,-0.66]},{"m":"rug_160x230","p":[3,0,0.2],"r":90},{"m":"bed_queen","p":[-4.9,0,-0.15],"r":90}"#); for s in ["run into", "inside", "cannot be reached", "narrows", "covers", "blocks"] { assert!(!has(&v, s), "{s}"); } }
     #[test] fn finds_collisions() { let v = run(r#"{"m":"sofa_200","p":[3,0,-1.0]},{"m":"sofa_200","p":[3.5,0,-0.6]}"#); assert!(has(&v, "inside the north wall") && has(&v, "run into each other")); }
+    #[test] fn finds_rugs_through_walls() { let at = |z: f32| run(&format!(r#"{{"m":"rug_160x230","p":[3,0,{z}],"r":90}}"#)); assert!(!has(&at(0.0), "through the") && !has(&at(0.35), "through the") && has(&at(0.9), "through the south wall")); }
     #[test] fn finds_curtains_under_the_floor() { let at = |y: f32| run(&format!(r#"{{"m":"curtain_x","p":[3,{y},-1.0]}}"#)); assert!(has(&at(0.0), "below the floor") && !has(&at(2.35), "below the floor") && !has(&at(2.35), "through the ceiling") && has(&at(3.4), "through the ceiling")); }
     #[test] fn finds_blocked_door() { let v = run(r#"{"m":"sofa_200","p":[-1.4,0,0.5],"r":90}"#); assert!(has(&v, "blocks the door") && has(&v, "room bed"), "blocked"); }
     #[test] fn survives_nonsense() { for (a, b) in [("\"size\":40", "\"size\":7"), ("\"c\":\"A\"", "\"c\":\"Z\""), ("[-2,-1.219,6.096,1.219]", "[9,9,-9,-9]"), ("\"to\":[-2,1.219]", "\"to\":[3,1.219]"), ("0.2,1.0", "9,-9"), ("\"x\":-6.096", "\"x\":1e30"), ("\"head\":2.15", "\"head\":-4")] { check(&Design::parse(&HOME.replace("ITEMS", r#"{"m":"nope","p":[0,0,0]},{"m":"bed_queen","p":[0,0,99],"s":[0,-1,0],"on":"moon"}"#).replace(a, b)).unwrap(), &lib()); } }
