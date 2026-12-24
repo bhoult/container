@@ -56,7 +56,7 @@ ${COMMON(d)}
 ${SHELTER_GLSL}
 ${WX_NOISE}
 /** p world position, n its smooth normal, slope 0 flat .. 1 upright, near/wide the painted maps, dist to the viewer, big/mid/fine noises with bumps of about 100, 25 and 5 m (0..1, mean .5), path metres from the way's edge, far the offline shading map (z open sky, w scree or streams), rise = metres up per metre along */
-struct Site { vec3 p; vec3 n; float slope; vec4 near; vec4 wide; float dist; vec4 big; vec4 mid; vec4 fine; float path; vec4 far; float rise; };
+struct Site { vec3 p; vec3 n; float slope; vec4 near; vec4 wide; float dist; vec4 big; vec4 mid; vec4 fine; float path; vec4 far; float rise; vec4 tiny; };
 /** Share of sunlight that the trees beyond the shadow maps let through. */
 float gSun(vec3 p, float open){ float k = 1. - sunCover(p); if (k <= 0.) return 1.; vec2 a = abs(p.xz) / 384.; float in2 = smoothstep(.5, .46, max(a.x, a.y)); return mix(1., mix(smoothstep(.3, 1., open), texture2D(uGSun, p.xz / 384. + .5).r, in2), k); }
 struct Ground { vec3 albedo; vec3 n; float rough; float ao; float snow; float wet; float puddle; float open; };
@@ -82,7 +82,7 @@ void splat(Site s, inout float w[NL]) { ${d.splat} }
 Ground gOut;
 Ground groundAt(vec3 p, vec3 n){
   Site s; s.p = p; s.n = n; s.slope = 1. - n.y; s.dist = distance(p, cameraPosition); vec2 q = p.xz; float inN = gIn(q, ${NEAR / 2 - 0.3}), inW = gIn(q, ${WIDE / 2 - 2}.); s.wide = inW > 0. ? gMap(q, ${WIDE}., 1.) : vec4(0., 0., 8., 1. - uGCanopy.x * .7); s.near = inN > 0. ? gMap(q, ${NEAR}., 0.) : vec4(s.wide.z, 0., 0., 0.); s.path = s.near.x;
-  s.big = texture2D(uGNoise, q / 410.); s.mid = texture2D(uGNoise, q / 97. + .37); s.fine = texture2D(uGNoise, q / 19. + .71);
+  s.big = texture2D(uGNoise, q / 410.); s.mid = texture2D(uGNoise, q / 97. + .37); s.fine = texture2D(uGNoise, q / 19. + .71); s.tiny = texture2D(uGNoise, mat2(.82, .57, -.57, .82) * q / 3.7);
   s.far = vec4(0., 0., 1., 0.); if (uGShadeK > 0.) { float k = smoothstep(180., 700., length(q)); if (k > 0.) { vec4 t = texture2D(uGShade, q * uGShadeK + .5); s.far = mix(s.far, t, k); vec2 e = t.xy * 2. - 1.; s.n = n = normalize(mix(n, vec3(e.x, sqrt(max(.02, 1. - dot(e, e))), e.y), k)); s.slope = 1. - n.y; } }
   s.rise = sqrt(max(0., 1. / (s.n.y * s.n.y) - 1.));
   float w[NL]; for (int i = 0; i < NL; i++) w[i] = 0.; splat(s, w); int a = 0, b = 0, c = 0; float wa = -1., wb = 0., wc = 0.;
@@ -110,7 +110,7 @@ Ground groundAt(vec3 p, vec3 n){
   }
   if (g.wet > 0.) {
     g.wet *= s.dist < 60. ? rainReach(p) : 1.;
-    float lie = clamp(s.near.w * 1.25 - .55 + (s.fine.w - .5) * 1.1 + (.5 - orm.r) * .15, 0., 1.); g.puddle = smoothstep(.10, .2, lie) * smoothstep(.35, .9, g.wet) * smoothstep(.02, .005, s.slope);
+    float lie = clamp(s.near.w * 1.1 - .78 + (s.fine.w - .5) * 1.7 + (s.tiny.y - .5) * .5 + (.5 - orm.r) * .15, 0., 1.); g.puddle = smoothstep(.10, .2, lie) * smoothstep(.35, .9, g.wet) * smoothstep(.02, .005, s.slope);
     float por = clamp(g.rough * 1.2 - .1, 0., 1.); g.albedo *= mix(1., mix(.75, .5, por), g.wet); g.albedo = mix(g.albedo, g.albedo * vec3(.55, .5, .45), g.puddle); g.rough = mix(g.rough, mix(g.rough * .62, .05, g.puddle), g.wet); vec2 rr = g.puddle > .01 && s.dist < 25. ? rainRings(q, uTime) * uRain * .22 : vec2(0.); g.n = normalize(mix(g.n, n + vec3(rr.x, 0., rr.y), g.puddle));
   }
   ${d.tweak ?? ''}
