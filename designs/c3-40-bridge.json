@@ -89,5 +89,5 @@
   {"rect":[2.3,-0.9,3.658,0.55],"y":0.6,"boards":"z"},
   {"rect":[2.3,0.55,3.658,6.096],"y":0.6,"boards":"z","steps":["west","south"]},
   {"rect":[3.658,-3.658,6.096,0.6],"y":3.5,"on_roof":true,"boards":"z","rail":["east","south","west"],"rail_style":"steel"} ],
- "hero": {"eye":[-9.8,2.9,12.6],"look":[0.6,2.7,-2.4],"fov":46}
+ "hero": {"eye":[-3.6,2.7,15.8],"look":[0.35,2.3,-1.0],"fov":42}
 }
