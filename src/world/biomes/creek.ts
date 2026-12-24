@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { settings } from '../../engine/quality';
 import { clamp, fbm, mix, noise, smooth } from '../noise';
+import { loadBackdrop } from '../mountains';
 import { loadPack } from '../pack';
+import { sprayMesh } from '../spray';
 import { Stones } from '../stones';
 import { shared } from '../../engine/lighting';
 import { Around, Grab, openWater, waterMesh } from '../water-surface';
@@ -19,9 +21,9 @@ export async function creek(): Promise<BiomeDef> {
   const toPath = (x: number, z: number, out?: number[]) => { let b = 1e9, k = 0, t = 0; for (let i = 0; i < path.length - 4; i += 4) { const ax = path[i], az = path[i + 1], bx = path[i + 4] - ax, bz = path[i + 5] - az; const s = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)); const e = (x - ax - bx * s) ** 2 + (z - az - bz * s) ** 2; if (e < b) { b = e; k = i; t = s; } } const r = Math.sqrt(b); if (out) { const bx = path[k + 4] - path[k], bz = path[k + 5] - path[k + 1]; out[0] = k / 4 + t; out[1] = r * Math.sign(bx * (z - path[k + 1]) - bz * (x - path[k])); } return r; };
 
   // the water's level, a little way beyond its edge: for wet margins, bed and snow
-  const LN = 512, lvl = new Uint16Array(LN * LN * 2), H = THREE.DataUtils.toHalfFloat; for (let j = 0; j < LN; j++) for (let i = 0; i < LN; i++) { let s = 0, c = 0; for (const o of [0, 1, n, n + 1]) { const w = W[(j * 2) * n + i * 2 + o]; if (w) { s += dec(w); c++; } } if (c) { lvl[(j * LN + i) * 2] = H(s / c); lvl[(j * LN + i) * 2 + 1] = H(1); } }
-  const level = new THREE.DataTexture(lvl, LN, LN, THREE.RGFormat, THREE.HalfFloatType); level.magFilter = level.minFilter = THREE.LinearFilter; level.needsUpdate = true; const rect = new THREE.Vector4(x0 - d / 2, z0 - d / 2, 1 / S, 0);
-  const flow = new THREE.DataTexture(F, n, n); flow.magFilter = flow.minFilter = THREE.LinearFilter; flow.needsUpdate = true; const LV = /* glsl */`uniform sampler2D tLevel; uniform vec4 uLevel;
+  const LN = 512, lvl = new Uint16Array(LN * LN * 4), H = THREE.DataUtils.toHalfFloat; for (let j = 0; j < LN; j++) for (let i = 0; i < LN; i++) { let s = 0, c = 0; for (const o of [0, 1, n, n + 1]) { const w = W[(j * 2) * n + i * 2 + o]; if (w) { s += dec(w); c++; } } const o4 = (j * LN + i) * 4; if (c) { lvl[o4] = H(s / c); lvl[o4 + 1] = H(1); lvl[o4 + 2] = H(dec(G[j * gn + i]) - s / c); } }
+  const level = new THREE.DataTexture(lvl, LN, LN, THREE.RGBAFormat, THREE.HalfFloatType); level.magFilter = level.minFilter = THREE.LinearFilter; level.needsUpdate = true; const rect = new THREE.Vector4(x0 - d / 2, z0 - d / 2, 1 / S, 0);
+  const flow = new THREE.DataTexture(F, n, n); flow.magFilter = THREE.LinearFilter; flow.minFilter = THREE.LinearMipmapLinearFilter; flow.generateMipmaps = true; flow.needsUpdate = true; const LV = /* glsl */`uniform sampler2D tLevel; uniform vec4 uLevel;
 /** height over the creek's surface; large where there is no creek */ float overWater(vec3 p){ vec2 q = (p.xz - uLevel.xy) * uLevel.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 99.; vec2 e = textureLod(tLevel, q, 0.).rg; return e.y > .5 ? p.y - e.x / e.y : 99.; }`;
 
   // blocks of 4 m along the channel, outside the shared mesh's finest ring, that get a fine mesh of their own
@@ -29,13 +31,13 @@ export async function creek(): Promise<BiomeDef> {
   const isHole = (x: number, z: number) => blocks.has(`${Math.floor(x / B)},${Math.floor(z / B)}`); const cellAt = (m: number) => m <= 24.01 ? 0.25 : m <= 48.01 ? 0.5 : m <= 96.01 ? 1 : 2;
 
   const def: BiomeDef = {
-    id: 'creek', snowDepth: 0.2, blend: 24, canopy: [0.55, 16], reliefs: ['creek/land.rlf.gz'],
+    id: 'creek', radius: 1200, snowDepth: 0.2, blend: 24, canopy: [0.55, 16], reliefs: ['creek/land.rlf.gz'],
     height: (x, z, r) => r[0].at(x, z),
     carve(x, z, h) { if (!inside(x, z)) return h; const e = Math.min(x - x0, z - z0, x0 + S - 0.5 - x, z0 + S - 0.5 - z); return mix(h, ground(x, z), smooth(0, 10, e)); },
     hole: (ax, az, bx, bz) => isHole((ax + bx) / 2, (az + bz) / 2),
     layers: ['ground_grass', 'ground_pebbles', 'ground_moss', 'ground_forest', 'ground_rock', 'ground_gravel'],
     look: [{ tint: [0.95, 1, 0.85] }, { size: 0.8 }, { tint: [0.8, 0.9, 0.7] }, {}, {}, { tint: [0.8, 0.78, 0.74] }],
-    uniforms: { tLevel: { value: level }, uLevel: { value: rect } }, snowCut: `${LV}\nfloat snowCut(vec2 xz){ vec2 q = (xz - uLevel.xy) * uLevel.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 1.; return 1. - smoothstep(.2, .9, textureLod(tLevel, q, 0.).g) * .999; }`,
+    uniforms: { tLevel: { value: level }, uLevel: { value: rect } }, snowCut: `${LV}\nfloat snowCut(vec2 xz){ vec2 q = (xz - uLevel.xy) * uLevel.z; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return 1.; vec4 e = textureLod(tLevel, q, 0.); return e.y > .02 ? mix(1., smoothstep(-.02, .26, e.z / e.y), smoothstep(.0, .5, e.y)) : 1.; }`,
     splat: /* glsl */`
       float ow = overWater(s.p), bank = 1. - smoothstep(.12, .75, ow + (s.fine.y - .5) * .7); float way = smoothstep(.15, -.2, s.path + (s.fine.y - .5) * .5);
       w[0] = 1.1 * smoothstep(.25, .6, s.wide.w + (s.mid.x - .5) * .5) * (1. - bank); w[1] = bank * 2.6; w[2] = smoothstep(.45, .72, s.mid.y * .6 + s.fine.x * .45) * (1. - bank * .8); w[3] = 1.2 * smoothstep(.85, .35, s.wide.w) * (1. - bank); w[4] = smoothstep(.18, .4, s.slope) * 2.4 * (1. - bank); w[5] = way * 2.8 + bank * smoothstep(.5, .7, s.fine.z) * 2.2;`,
@@ -69,27 +71,30 @@ export async function creek(): Promise<BiomeDef> {
       if (!idx.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(pa, 2)); g.setIndex(idx); g.computeBoundingSphere(); out.add(waterMesh(g, mat, grab));
     } return out;
   }
+  function breaks() { // where the water falls or hits a stone: white, fast, and lower just downstream
+    const o: number[] = []; for (let j = 6; j < n - 6; j += 3) for (let i = 6; i < n - 6; i += 3) { const k = j * n + i; if (!W[k]) continue; const f = F[k * 4 + 2] / 255; if (f < 0.42) continue; const vx = (F[k * 4] / 255 - 0.5) * 8, vz = (F[k * 4 + 1] / 255 - 0.5) * 8, sp = Math.hypot(vx, vz); const a = Math.round(i - vx / (sp + 0.01) * 4), b = Math.round(j - vz / (sp + 0.01) * 4), up = W[b * n + a]; if (!up) continue; const drop = (up - W[k]) * P.yk; const s = clamp((drop - 0.05) * 3.2) * clamp(f * 1.3) + clamp(sp - 1.6, 0, 1) * 0.15; const x = x0 + i * d, z = z0 + j * d; if (s < 0.16 || Math.hypot(x, z) > 62) continue; o.push(x, dec(W[k]), z, vx, vz, clamp(s)); } return o;
+  }
   async function build(e: BuildEnv) {
     const { ctx, group } = e; const r = ctx.renderer; const grab = new Grab(() => settings(ctx).mirror > 0), around = new Around(256); around.at(new THREE.Vector3(-8, 0.4, 14.5));
     const mat = openWater({ key: 'creek', grab, around, absorb: new THREE.Vector3(0.42, 0.16, 0.22), scatter: new THREE.Vector3(0.012, 0.030, 0.024), uniforms: { tFlow: { value: flow }, uLevel: { value: rect } }, vertexPars: 'attribute vec2 along; varying vec2 vAlong;', vertex: 'vAlong = along;',
       pars: 'uniform sampler2D tFlow; uniform vec4 uLevel; varying vec2 vAlong;', surf: /* glsl */`
-        vec4 f = texture2D( tFlow, ( p - uLevel.xy ) * uLevel.z ); vec2 v = ( f.rg - .5 ) * 8.; float sp = length( v ), fo = f.b; w.depth = f.a * 1.5 - .3; w.speed = sp; float nz = texture2D( uRipple, p * .13 ).w * .18; float t = uTime;
-        // two copies of the pattern ride with the current and take turns, so that it moves without stretching away
-        float T = mix( 1.3, .55, clamp( sp / 1.6, 0., 1. ) ), q0 = fract( t / T + nz ), q1 = fract( t / T + nz + .5 ), a0 = 1. - abs( 2. * q0 - 1. ), a1 = 1. - a0; vec2 p0 = p - v * ( q0 - .5 ) * T, p1 = p - v * ( q1 - .5 ) * T + vec2( 3.7, 1.9 ); float nn = inversesqrt( a0 * a0 + a1 * a1 );
+        vec2 fq = ( p - uLevel.xy ) * uLevel.z; vec4 f = textureLod( tFlow, fq, 0. ); vec2 v0 = ( f.rg - .5 ) * 8., v = mix( ( textureLod( tFlow, fq, 3.6 ).rg - .5 ) * 8., v0, .08 ); float sp = length( v0 ), sv = min( 1.6, length( v ) ), fo = f.b; w.depth = f.a * 1.5 - .3; w.speed = sp; float nz = texture2D( uRipple, p * .13 ).w * .18; float t = uTime;
+        // two copies of the pattern ride with the current and take turns, so that it moves without stretching away; carried by the smooth part of the current, or eddies would comb the foam into hair
+        float T = mix( 1.2, .4, clamp( length( v ) / 1.3, 0., 1. ) ), q0 = fract( t / T + nz ), q1 = fract( t / T + nz + .5 ), a0 = 1. - abs( 2. * q0 - 1. ), a1 = 1. - a0; vec2 p0 = p - v * ( q0 - .5 ) * T, p1 = p - v * ( q1 - .5 ) * T + vec2( 3.7, 1.9 ); float nn = inversesqrt( a0 * a0 + a1 * a1 );
         float amp = .018 + .15 * smoothstep( .1, 1.7, sp ) + .16 * fo; vec4 r0 = texture2D( uRipple, p0 * .55 ), r1 = texture2D( uRipple, p1 * .55 ); vec4 s0 = texture2D( uRipple, p0 * 1.7 + .2 ), s1 = texture2D( uRipple, p1 * 1.7 + .2 ); vec4 b = ( r0 * a0 + r1 * a1 ) * nn, c = ( s0 * a0 + s1 * a1 ) * nn;
         w.slope = ( b.xy * .75 + c.xy * .55 ) * amp + rippleAt( p, uWaterWind * .3, t, .8, .012 ).xy; w.var = max( 0., b.z + c.z - dot( b.xy, b.xy ) - dot( c.xy, c.xy ) ) * amp * amp * .4;
         // white water
-        vec4 fa = texture2D( uFoam, p0 * .8 ), fb = texture2D( uFoam, p1 * .8 ), fc = texture2D( uFoam, p0 * 2.3 ), fd = texture2D( uFoam, p1 * 2.3 ); float clump = ( fa.r * a0 + fb.r * a1 ), fine = ( fc.g * a0 + fd.g * a1 ); vec2 sa = vec2( vAlong.y * .55, vAlong.x * .55 ); float streak = texture2D( uFoam, sa - vec2( 0., sp * ( q0 - .5 ) * T * .55 ) ).b * a0 + texture2D( uFoam, sa - vec2( 0., sp * ( q1 - .5 ) * T * .55 ) + .43 ).b * a1;
-        float pat = mix( clump * .75 + fine * .35, streak * .75 + fine * .35, smoothstep( .9, 2., sp ) * .7 ) + b.w * .05; float edge = smoothstep( .10, .01, w.depth ) * smoothstep( .25, .9, sp ) * .35; float cov = clamp( fo * 1.15 + edge, 0., 1. ); w.foam = smoothstep( 0., .42, pat - ( 1. - cov * 1.45 ) * .82 ) * smoothstep( .02, .12, cov );
+        vec4 fa = texture2D( uFoam, p0 * .8 ), fb = texture2D( uFoam, p1 * .8 ), fc = texture2D( uFoam, p0 * 2.3 ), fd = texture2D( uFoam, p1 * 2.3 ); float clump = ( fa.r * a0 + fb.r * a1 ), fine = ( fc.g * a0 + fd.g * a1 ); vec2 sa = vec2( vAlong.y * .55, vAlong.x * .55 ); float streak = texture2D( uFoam, sa - vec2( 0., sv * ( q0 - .5 ) * T * .55 ) ).b * a0 + texture2D( uFoam, sa - vec2( 0., sv * ( q1 - .5 ) * T * .55 ) + .43 ).b * a1;
+        float pat = mix( clump * .75 + fine * .35, streak * .75 + fine * .35, smoothstep( 1.3, 2.4, sp ) * .6 ) + b.w * .05; float edge = smoothstep( .10, .01, w.depth ) * smoothstep( .25, .9, sp ) * .35; float cov = clamp( fo * 1.15 + edge, 0., 1. ); w.foam = smoothstep( 0., .5, pat * ( .8 + .4 * texture2D( uFoam, p0 * .27 + .1 ).r ) + ( fc.r * a0 + fd.r * a1 - .4 ) * .22 - ( 1. - cov * 1.45 ) * .82 ) * smoothstep( .02, .12, cov );
         w.slope += waterRings( p, t, uRain ) * .3 * ( 1. - w.foam );
         if ( uSnow > .02 ) { // shelves of ice from the banks and round the stones, snow on them
           float e = w.depth + sp * .30 + texture2D( uRipple, p * .22 ).w * .035 + texture2D( uRipple, p * .9 + .3 ).w * .012; float lim = .30 * uSnow; w.ice = smoothstep( lim, lim - .02, e ); if ( w.ice > 0. ) { float rim = smoothstep( lim - .13, lim - .02, e + texture2D( uRipple, p * 1.3 ).w * .012 ); w.iceCol = mix( vec3( .85, .88, .93 ), vec3( .34, .43, .47 ), rim * .85 ); w.slope = mix( w.slope, b.xy * .03 - vec2( 0. ), w.ice ); w.foam *= 1. - w.ice; } }` });
-    const waters = meshWater(mat, grab), land = meshLand(e), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, P.rocks, { level: { tex: level, rect }, moss: 0.42 }); group.add(land, waters, stones.group);
+    const waters = meshWater(mat, grab), land = meshLand(e), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, P.rocks, { level: { tex: level, rect }, moss: 0.42 }); const far = await loadBackdrop('creek'); const spray = sprayMesh(breaks()); group.add(land, waters, stones.group, far.group, spray);
     const last = new THREE.Vector3(), lastC = new THREE.Color(); let wait = 0, first = true;
     return {
       waterAt, setHome(p: any) { void p; stones.setHome(ctx.home()); around.request(); first = true; },
-      update(dt: number, c: any) { wait -= dt; const moved = last.distanceToSquared(c.sunDir) > 1e-5 || Math.abs(lastC.r - c.sun.r) + Math.abs(lastC.b - c.sun.b) + Math.abs((lastC as any).s - c.snow) > 0.02; if (moved && !around.pending && wait <= 0) { last.copy(c.sunDir); lastC.copy(c.sun); (lastC as any).s = c.snow; around.request(); wait = 0.4; } around.step(r, ctx.scene, [waters], first ? 6 : 1); if (!around.pending) first = false; },
-      dispose() { stones.dispose(); land.geometry.dispose(); waters.children.forEach(m => (m as THREE.Mesh).geometry.dispose()); mat.dispose(); grab.dispose(); around.dispose(); level.dispose(); flow.dispose(); },
+      update(dt: number, c: any) { far.update(r, c); wait -= dt; const moved = last.distanceToSquared(c.sunDir) > 1e-5 || Math.abs(lastC.r - c.sun.r) + Math.abs(lastC.b - c.sun.b) + Math.abs((lastC as any).s - c.snow) > 0.02; if (moved && !around.pending && wait <= 0) { last.copy(c.sunDir); lastC.copy(c.sun); (lastC as any).s = c.snow; around.request(); wait = 0.4; } around.step(r, ctx.scene, [waters, spray], first ? 6 : 1); if (!around.pending) first = false; },
+      dispose() { far.dispose(); stones.dispose(); land.geometry.dispose(); waters.children.forEach(m => (m as THREE.Mesh).geometry.dispose()); mat.dispose(); spray.geometry.dispose(); (spray.material as THREE.Material).dispose(); grab.dispose(); around.dispose(); level.dispose(); flow.dispose(); },
     };
   }
   void fbm; void shared; return def;
