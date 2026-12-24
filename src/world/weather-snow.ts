@@ -5,9 +5,13 @@ import { patch, shared } from '../engine/lighting';
 import { MELT_GLSL, melt, WX_NOISE } from '../engine/surface-weather';
 import type { SnowMesh, SnowOpts } from './snow-build';
 import { buildSills } from './snow-sills';
-import type { Shelter } from './weather-shelter';
+import { PLANT, type Shelter } from './weather-shelter';
 
-const HEAPS: Record<string, [number, number]> = { firepit: [0.6, 1], firepit_stone: [0.78, 1], planter_square: [0.36, 0.4] }; // what gets one smooth cap: radius, share of the full depth
+/** Planters: where their box is and how high its rim (see SnowOpts.tubs). */
+function tubs(h: Home): number[][] {
+  const out: number[][] = [], b = new THREE.Box3(), M = new THREE.Matrix4(); h.group.traverse(t => { if (!/^planter_/.test(t.name)) return; t.updateWorldMatrix(true, true); const inv = t.matrixWorld.clone().invert(), box = new THREE.Box3(); t.traverse(o => { if (!(o instanceof THREE.Mesh) || Array.isArray(o.material) || PLANT.test(o.material.name) || /soil|plywood/.test(o.material.name)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(b.copy(o.geometry.boundingBox!).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld))); }); if (box.isEmpty()) return; const e = inv.elements, y = box.max.clone().applyMatrix4(t.matrixWorld).y; out.push([e[0], e[8], e[12], e[2], e[10], e[14], box.min.x, box.max.x, box.min.z, box.max.z, y]); }); return out;
+}
+const HEAPS: Record<string, number> = { firepit: 0.6, firepit_stone: 0.78 }; // what gets one smooth cap: radius
 const WALL = 0.10; // from the finished inside face to the outside of a wall, and a little less than the frames stand out
 export const DEPTH = 0.15; // metres on an open roof when it is full winter
 const plain = (m: THREE.Mesh, name: string) => { m.name = name; m.userData = { wire: false, treatAsOpaque: true, weather: true }; m.visible = false; return m; };
@@ -38,7 +42,7 @@ export class SnowLayer {
   private async make(h: Home, fine: boolean) {
     const b = this.shelter.box, area = (b.max.x - b.min.x) * (b.max.z - b.min.z), step = area > 260 ? 0.0125 : 0.01; const scan = await this.shelter.scan(step); if (!scan || this.made !== h) return;
     const sill = await buildSills(h, scan); if (this.made !== h) return;
-    const paths = h.info.panes.filter(p => p.entry || p.kind === 'slider').map(p => { const cx = (p.a[0] + p.b[0]) / 2, cz = (p.a[2] + p.b[2]) / 2, L = p.entry ? 7 : 0.5; return [cx, cz, cx + p.n[0] * L, cz + p.n[2] * L, p.entry ? 0.42 : 0.35, Math.min(p.a[1], p.b[1])]; }); const opts: SnowOpts = { k: fine ? 2 : 4, depth: DEPTH, paths, heaps: h.info.items.filter(q => HEAPS[q.m]).map(q => [q.mat[12], q.mat[14], ...HEAPS[q.m]]), rooms: h.info.rooms.filter(q => !q.outdoor).map(q => [q.lo[0] - WALL, q.lo[2] - WALL, q.hi[0] + WALL, q.hi[2] + WALL, q.lo[1] - 0.2, q.hi[1]]) };
+    const paths = h.info.panes.filter(p => p.entry || p.kind === 'slider').map(p => { const cx = (p.a[0] + p.b[0]) / 2, cz = (p.a[2] + p.b[2]) / 2, L = p.entry ? 7 : 0.5; return [cx, cz, cx + p.n[0] * L, cz + p.n[2] * L, p.entry ? 0.42 : 0.35, Math.min(p.a[1], p.b[1])]; }); const opts: SnowOpts = { k: fine ? 2 : 4, depth: DEPTH, paths, heaps: h.info.items.filter(q => HEAPS[q.m]).map(q => [q.mat[12], q.mat[14], HEAPS[q.m]]), tubs: tubs(h), rooms: h.info.rooms.filter(q => !q.outdoor).map(q => [q.lo[0] - WALL, q.lo[2] - WALL, q.hi[0] + WALL, q.hi[2] + WALL, q.lo[1] - 0.2, q.hi[1]]) };
     const w = new Worker(new URL('./snow-worker.ts', import.meta.url), { type: 'module' }); const m = await new Promise<SnowMesh>((ok, no) => { w.onmessage = e => e.data.error ? no(new Error(e.data.error)) : ok(e.data); w.onerror = e => no(new Error(e.message)); w.postMessage({ scan, opts }, [scan.top, scan.under, scan.lu, scan.lv].map(a => a.buffer)); }).finally(() => w.terminate()); if (this.made !== h) return;
     this.clear(); const g = new THREE.BufferGeometry(); if (sill.idx.length) addSills(m, sill); for (const [k, a, n] of [['position', m.pos, 3], ['base', m.base, 3], ['normal', m.nor, 3], ['lmuv', m.lm, 2], ['ao', m.ao, 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(a, n)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); this.mesh = plain(new THREE.Mesh(g, this.mat), 'snow'); this.mesh.receiveShadow = true; this.mesh.renderOrder = -1; /* first, so that the wood under it is not worked out in vain */ this.group.add(this.mesh); this.ms = m.ms; this.tris = m.idx.length / 3; this.eaves = m.eaves; this.onEaves?.(m.eaves); this.icicles(m.eaves);
   }

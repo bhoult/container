@@ -5,8 +5,11 @@ import { shelter } from '../engine/surface-weather';
 
 /** Camera layer for everything the weather draws: the main camera sees it; room reflections and the shelter camera do not. */
 export const WX_LAYER = 7;
-/** The house from above, row 0 at the least z. top: height of the uppermost surface (-1000: none), under: the next one below it, lu, lv: place in the light atlas (-1: none). */
-export interface Scan { x0: number; z0: number; step: number; nx: number; nz: number; top: Float32Array; under: Float32Array; lu: Float32Array; lv: Float32Array }
+/** The house from above, row 0 at the least z. top: height of the uppermost surface (-1000: none), under: the next one below it, lu, lv: place in the light atlas (-1: none). The leaves of plants are looked through: leaf is 1 where some hang above. */
+export interface Scan { x0: number; z0: number; step: number; nx: number; nz: number; top: Float32Array; under: Float32Array; lu: Float32Array; lv: Float32Array; leaf: Uint8Array }
+
+/** Leaves, blades and stems hold no sheet of snow: the snow layer looks past them, and they get frost (surface-weather.ts). */
+export const PLANT = /^(leaf_|grass_blade|stem|bark|flower|ph_potted)/;
 
 const VS = /* glsl */`varying float vY; varying vec2 vL;
 #ifdef LMUV
@@ -52,10 +55,10 @@ export class Shelter {
   }
   /** Read the house back from above, `step` metres per sample. null when the home changed meanwhile. */
   async scan(step: number, cap = 2400): Promise<Scan | null> {
-    const g = this.group; if (!g) return null; const rect = new THREE.Vector4(), tmp = new THREE.Vector4(), F = THREE.FloatType; const rest: THREE.Object3D[] = []; g.traverse(o => { if (o instanceof THREE.Mesh && o.visible && !o.geometry.attributes.lmuv) rest.push(o); });
-    let a!: THREE.WebGLRenderTarget, b!: THREE.WebGLRenderTarget, c!: THREE.WebGLRenderTarget; const all = () => { this.uni.uTop.value = null; a = this.shoot(a, 0, 0, F, step, cap, rect); this.uni.uTop.value = a.texture; this.uni.uPeel.value = 0.25; b = this.shoot(b, 0, 0, F, step, cap, tmp); this.uni.uPeel.value = 0; rest.forEach(o => o.visible = false); c = this.shoot(c, 0, 0, F, step, cap, tmp, this.matLm); rest.forEach(o => o.visible = true); };
+    const g = this.group; if (!g) return null; const rect = new THREE.Vector4(), tmp = new THREE.Vector4(), F = THREE.FloatType; const rest: THREE.Object3D[] = [], plants: THREE.Object3D[] = []; g.traverse(o => { if (!(o instanceof THREE.Mesh) || !o.visible) return; if (!Array.isArray(o.material) && PLANT.test(o.material.name)) plants.push(o); else if (!o.geometry.attributes.lmuv) rest.push(o); });
+    let a!: THREE.WebGLRenderTarget, b!: THREE.WebGLRenderTarget, c!: THREE.WebGLRenderTarget, e!: THREE.WebGLRenderTarget; const all = () => { this.uni.uTop.value = null; e = this.shoot(e, 0, 0, F, step, cap, tmp); plants.forEach(o => o.visible = false); a = this.shoot(a, 0, 0, F, step, cap, rect); this.uni.uTop.value = a.texture; this.uni.uPeel.value = 0.25; b = this.shoot(b, 0, 0, F, step, cap, tmp); this.uni.uPeel.value = 0; rest.forEach(o => o.visible = false); c = this.shoot(c, 0, 0, F, step, cap, tmp, this.matLm); rest.forEach(o => o.visible = true); plants.forEach(o => o.visible = true); };
     all(); await new Promise(f => setTimeout(f, 130)); if (this.group === g) all(); /* see update() */ const nx = a.width, nz = a.height, n = nx * nz;
-    const one = new Float32Array(n * 4), two = new Float32Array(n * 4), lm = new Float32Array(n * 4); await Promise.all(([[a, one], [b, two], [c, lm]] as const).map(([t, d]) => this.r.readRenderTargetPixelsAsync(t, 0, 0, nx, nz, d))); a.dispose(); b.dispose(); c.dispose(); this.uni.uTop.value = null; if (this.group !== g) return null;
-    const s: Scan = { x0: rect.x, z0: rect.y, step: 1 / rect.z / nx, nx, nz, top: new Float32Array(n), under: new Float32Array(n), lu: new Float32Array(n), lv: new Float32Array(n) }; for (let i = 0; i < n; i++) { s.top[i] = one[i * 4]; s.under[i] = two[i * 4]; const ok = Math.abs(lm[i * 4] - one[i * 4]) < 0.004 && lm[i * 4 + 1] + lm[i * 4 + 2] > 1e-4; s.lu[i] = ok ? lm[i * 4 + 1] : -1; s.lv[i] = ok ? lm[i * 4 + 2] : -1; } return s;
+    const one = new Float32Array(n * 4), two = new Float32Array(n * 4), lm = new Float32Array(n * 4), full = new Float32Array(n * 4); await Promise.all(([[a, one], [b, two], [c, lm], [e, full]] as const).map(([t, d]) => this.r.readRenderTargetPixelsAsync(t, 0, 0, nx, nz, d))); a.dispose(); b.dispose(); c.dispose(); e.dispose(); this.uni.uTop.value = null; if (this.group !== g) return null;
+    const s: Scan = { x0: rect.x, z0: rect.y, step: 1 / rect.z / nx, nx, nz, top: new Float32Array(n), under: new Float32Array(n), lu: new Float32Array(n), lv: new Float32Array(n), leaf: new Uint8Array(n) }; for (let i = 0; i < n; i++) { s.leaf[i] = full[i * 4] > one[i * 4] + 0.03 ? 1 : 0; s.top[i] = one[i * 4]; s.under[i] = two[i * 4]; const ok = Math.abs(lm[i * 4] - one[i * 4]) < 0.004 && lm[i * 4 + 1] + lm[i * 4 + 2] > 1e-4; s.lu[i] = ok ? lm[i * 4 + 1] : -1; s.lv[i] = ok ? lm[i * 4 + 2] : -1; } return s;
   }
 }

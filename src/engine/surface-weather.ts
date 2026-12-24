@@ -48,6 +48,7 @@ vec2 rainRings( vec2 p, float t ) { return wxRing( p, t, 0.17, 0.0 ) + wxRing( p
 function habit(name: string): THREE.Vector4 {
   const n = name.replace(/^lib_/, '');
   if (/^(glass|mirror|emit|screen|fire|water)/.test(n)) return new THREE.Vector4(0, 0, 0, 0);
+  if (/^(leaf_|grass_blade|stem|bark|flower|ph_potted)/.test(n)) return new THREE.Vector4(0.1, 0.3, 0, 0.45); // frost and a dusting, no sheet
   if (/^(wood|oak|walnut|ply|pine|cedar|butcher|osb|floor_oak|floor_walnut|wicker|jute)/.test(n)) return new THREE.Vector4(1, 0.1, 1, 1);
   if (/^(linen|boucle|cotton|velvet|knit|rug|towel|curtain)/.test(n)) return new THREE.Vector4(0.9, 0, 0, 1);
   if (/^(corten|concrete|floor_concrete|brick|stone|plaster|ground|tile|floor)/.test(n)) return new THREE.Vector4(0.75, 0.1, 1, 1);
@@ -78,8 +79,8 @@ if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
   if ( uSnow > 0.001 && wxUp > -0.3 ) {
     float wxS = uSnow * ( 1.0 - 0.9 * wxBare( vWp ) );
     vec3 nW = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ); float n1 = wxNoise( vWp.xz * 4.3 + vWp.y * 2.1 ), n2 = wxNoise( vWp.xz * 19.0 - vWp.y * 13.0 ), n3 = wxNoise( wxT * 61.0 );
-    float op = openAbove( wxQ + vec3( n1 - 0.5, 0.0, n2 - 0.5 ) * 0.2 * wxFlat ); float a = max( wxUp, 0.0 ) * 0.72 + max( nW.y, 0.0 ) * 0.28 + ( n1 - 0.5 ) * 0.30 + ( n2 - 0.5 ) * 0.22 + ( n3 - 0.5 ) * 0.12;
-    float lie = smoothstep( 1.02 - 0.56 * wxS, 1.10 - 0.50 * wxS, a ) * op; float dust = smoothstep( 0.55, 1.0, n1 * 0.2 + n2 * 0.35 + n3 * 0.45 + 0.35 * dot( wxN.xz, - normalize( uFallSlope + 1e-4 ) ) ) * mix( 0.012, 0.35, smoothstep( 0.05, 0.5, wxUp ) ) * op * wxS * step( -0.2, wxUp ); /* blown against the wall: a thin breath, or dark paint looks like camouflage */
+    float op = openAbove( wxQ + vec3( n1 - 0.5, 0.0, n2 - 0.5 ) * 0.2 * wxFlat ); float rag = mix( 0.3, 1.0, smoothstep( 0.80, 0.95, wxUp ) ); /* on narrow slopes (ribs of a steel door) an even line, not crumbs */ float a = max( wxUp, 0.0 ) * 0.72 + max( nW.y, 0.0 ) * 0.28 + ( n1 - 0.5 ) * 0.30 * rag + ( ( n2 - 0.5 ) * 0.22 + ( n3 - 0.5 ) * 0.12 ) * ( rag - 0.3 ) * 1.43;
+    float lie = smoothstep( 1.02 - 0.56 * wxS, 1.10 - 0.50 * wxS, a ) * op; float dust = smoothstep( 0.30, 1.05, n1 * 0.6 + n2 * 0.4 + 0.35 * dot( wxN.xz, - normalize( uFallSlope + 1e-4 ) ) ) * mix( 0.012, 0.35, smoothstep( 0.05, 0.5, wxUp ) ) * op * wxS * step( -0.2, wxUp ); /* blown against the wall: a thin breath, or dark paint looks like camouflage */
     float sn = clamp( max( lie, dust ), 0.0, 1.0 ) * min( 1.0, wxS * 3.0 ) * uHabit.w * wxCold( vWp ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.87, 0.92 ), sn ); roughnessFactor = mix( roughnessFactor, 0.88, sn ); metalnessFactor *= 1.0 - sn;
     normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( normalize( mix( wxN, vec3( 0.0, 1.0, 0.0 ), 0.3 ) + vec3( n2 - 0.5, 0.0, n3 - 0.5 ) * 0.35 ), 0.0 ) ).xyz ), sn * 0.85 ) );
   }
