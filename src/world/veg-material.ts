@@ -64,7 +64,7 @@ const FPARS = /* glsl */`
 #include <common>
 ${NOISE}
 uniform float uSnow, uWet; uniform vec4 uCanopy; uniform sampler2D uNrm; uniform vec4 uTint; uniform vec4 uLeaf; // leaf: transmission, normal strength, roughness, gloss of the wet leaf
-varying vec4 vVeg; varying vec3 vVegW; varying vec4 vVegI; float vegAO = 1., vegTrans = 0., vegSnow = 0.; vec3 vegThrough = vec3(0.);
+varying vec4 vVeg; varying vec3 vVegW; varying vec4 vVegI; float vegAO = 1., vegTrans = 0., vegSnow = 0., vegSelf = 1.; vec3 vegThrough = vec3(0.);
 float vegCanopy(float y){ return mix(1., mix(.42, 1., smoothstep(0., 1.05, y / uCanopy.y)), uCanopy.x); }`;
 /** Cross-fade between levels; must come after every texture lookup that needs derivatives. Goes behind the shadow chunk: with the app's sun (world/sun.ts) that brings a
  *  frame counter, which moves the noise so that the picture chain's averaging leaves no standing pattern. */
@@ -79,8 +79,8 @@ void vegFade(){ float g = vIGN(gl_FragCoord.xy + VEG_DITHER); if (g < vVegI.z ||
 // light coming through leaves, and soft wrap: added to three's own direct term (directLight.color already holds the shadow)
 const FLIGHT = /* glsl */`
 #include <lights_physical_pars_fragment>
-void RE_Direct_Veg(const in IncidentLight dl, const in vec3 gp, const in vec3 gn, const in vec3 gv, const in vec3 gc, const in PhysicalMaterial m, inout ReflectedLight rl){
-  RE_Direct_Physical(dl, gp, gn, gv, gc, m, rl);
+void RE_Direct_Veg(const in IncidentLight dl0, const in vec3 gp, const in vec3 gn, const in vec3 gv, const in vec3 gc, const in PhysicalMaterial m, inout ReflectedLight rl){
+  IncidentLight dl = dl0; dl.color *= vegSelf; RE_Direct_Physical(dl, gp, gn, gv, gc, m, rl);
   float nl = dot(gn, dl.direction), wrap = saturate((.55 - nl) / 1.55); float fwd = pow(saturate(dot(gv, -dl.direction)), 5.);
   rl.directDiffuse += dl.color * vegThrough * RECIPROCAL_PI * (wrap * .75 + fwd * 1.5);
 }
@@ -113,7 +113,7 @@ function depthFor(map: THREE.Texture | null, cut: number, moves: boolean, side: 
   chain(d, `vegdepth${moves}${!!map}${!!winter}`, s => { Object.assign(s.uniforms, { uTime: veg.uTime, uWind: veg.uWind, uSnow: veg.uSnow, uWinter: { value: winter ?? null } }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND}\n${WPARS}\nattribute vec4 color;`).replace('#include <begin_vertex>', VMOVE); });
   return d;
 }
-export interface LeafOpts { cut?: number; trans?: number; normal?: number; rough?: number; tint?: THREE.Vector4; a2c?: boolean; moves?: boolean; /** cards closer to edge-on than this (cosine) fade out */ edge?: number; /** under snow: share of the height that disappears, share of the green that turns to straw */ winter?: THREE.Vector2 }
+export interface LeafOpts { cut?: number; trans?: number; /** far picture: sunlight left on the side of the crown turned away from the sun */ shade?: number; normal?: number; rough?: number; tint?: THREE.Vector4; a2c?: boolean; moves?: boolean; /** cards closer to edge-on than this (cosine) fade out */ edge?: number; /** under snow: share of the height that disappears, share of the green that turns to straw */ winter?: THREE.Vector2 }
 /** Foliage cards: `map` = colour + alpha, `nrm` = normal xy + ambient occlusion. Vertex normals are bent outwards, so both faces use them as they are. */
 export function leafMaterial(map: THREE.Texture, nrm: THREE.Texture, o: LeafOpts = {}): VegMat {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: o.cut ?? 0.38 }) as VegMat; useA2C(m, o.a2c ?? true); m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_leaf'; if (o.moves !== false) m.defines = { ...m.defines, VEG_MOVES: '' }; if (o.winter) m.defines = { ...m.defines, VEG_WINTER: '' };
@@ -167,7 +167,7 @@ export interface ImpMeta { w: number; h: number; y: number; az: number; el: numb
 /** Far trees: one quad that shows the two nearest of the photographed views, lit with their stored normals. color = albedo + alpha, nrm = object normal + ambient occlusion. */
 export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpMeta, o: LeafOpts = {}): VegMat {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.4 }) as VegMat; useA2C(m, o.a2c ?? true); m.fade = new THREE.Vector4(0, 0, 0, 0); m.name = 'veg_imp'; m.defines = { ...m.defines, ROWS: I.el.length, AZ: I.az.toFixed(1) };
-  const u: Uni = { ...veg, uFade: { value: m.fade }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.22) }, uLeaf: { value: new THREE.Vector4(o.trans ?? 0.55, 1, o.rough ?? 0.62, 0.3) }, uImp: { value: new THREE.Vector3(I.w, I.h, I.y) }, uRows: { value: I.el.map(e => e * Math.PI / 180) } };
+  const u: Uni = { ...veg, uFade: { value: m.fade }, uNrm: { value: nrm }, uTint: { value: o.tint ?? new THREE.Vector4(1, 1, 1, 0.22) }, uLeaf: { value: new THREE.Vector4(o.trans ?? 0.55, 1, o.rough ?? 0.62, 0.3) }, uImp: { value: new THREE.Vector3(I.w, I.h, I.y) }, uImpS: { value: o.shade ?? .27 }, uRows: { value: I.el.map(e => e * Math.PI / 180) } };
   const V = /* glsl */`
     #ifdef USE_INSTANCING
     mat4 vim = modelMatrix * instanceMatrix;
@@ -176,9 +176,9 @@ export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpM
     #endif
     vec3 vO = vim[3].xyz; float vS = length(vim[0].xyz); vec3 cc = vO + vec3(0., uImp.z * length(vim[1].xyz), 0.); vec3 dv = isOrthographic ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : normalize(cameraPosition - cc);
     vec3 rt = normalize(vec3(dv.z, 0., -dv.x) + vec3(1e-5, 0., 0.)), up2 = cross(dv, rt); vec2 q = position.xy * uImp.xy; vec3 vP = cc + (rt * q.x * vS + up2 * q.y * length(vim[1].xyz)); float vY = max(0., vP.y - vO.y); vP += vegWind(vO, vP, vY, 0., 0.);
-    vec3 ld = dv * mat3(vim) / vS; float az = atan(ld.x, ld.z) / 6.28318530718 * AZ; float i0 = floor(az), f = az - i0; vImpF.x = smoothstep(.2, .8, f); vec2 c2 = position.xy + .5; float e = asin(clamp(ld.y, -1., 1.)); float row = 0.; for (int i = 1; i < ROWS; i++) row += clamp((e - uRows[i - 1]) / (uRows[i] - uRows[i - 1]), 0., 1.); vImpF.y = row;
+    vec3 ld = dv * mat3(vim) / vS; float az = atan(ld.x, ld.z) / 6.28318530718 * AZ; float i0 = floor(az), f = az - i0; vImpF.x = smoothstep(.2, .8, f); vec2 c2 = position.xy + .5; float e = asin(clamp(ld.y, -1., 1.)); float row = 0.; for (int i = 1; i < ROWS; i++) row += clamp((e - uRows[i - 1]) / (uRows[i] - uRows[i - 1]), 0., 1.); vImpF.y = row; vImpC = position.xy * vec2(2.15, uImp.y / uImp.z);
     vImpUv = vec4((mod(i0, AZ) + c2.x) / AZ, c2.y, (mod(i0 + 1., AZ) + c2.x) / AZ, 0.); vImpR = mat3(normalize(vim[0].xyz), normalize(vim[1].xyz), normalize(vim[2].xyz));`;
-  const HEAD = `uniform vec3 uImp; uniform float uRows[ROWS]; varying vec4 vImpUv; varying vec2 vImpF; varying mat3 vImpR;`;
+  const HEAD = `uniform vec3 uImp; uniform float uImpS; uniform float uRows[ROWS]; varying vec4 vImpUv; varying vec2 vImpF, vImpC; varying mat3 vImpR;`;
   chain(m, `vegimp${I.el.length}`, s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `${VPARS}\n${HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${V}`)
@@ -190,7 +190,13 @@ export function impostorMaterial(map: THREE.Texture, nrm: THREE.Texture, I: ImpM
         float hv = vVegI.x, h2 = fract(hv * 7.31 + .17); diffuseColor = vec4(tx.rgb * uTint.rgb * mix(1. - uTint.w, 1. + uTint.w, hv) * mix(vec3(.90, 1.02, .94), vec3(1.14, 1., .88), h2), tx.a);
         vec3 wN = normalize(vImpR * (nn.xyz * 2. - 1.)); vegAO = nn.a; vegSnow = vegSnowAt(normalize(wN + vec3(0., .35, 0.)), nn.a, 0.);`)
       .replace('#include <color_fragment>', /* glsl */`
-        diffuseColor.rgb *= mix(1., .72, uWet); vegThrough = diffuseColor.rgb * vec3(1.25, 1.35, .55) * uLeaf.x * (1. - vegSnow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .84, .90), vegSnow); vegThrough += vec3(.35, .40, .48) * vegSnow * .5;`)
+        // one picture holds leaves and wood: only what is greener than it is red lets light through. No shadow map reaches this far, so the crown shades itself here, as a rounded body: dark on the side turned away from the sun, bright at the rim.
+        float lf = smoothstep(.96, 1.12, tx.g / max(tx.r, 1e-3));
+        #if NUM_DIR_LIGHTS > 0
+        { vec3 cv = normalize(vViewPosition), cx = normalize(cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, cv) + vec3(1e-5, 0., 0.)), cy = cross(cv, cx); vec3 nc = vec3(vImpC, sqrt(max(.04, 1. - dot(vImpC, vImpC)))); nc = normalize(cx * nc.x + cy * nc.y + cv * nc.z);
+          vegSelf = mix(uImpS, 1., smoothstep(-.75, .35, dot(nc, directionalLights[0].direction))); }
+        #endif
+        diffuseColor.rgb *= mix(1., .72, uWet); vegThrough = diffuseColor.rgb * vec3(1.25, 1.35, .55) * uLeaf.x * lf * (1. - vegSnow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .84, .90), vegSnow); vegThrough += vec3(.35, .40, .48) * vegSnow * .5 * lf;`)
       .replace('#include <alphatest_fragment>', ACUT('1.'))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(uLeaf.z, uLeaf.w, uWet), .75, vegSnow);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(wN, 0.)).xyz); vec3 nonPerturbedNormal = normal;').replace('#include <normal_fragment_maps>', '')
@@ -213,7 +219,7 @@ const WINTER: Record<string, [number, number]> = { fern: [1, .5], flower: [1, .5
 // far levels keep fewer shadows inside the crown, so they are drawn a little darker to match
 const GAIN = [1, 1, .86, .82];
 async function matFor(name: string, meta: PlantMeta, level: number): Promise<VegMat> {
-  const n = name.replace(/\.\d+$/, ''); const base = n.replace(/^veg_(leaf_)?/, ''); const o = { ...(meta.mat?.[n] || {}) } as LeafOpts & SolidOpts & { rgb?: number[] }; if (o.rgb) o.tint = new THREE.Vector4(o.rgb[0], o.rgb[1], o.rgb[2], o.rgb[3] ?? 0.2); const w = meta.winter ?? WINTER[meta.kind]; if (w && (w[0] || w[1])) o.winter = new THREE.Vector2(w[0], w[1]); const g = meta.kind === 'tree' || meta.kind === 'sapling' ? GAIN[level] : 1; if (g !== 1 && n.startsWith('veg_leaf_')) { o.tint = (o.tint ?? new THREE.Vector4(1, 1, 1, .22)).clone(); o.tint.x *= g; o.tint.y *= g; o.tint.z *= g; }
+  const n = name.replace(/\.\d+$/, ''); const base = n.replace(/^veg_(leaf_)?/, ''); const o = { ...(meta.mat?.[n] || {}) } as LeafOpts & SolidOpts & { rgb?: number[] }; if (o.rgb) o.tint = new THREE.Vector4(o.rgb[0], o.rgb[1], o.rgb[2], o.rgb[3] ?? 0.2); const w = meta.winter ?? WINTER[meta.kind]; if (w && (w[0] || w[1])) o.winter = new THREE.Vector2(w[0], w[1]); const g = meta.kind === 'tree' || meta.kind === 'sapling' ? GAIN[level] : 1; if (g !== 1 && n.startsWith('veg_leaf_')) { o.tint = (o.tint ?? new THREE.Vector4(1, 1, 1, .22)).clone(); o.tint.x *= g; o.tint.y *= g; o.tint.z *= g; o.trans = (o.trans ?? .55) * .5; /* fewer leaves shade each other less: without this it glows against the sun */ }
   const [c, r] = await Promise.all([loadKTX2(`veg/tex/${base}_color.ktx2`), loadKTX2(`veg/tex/${base}_nrm.ktx2`)]);
   if (n.startsWith('veg_leaf_')) return leafMaterial(c, r, { a2c, ...o }); return solidMaterial(c, r, { moves: n.startsWith('veg_bark_'), ...o });
 }
@@ -226,7 +232,7 @@ export function loadPlant(name: string): Promise<Plant> {
       const parts: THREE.Mesh[] = []; g.scene.traverse(o => { if (o instanceof THREE.Mesh) { let q: THREE.Object3D | null = o; while (q && !/^LOD\d/.test(q.name)) q = q.parent; if (q?.name.startsWith(`LOD${k}`)) parts.push(o); } }); if (!parts.length) break;
       lods.push(await Promise.all(parts.map(async o => { const material = await matFor((o.material as THREE.Material).name, meta, k); return { geometry: o.geometry as THREE.BufferGeometry, material, depth: material.depth ?? null }; })));
     }
-    let imp: PlantPart[] | null = null; if (meta.imp) { const [c, r] = await Promise.all([loadKTX2(`veg/tex/imp_${name}_color.ktx2`), loadKTX2(`veg/tex/imp_${name}_nrm.ktx2`)]); for (const t of [c, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 2; } imp = [{ geometry: quad(), material: impostorMaterial(c, r, meta.imp, { a2c, tint: new THREE.Vector4(GAIN[3], GAIN[3], GAIN[3], .22), trans: (Object.values(meta.mat ?? {}) as LeafOpts[]).find(x => x.trans !== undefined)?.trans }), depth: null }]; }
+    let imp: PlantPart[] | null = null; if (meta.imp) { const [c, r] = await Promise.all([loadKTX2(`veg/tex/imp_${name}_color.ktx2`), loadKTX2(`veg/tex/imp_${name}_nrm.ktx2`)]); for (const t of [c, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 2; } imp = [{ geometry: quad(), material: impostorMaterial(c, r, meta.imp, { a2c, tint: new THREE.Vector4(GAIN[3], GAIN[3], GAIN[3], .22), trans: (Object.values(meta.mat ?? {}) as LeafOpts[]).find(x => x.trans !== undefined)?.trans, shade: (Object.values(meta.mat ?? {}) as LeafOpts[]).find(x => x.shade !== undefined)?.shade }), depth: null }]; }
     const pl: Plant = { name, meta, lods, imp }; setLodRanges(pl, 1); return pl;
   })(); plants.set(name, p); return p;
 }

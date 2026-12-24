@@ -11,7 +11,8 @@ const put = (f, data) => { const t = `${OUT}/.${process.pid}-${f}`; writeFileSyn
 for (const n of names) {
   const doc = await io.read(`${RAW}/${n}.glb`); await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE }); put(`${n}.glb`, await io.writeBinary(doc));
-  const m = JSON.parse(readFileSync(`${RAW}/${n}.json`, 'utf8')); const old = existsSync(`${OUT}/${n}.json`) ? JSON.parse(readFileSync(`${OUT}/${n}.json`, 'utf8')) : {}; const k = KIND[m.kind] || KIND.shrub;
+  const m = JSON.parse(readFileSync(`${RAW}/${n}.json`, 'utf8')); const old = existsSync(`${OUT}/${n}.json`) ? JSON.parse(readFileSync(`${OUT}/${n}.json`, 'utf8')) : {}; const k = { ...(KIND[m.kind] || KIND.shrub), ...(n.startsWith('oak') ? { lod: [24, 72, 86] } : {}) }; // oaks stand alone, so they keep the better mesh for longer
+ 
   const side = { name: n, lod: k.lod, far: k.far, ...m, materials: doc.getRoot().listMaterials().map(x => x.getName()), kb: Math.round(statSync(`${OUT}/${n}.glb`).size / 1024) }; if (old.imp) side.imp = old.imp; put(`${n}.json`, JSON.stringify(side) + '\n'); console.log(n, side.kb + ' KB', side.tris?.join('/'));
 }
 const idx = {}; for (const f of readdirSync(OUT).filter(f => /^[^.].*\.json$/.test(f) && f !== 'index.json').sort()) idx[f.slice(0, -5)] = JSON.parse(readFileSync(`${OUT}/${f}`, 'utf8')); put('index.json', JSON.stringify(idx)); console.log(Object.keys(idx).length, 'plants in veg/index.json');

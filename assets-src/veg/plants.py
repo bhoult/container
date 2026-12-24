@@ -102,7 +102,7 @@ def grow(S, p, d, L, r, lv, P, flex, ph):
     for i in range(k):
         s = lerp(P['from'][lv], 1.0, (i + .5 * rng.random()) / max(1, k - 1)) if k > 1 else 1; s = min(1, s); q, t = along(C, s); x, _, z = basis(t); a = a0 + i * 2.4 + rng.normal(0, .3); th = np.radians(rng.uniform(*P['ang'][min(lv, 2)])) * (.45 if s > .97 else 1); dd = t * np.cos(th) + (x * np.cos(a) + z * np.sin(a)) * np.sin(th); dd = norm(dd + V(0, P['lift'], 0)); grow(S, q, dd, L * P['len'][lv] * rng.uniform(.72, 1.15) * (1.12 - .35 * s), max(.006, lerp(r, r1, s) * P['rad']), lv + 1, P, lerp(flex, f1, s), ph if lv else rng.random())
     if lv >= 1: S.tips.append((C[-1], norm(C[-1] - C[-2]), 1.0, f1, ph))
-def dress(name, S, at, bark, sz, biomes, dens, mat, bare=False, kind='tree', trunk=None, keep=1.0, k1=.34, k2=.075, floor=.32, cell=.35, dist=4.5, sides=(9, 6, 4, 3), vs=1.4, minr=(.0, .02, .06), prefix=('side', 'front', 'bough'), nmix=.72, occk=1.0, ut=None):
+def dress(name, S, at, bark, sz, biomes, dens, mat, bare=False, kind='tree', trunk=None, keep=1.0, k1=.34, k2=.075, floor=.32, cell=.35, dist=4.5, sides=(9, 6, 4, 3), vs=1.4, minr=(.0, .02, .06), prefix=('side', 'front', 'bough'), nmix=.72, occk=1.0, ut=None, g2=.60):
     A = atlas(at); leaf = f'veg_leaf_{at}'; rng = RNG(77); M = [Mesh() for _ in range(3)]; pre = ('twig', 'twig', 'bareb') if bare else prefix; side, front, big = (pickc(A, x) for x in pre)
     for C, r, r1, lv, f0, f1, ph in S.seg:
         for k in range(3):
@@ -112,7 +112,7 @@ def dress(name, S, at, bark, sz, biomes, dens, mat, bare=False, kind='tree', tru
             if lv == 0 and not np.ndim(r): R = R * (1 + .45 * np.exp(-np.linspace(0, 1, len(C)) * 7))
             M[k].tube(bark, C[idx], R[idx], max(3, sides[min(lv, 3)] - k * 2), vs, max(1, round(2 * np.pi * rm / (ut or vs))) * (ut or vs) / vs if lv < 2 or ut else 1, flex=np.linspace(f0, f1, len(C))[idx], phase=ph)
     T = S.tips; n = len(T); rng.shuffle(T)
-    for k, (share, g) in enumerate(((keep, 1.), (k1, (keep / k1) ** .5 * .94), (k2, (keep / k2) ** .5 * (.72 if pre[2].startswith('b') else .60)))):
+    for k, (share, g) in enumerate(((keep, 1.), (k1, (keep / k1) ** .5 * .94), (k2, (keep / k2) ** .5 * (.72 if pre[2].startswith('b') else g2)))):
         for i, (p, d, s, f, ph) in enumerate(T[:max(8, int(n * share))]):
             y = norm(d + V(0, .15, 0)); x = norm(np.cross(y, rng.normal(size=3))); sc = sz * s * g; fl = (f, f + .10); b = p - y * .22 * sc
             if k == 2 and pre[2].startswith('b'): c = big[i % len(big)]; M[k].card(leaf, c, p - y * 1.35 * sc * .42, y, x, sc * .42, flex=fl, phase=ph, crop=(0, 1, .14, 1)); continue
@@ -120,9 +120,12 @@ def dress(name, S, at, bark, sz, biomes, dens, mat, bare=False, kind='tree', tru
             if k == 0 or not bare: M[k].card(leaf, side[(i + 1) % len(side)], b, y, np.cross(y, x), sc, flex=fl, phase=ph)
             if not bare and (k == 0 and i % 2 == 0): M[k].card(leaf, front[i % len(front)], p + y * .22 * sc, x, np.cross(x, y), sc * 1.05, flex=(fl[1], fl[1]), phase=ph)
     occ = Occ(cell, occk).fill([M[0]], {'veg_leaf': dens}); [shade_mesh(m, occ, nmix=nmix + .06 * i if not bare else .3, floor=floor if not bare else .6, dist=dist, up=.12) for i, m in enumerate(M)]; save(name, M, kind, biomes, {leaf: mat})
-def colony(rng, A, trunk, step, di, dk, r_tip=.009, pw=2.35, r0=.35, droop=0., wob=.16):
-    """space colonisation: branches grow towards the free points A of the crown until all are reached. Returns chains [(points, radii, limb id)] and tips [(point, dir)]"""
-    N = [np.asarray(p, float) for p in trunk]; par = [i - 1 for i in range(len(N))]; D = [UP] * len(N); A = A.copy(); X = np.array(N); near = np.argmin(((A[:, None] - X[None]) ** 2).sum(-1), 1); near = np.maximum(near, len(trunk) - 2); nd = np.sqrt(((A - X[near]) ** 2).sum(-1)); first = len(trunk)
+def colony(rng, A, trunk, step, di, dk, r_tip=.009, pw=2.35, r0=.35, droop=0., wob=.16, limbs=()):
+    """space colonisation: branches grow towards the free points A of the crown until all are reached. limbs: [(trunk node, [points])], main limbs that exist from the start. Returns chains [(points, radii, limb id)] and tips [(point, dir)]"""
+    N = [np.asarray(p, float) for p in trunk]; par = [i - 1 for i in range(len(N))]; D = [UP] * len(N)
+    for k, L in limbs:
+        for q in L: d = norm(q - N[k]); N.append(np.asarray(q, float)); par.append(k); D.append(d); k = len(N) - 1
+    A = A.copy(); X = np.array(N); dd = ((A[:, None] - X[None]) ** 2).sum(-1); dd[:, :len(trunk) - 2 if not limbs else len(trunk)] = 1e9; near = np.argmin(dd, 1); nd = np.sqrt(((A - X[near]) ** 2).sum(-1)); first = len(trunk)
     for it in range(400):
         if not len(A): break
         ok = nd < di
@@ -145,19 +148,25 @@ def colony(rng, A, trunk, step, di, dk, r_tip=.009, pw=2.35, r0=.35, droop=0., w
     for i in range(first, n):
         if r[i] < r_tip * 3.4: T.append((X[i], np.array(D[i])))
     return C, T
-def oak(name, seed, H, Wd, r0, bare=False, fork=.21, nt=1420, sz=1.26, na=2300):
-    """open-grown oak: short bole, spreading limbs, lumpy dome about as wide as the tree is high"""
-    rng = RNG(seed); f = rng.uniform(0, 6.28, 6); A = []; y0 = H * .60
+def oak(name, seed, H, Wd, r0, bare=False, fork=.16, nl=5, nt=1500, sz=1.42, na=2400):
+    """open-grown oak: a short bole that divides into several heavy limbs at once, and a dense rounded crown, as wide as the tree is high, whose skirt hangs low"""
+    rng = RNG(seed); f = rng.uniform(0, 6.28, 6); A = []; y0 = H * .56
     while len(A) < na:
-        d = norm(rng.normal(size=3)); az = np.arctan2(d[2], d[0]); lump = 1 + .11 * np.sin(3 * az + f[0]) + .08 * np.sin(5 * az + f[1] + 2 * d[1]) + .09 * np.sin(4.2 * d[1] * 2 + f[2] + 2 * az); q = d * rng.random() ** .42 * lump; p = V(q[0] * Wd / 2, y0 + q[1] * (H * .40 if q[1] > 0 else H * .34), q[2] * Wd / 2 * .92)
-        if p[1] > H * .22 + .10 * np.hypot(p[0], p[2]) and np.hypot(p[0], p[2]) > .4: A.append(p)
-    hb = H * fork; tr = [V(.10 * np.sin(y * 1.1), y, .08 * np.cos(y * .9)) for y in np.linspace(-.25, hb, 5)]; C, T = colony(rng, np.array(A), tr, H * .032, H * .42, H * .052, r0=r0, r_tip=.010); S = Skel(rng)
+        d = norm(rng.normal(size=3)); az = np.arctan2(d[2], d[0]); lump = 1 + .09 * np.sin(3 * az + f[0]) + .07 * np.sin(5 * az + f[1] + 2 * d[1]) + .09 * np.sin(8.4 * d[1] + f[2] + 2 * az); q = d * rng.random() ** .24 * lump; p = V(q[0] * Wd / 2, y0 + q[1] * (H * .43 if q[1] > 0 else H * .40), q[2] * Wd / 2 * .94); h = np.hypot(p[0], p[2])
+        if p[1] > H * (.30 - .10 * min(1, h / (Wd * .42))) and h > .5: A.append(p)
+    hb = H * fork; tr = [V(.10 * np.sin(y * 1.1), y, .08 * np.cos(y * .9)) for y in np.linspace(-.25, hb, 5)]; step = H * .032; limbs = []; a0 = rng.uniform(0, 6.28)
+    for i in range(nl):   # one limb rises, the others lean out all round
+        a = a0 + i * 6.283 / (nl - 1) + rng.normal(0, .18); e = np.radians(76 if i == nl - 1 else rng.uniform(34, 52)); k = 4 if i % 2 == 0 else 3; q = tr[k]; L = []; l = H * (.20 if i < nl - 1 else .17)
+        for j in range(int(l / step)): e2 = e + .05 * j + rng.normal(0, .07); a += rng.normal(0, .08); q = q + V(np.cos(a) * np.cos(e2), np.sin(e2), np.sin(a) * np.cos(e2)) * step; L.append(q)
+        limbs.append((k, L))
+    C, T = colony(rng, np.array(A), tr, step, H * .42, H * .050, r0=r0, r_tip=.010, limbs=limbs); S = Skel(rng); print(name, 'tips', len(T), 'used', min(nt, len(T)))
+    P, R, limb = C[0]; C[:1] = [(P[:5], R[:5], 0), (np.r_[[P[4] - V(0, r0 * 1.2, 0)], P[4:]], np.r_[R[4] * .8, R[4:]], 1)]   # the bole on its own, so that it stays upright at every level; the limb starts inside it
     for P, R, limb in C:
         if len(P) < 2: continue
-        R = R * (1 + .55 * np.exp(-np.linspace(0, len(P), len(P)) * 1.1)) if limb == 0 else R; ph = (limb * .618) % 1; fl = .10 * (1 - np.sqrt(np.clip(R / r0, 0, 1))) ** 1.5; S.seg.append((P, R, R[-1], 0 if limb == 0 and P[0][1] < 0 else 1 if R[0] > .10 else 2 if R[0] > .035 else 3, fl[0], fl[-1], ph))
+        R = R * (1 + .34 * np.exp(-np.clip(P[:, 1] + .1, 0, 9) / (r0 * 1.1))) if limb == 0 else R; ph = (limb * .618) % 1; fl = .10 * (1 - np.sqrt(np.clip(R / r0, 0, 1))) ** 1.5; S.seg.append((P, R, R[-1], 0 if limb == 0 and P[0][1] < 0 else 1 if R[0] > .10 else 2 if R[0] > .035 else 3, fl[0], fl[-1], ph))
     c = V(0, y0 * .8, 0); rng.shuffle(T)
     for p, d in T[:nt]: S.tips.append((p, norm(d + norm(p - c) * .7 + rng.normal(0, .35, 3)), rng.uniform(.8, 1.25), .09, (np.arctan2(p[2], p[0]) / 6.283) % 1))
-    dress(name, S, 'oak', 'veg_bark_oak', sz if not bare else sz * .95, ['meadow', 'lake'], .30, dict(trans=.85, normal=.9, edge=.3, rough=.68, rgb=[1.0, .97, .80, .2]) if not bare else dict(trans=.1, normal=.6, edge=.12, rough=.9), bare, keep=1 if not bare else .55, k1=.32, k2=.075, minr=(.026, .06, .14), sides=(12, 7, 5, 3), vs=2.0, ut=1.0, dist=5.5, floor=.30)
+    dress(name, S, 'oak', 'veg_bark_oak', sz if not bare else sz * .95, ['meadow', 'lake'], .30, dict(trans=.85, normal=.9, edge=.3, rough=.68, shade=.05, rgb=[1.0, .97, .80, .2]) if not bare else dict(trans=.1, normal=.6, edge=.12, rough=.9), bare, keep=.80 if not bare else .55, k1=.25, k2=.070, minr=(.040, .075, .135), sides=(10, 6, 4, 3), vs=2.0, ut=1.0, g2=.68, dist=5.5, floor=.30)
 def aspen(name, seed, H, Rm, bare=False, nb=46, clear=.34):
     rng = RNG(seed); P = trunk_path(H, 16, rng, .02, .02); S = Skel(rng); r0 = H * .0088 + .02; S.seg.append((np.r_[P[:1] - V(0, .2, 0), P[1:]], r0, .02, 0, 0, .03, 0)); az = rng.uniform(0, 6)
     for i in range(nb):
@@ -180,7 +189,7 @@ SPEC = dict(
     flowers_daisy=lambda: flowers('flowers_daisy', 51, 'daisies', 'daisy', .34, 7, ME, .042), flowers_yellow=lambda: flowers('flowers_yellow', 52, 'yellows', 'yellow', .32, 8, ME, .036), flowers_lupine=lambda: flowers('flowers_lupine', 53, 'lupine', None, .62, 6, ME),
     reeds_a=lambda: reeds('reeds_a', 61, 1.35, 22, 0, ['lake', 'creek']), reeds_b=lambda: reeds('reeds_b', 62, 1.75, 20, 4, ['lake']),
     moss_clump=lambda: moss('moss_clump', 71, ['forest', 'creek']), moss_clump_b=lambda: moss('moss_clump_b', 76, ['forest', 'creek'], 7), pine_litter=lambda: litter('pine_litter', 72, 'needles0', F), pine_litter_b=lambda: litter('pine_litter_b', 73, 'needles1', F), leaf_litter=lambda: litter('leaf_litter', 74, 'leaves0', ['meadow']), leaf_litter_aspen=lambda: litter('leaf_litter_aspen', 75, 'leaves1', ['meadow', 'creek']),
-    **{f'oak_{q}{x}': (lambda q=q, x=x, z=z: oak(f'oak_{q}{x}', *z, bare=bool(x))) for q, z in dict(a=(301, 13.2, 14.5, .46), b=(304, 11.0, 11.0, .36), c=(303, 8.4, 7.6, .23)).items() for x in ('', '_bare')},
+    **{f'oak_{q}{x}': (lambda q=q, x=x, z=z: oak(f'oak_{q}{x}', *z, bare=bool(x))) for q, z in dict(a=(301, 12.6, 14.0, .40), b=(304, 10.6, 11.4, .32), c=(303, 8.0, 8.2, .22)).items() for x in ('', '_bare')},
     aspen_a=lambda: aspen('aspen_a', 401, 15.5, 2.3), aspen_b=lambda: aspen('aspen_b', 402, 12.0, 2.0), aspen_c=lambda: aspen('aspen_c', 403, 8.0, 1.5, nb=34, clear=.25), aspen_a_bare=lambda: aspen('aspen_a_bare', 401, 15.5, 2.3, True), aspen_b_bare=lambda: aspen('aspen_b_bare', 402, 12.0, 2.0, True), aspen_c_bare=lambda: aspen('aspen_c_bare', 403, 8.0, 1.5, True, 34, .25),
     juniper_a=lambda: juniper('juniper_a', 501, 4.4, 1), juniper_b=lambda: juniper('juniper_b', 502, 3.3, 3), juniper_c=lambda: juniper('juniper_c', 503, 2.2, 3),
     shrub_sage_a=lambda: bush('shrub_sage_a', 81, 'dry', 'sage', .70, .55, 20, D, stems=('veg_bark_juniper', .008), base=.12, mat=dict(rough=.8, trans=.3)), shrub_sage_b=lambda: bush('shrub_sage_b', 82, 'dry', 'sage', .45, .38, 13, D, base=.05, mat=dict(rough=.8, trans=.3)), shrub_creosote=lambda: bush('shrub_creosote', 83, 'dry', 'creosote', 1.45, .9, 24, D, base=.22, spread=.6, stems=('veg_bark_juniper', .008), dead=2), shrub_manzanita=lambda: bush('shrub_manzanita', 84, 'dry', 'manza', 1.15, .85, 34, D + ['creek'], base=.55, stems=('veg_bark_manzanita', .014), dead=1))
