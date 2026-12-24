@@ -26,7 +26,7 @@ def back(m, w, h, t):
 @model
 def lounge_chair_out(): m = Model('lounge_chair_out', 'outdoor', 'floor', ['seat', 'outdoor'], tints=CUSH, top=.42, proxy=140); lounge(m, .74); return m
 @model
-def sofa_out_200(): m = Model('sofa_out_200', 'outdoor', 'floor', ['seat', 'sofa', 'outdoor'], tints=dict(CUSH, c='#4d6a68'), top=.42, proxy=200); lounge(m, 2.0, seats=3); return m
+def sofa_out_200(): m = Model('sofa_out_200', 'outdoor', 'floor', ['seat', 'sofa', 'outdoor'], tints=dict(CUSH, c='#4d6a68'), top=.42, proxy=700); lounge(m, 2.0, seats=3); return m
 @model
 def coffee_table_out():
     m = Model('coffee_table_out', 'outdoor', 'floor', ['table', 'outdoor'], top=.36, proxy=80); w, d, h = 1.10, .60, .36
@@ -45,7 +45,7 @@ def chair_out(m):
     m.cushion(.415, .032, .385, FB, 0, .461, .005, r=.014, crown=.007, n=5)
 @model
 def dining_set_out():
-    m = Model('dining_set_out', 'outdoor', 'floor', ['table', 'seat', 'dining', 'outdoor'], tints=CUSH, top=.75, proxy=420); w, d, h = 1.70, .86, .75; n = 8; p = d / n
+    m = Model('dining_set_out', 'outdoor', 'floor', ['table', 'seat', 'dining', 'outdoor'], tints=CUSH, top=.75, proxy=900); w, d, h = 1.70, .86, .75; n = 8; p = d / n
     for i in range(n): m.box(w, .027, p - .005, O, 0, h - .0135, -d / 2 + p * (i + .5), b=.004)
     for s in (-1, 1):
         x = s * (w / 2 - .20); m.box(.045, .025, d - .06, B, x, h - .0395, 0, b=.003); m.box(.045, .025, d - .06, B, x, .0125, 0, b=.003)
@@ -57,7 +57,7 @@ def dining_set_out():
     return m
 @model
 def dining_set_out_2():
-    m = Model('dining_set_out_2', 'outdoor', 'floor', ['table', 'seat', 'dining', 'outdoor', 'small'], top=.72, proxy=350, tex=1024)
+    m = Model('dining_set_out_2', 'outdoor', 'floor', ['table', 'seat', 'dining', 'outdoor', 'small'], top=.72, proxy=600, tex=1024)
     for o in import_gltf(ph('outdoor_table_chair_set_01')):
         if o.type == 'MESH':
             with m.at(R('Y', 90)): m.add_object(o)
@@ -218,7 +218,7 @@ def planter_long_120():
 @model
 def planter_square():
     m = Model('planter_square', 'outdoor', 'floor', ['plant', 'outdoor'], proxy=240); boxpot(m, .46, .50, .46, B, soil=.03); m.tube(spline([(0, .46, 0), (.01, .58, .005), (0, .72, 0)], 4), .016, 'stem', seg=8)
-    shrub(m, 0, .83, 0, .30, .285, .30, n=2600, l=.030, w=.019, cols=(0, 1, 1), noisy=.05); return m
+    shrub(m, 0, .83, 0, .30, .285, .30, n=3300, l=.030, w=.019, cols=(0, 1, 1), noisy=.05); return m
 @model
 def planter_herbs():
     m = Model('planter_herbs', 'outdoor', 'floor', ['plant', 'outdoor', 'kitchen'], top=.78, proxy=260); w, d, h = .92, .36, .78; t = .022
@@ -232,7 +232,7 @@ def planter_herbs():
     m.box(w - .08, .012, d - .08, 'soil', 0, .725, 0, b=0); y = .73
     shrub(m, -.35, y + .055, .01, .085, .075, .10, n=380, l=.030, w=.024, cols=(1, 1, 0), noisy=.2, core=False); sprigs(m, -.35, y, 0, n=8, r=.05, h=.12, leaves=7, l=.03, w=.02)                 # basil
     grass(m, -.17, y, .0, n=70, r=.045, h=.24, w=.0035, lean=.35, seg=3, cols=(1, 1, 0), droop=.1)                                                                                             # chives
-    sprigs(m, .02, y, 0, n=16, r=.06, h=.24, leaves=26, l=.024, w=.0065, cols=(2, 2, 0), spread=.35)                                                                                            # rosemary
+    sprigs(m, .02, y, 0, n=16, r=.06, h=.22, leaves=30, l=.027, w=.0085, cols=(2, 0, 0), spread=.35)                                                                                            # rosemary
     sprigs(m, .20, y, .01, n=26, r=.06, h=.10, leaves=12, l=.014, w=.010, cols=(2, 1), spread=1.4)                                                                                                # thyme
     shrub(m, .36, y + .06, 0, .075, .08, .11, n=420, l=.022, w=.016, cols=(1, 0), noisy=.25, core=False); sprigs(m, .36, y, 0, n=8, r=.05, h=.13, leaves=7, l=.022, w=.016)                      # parsley
     for i, x in enumerate((-.26, -.09, .11, .28)): m.at(T(x, y, .115), R('X', -8)).__enter__(); m.box(.018, .10, .0025, 'lib_plywood_birch', 0, .03, 0, b=.0006); m.stack.pop()
@@ -244,8 +244,8 @@ def pot(m, x, z, r, h, mat, soil='soil', foot=.7, rim=.0):
 @model
 def pots_group():
     m = Model('pots_group', 'outdoor', 'floor', ['plant', 'outdoor'], proxy=340); pot(m, -.16, -.08, .20, .40, 'terracotta', rim=.014); m.tube(spline([(-.16, .33, -.08), (-.15, .5, -.075), (-.17, .66, -.085)], 4), .012, 'stem', seg=6)
-    for x, y, z, r in ((-.17, .80, -.08, .19), (-.07, .70, -.02, .12), (-.27, .72, -.10, .12)): shrub(m, x, y, z, r, r * .95, r, n=int(3600 * r), l=.045, w=.014, cols=(2, 2, 1), noisy=.3)
-    pot(m, .22, .02, .15, .28, 'glaze_dark', foot=.6); grass(m, .22, .24, .02, n=110, r=.07, h=.46, w=.006, lean=.7, seg=4, cols=(1, 3, 3)); pot(m, .02, .23, .115, .19, 'glaze_sand', foot=.8); sprigs(m, .02, .16, .23, n=26, r=.06, h=.24, leaves=16, l=.024, w=.0065, cols=(2, 2), spread=.55, flower=3); return m
+    for x, y, z, r in ((-.17, .80, -.08, .19), (-.07, .70, -.02, .12), (-.27, .72, -.10, .12)): shrub(m, x, y, z, r, r * .95, r, n=int(6000 * r), l=.045, w=.015, cols=(2, 2, 1), noisy=.25, core=.66)
+    pot(m, .22, .02, .15, .28, 'glaze_dark', foot=.6); grass(m, .22, .24, .02, n=110, r=.07, h=.46, w=.006, lean=.7, seg=4, cols=(1, 3, 3)); pot(m, .02, .23, .115, .19, 'glaze_sand', foot=.8); sprigs(m, .02, .16, .23, n=30, r=.06, h=.24, leaves=18, l=.027, w=.0085, cols=(2, 2, 0), spread=.55, flower=3); return m
 @model
 def doormat():
     m = Model('doormat', 'outdoor', 'floor', ['entry'], proxy=12); w, d = .75, .45; q = m.r

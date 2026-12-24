@@ -17,7 +17,7 @@ A = Image.new('L', (1024, 1024), 0); d = ImageDraw.Draw(A)
 w = text(d, (12, 130), 'CNTU 412088', 104); x = 12 + w + 34; text(d, (x, 130), '3', 104); d.rectangle([x - 14, 14, x + 62, 142], outline=255, width=7)
 text(d, (12, 290), '45G1', 104)
 for i, (a, b, c) in enumerate([('MAX. GROSS', '30,480 KG', '67,200 LB'), ('TARE', '3,860 KG', '8,510 LB'), ('NET', '26,620 KG', '58,690 LB'), ('CU. CAP.', '76.4 CU.M', '2,700 CU.FT')]):
-    y = 366 + i * 46; text(d, (12, y), a, 30); text(d, (420, y), b, 30, anchor='rs'); text(d, (600, y), c, 30, anchor='rs')
+    y = 366 + i * 46; text(d, (12, y), a, 27); text(d, (412, y), b, 27, anchor='rs'); text(d, (600, y), c, 27, anchor='rs')
 for i, c in enumerate('CNTU'): text(d, (960, 80 + i * 84), c, 66, SB, anchor='ms')
 for i, c in enumerate('412088'): text(d, (960, 440 + i * 84), c, 66, SB, anchor='ms')
 text(d, (960, 962), '3', 66, SB, anchor='ms'); d.rectangle([926, 884, 994, 974], outline=255, width=6)
@@ -47,7 +47,7 @@ def strips(name, cols, rib):
                 p[k * 32 + x, y] = tuple(max(0, min(255, round((a[i] + (b[i] - a[i]) * f) * n))) for i in range(3))
     im.save(os.path.join(D, name + '.png'))
 strips('grass', [((66, 78, 26), (118, 146, 50), (178, 182, 92)), ((52, 72, 28), (92, 128, 50), (142, 164, 78)), ((84, 82, 38), (160, 154, 74), (214, 194, 120)), ((66, 84, 56), (118, 146, 108), (170, 186, 146))], False)
-strips('leaf', [((48, 74, 24), (76, 112, 36), (104, 142, 50)), ((58, 84, 26), (96, 134, 46), (132, 166, 64)), ((70, 92, 56), (118, 142, 92), (154, 172, 122)), ((96, 56, 118), (138, 88, 176), (166, 122, 206))], True)
+strips('leaf', [((48, 74, 24), (76, 112, 36), (104, 142, 50)), ((58, 84, 26), (96, 134, 46), (132, 166, 64)), ((70, 92, 56), (118, 142, 92), (154, 172, 122)), ((60, 78, 34), (102, 124, 58), (140, 152, 80))], True)
 # pv.png: 6 x 18 half-cut cells, black back sheet
 V = Image.new('RGB', (1024, 1024), (13, 15, 19)); d = ImageDraw.Draw(V); r = random.Random(3); cw, ch = 1000 / 6, 1000 / 18
 for i in range(6):
@@ -65,7 +65,7 @@ E1 = Image.new('RGB', (256, 256)); p = E1.load(); r = random.Random(9); ph = [r.
 for y in range(256):
     for x in range(256):
         dx, dy = (x - 122) / 128, (y - 131) / 128; a = math.atan2(dy, dx); q = math.hypot(dx, dy) * (1 + .05 * math.sin(2 * a + ph[0]) + .03 * math.sin(5 * a + ph[1])); ring = .5 + .5 * math.sin(q * 95 + 3 * math.sin(q * 9 + ph[2]))
-        c = [196, 158, 108]; k = .80 + .22 * ring - .16 * max(0, .35 - q); k *= 1 + r.uniform(-.05, .05); cr = min(abs(((a - ph[3] + 3.14159) % 6.28318) - 3.14159), abs(((a - ph[4] + 3.14159) % 6.28318) - 3.14159) * 1.6)
+        c = [196, 158, 108]; k = .70 + .34 * ring - .30 * max(0, .38 - q); k *= 1 + r.uniform(-.05, .05); cr = min(abs(((a - ph[3] + 3.14159) % 6.28318) - 3.14159), abs(((a - ph[4] + 3.14159) % 6.28318) - 3.14159) * 1.6)
         if cr < .02 * (1.2 - q) and q > .08: k *= .45
         if q > .955: c, k = [74, 56, 42], 1
         p[x, y] = tuple(max(0, min(255, round(v * k))) for v in c)
