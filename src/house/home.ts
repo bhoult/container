@@ -79,9 +79,10 @@ export class Home {
       for (const q of more) { const b = m.clone(); b.geometry = q.g; b.material = this.material(p.mat, p.tint, 2, q.room, false); b.userData = { cat: p.cat, room: q.room }; m.parent!.add(b); this.disposables.push(q.g); if (p.mover < 0) this.walls.push(b); }
     } this.poseMovers();
   }
-  /** Doors and their frames stand between two rooms: faces that look into another room than the part's own are split off, so that each side is lit by the room it faces. */
+  /** Doors and their frames stand between two rooms: faces that look from one room into another are split off, so that each side is lit by the room it faces. Edges and ledges, with the same room before and behind them, stay with the part's own room. */
   private byRoom(p: HomeInfo['parts'][0], g: THREE.BufferGeometry, v: Float32Array) {
-    const ix = g.index!.array as Uint32Array, by = new Map<number, number[]>(), c = new THREE.Vector3(); for (let i = 0; i < ix.length; i += 3) { c.set(0, 0, 0); for (let k = 0; k < 3; k++) { const o = ix[i + k] * 10; c.x += v[o] / 3 + v[o + 3] * 0.04; c.y += v[o + 1] / 3 + v[o + 4] * 0.04; c.z += v[o + 2] / 3 + v[o + 5] * 0.04; } let r = this.roomAt(c); if (r < 0) r = p.room; let l = by.get(r); if (!l) by.set(r, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
+    const ix = g.index!.array as Uint32Array, by = new Map<number, number[]>(), c = new THREE.Vector3(), n = new THREE.Vector3(); for (let i = 0; i < ix.length; i += 3) { c.set(0, 0, 0); n.set(0, 0, 0); for (let k = 0; k < 3; k++) { const o = ix[i + k] * 10; c.x += v[o] / 3; c.y += v[o + 1] / 3; c.z += v[o + 2] / 3; n.x += v[o + 3] / 3; n.y += v[o + 4] / 3; n.z += v[o + 5] / 3; }
+      const front = this.roomAt(c.addScaledVector(n, 0.12)), back = this.roomAt(c.addScaledVector(n, -0.24)), r = front >= 0 && (front !== back || p.room < 0) ? front : p.room; let l = by.get(r); if (!l) by.set(r, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
     if (by.size < 2) return []; const own = by.get(p.room) ?? []; by.delete(p.room); g.setIndex(new THREE.BufferAttribute(new Uint32Array(own), 1)); return [...by].map(([room, l]) => { const f = new THREE.BufferGeometry(); for (const n in g.attributes) f.setAttribute(n, g.attributes[n]); f.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1)); f.boundingBox = g.boundingBox; f.boundingSphere = g.boundingSphere; return { g: f, room }; });
   }
   private place(it: ItemInfo, index: number, model: THREE.Object3D, meta: any) {
