@@ -103,6 +103,15 @@ impl Nav {
         for l in self.leaves.iter().filter(|l| l.hinge.distance(eye) < 1.7) { let ways = l.ways(); let free = |w: f32| -> Vec<Vec3> { let e = l.hinge + glam::Quat::from_rotation_y(l.turn * w) * (l.edge - l.hinge); pts.iter().copied().filter(|&p| !cut(eye, p, l.hinge, e)).collect() }; let best = ways.iter().filter(|w| w.abs() <= 1.0 && l.gap(eye, **w) > 0.25).map(|&w| free(w)).max_by_key(|v| v.len()).unwrap_or_else(|| free(ways[0])); pts = best; }
         pts.into_iter().map(|p| p - eye).collect()
     }
+    /// The share of a picture's width that door leaves near the lens take up, each on the side where it hides least.
+    fn leaf_cover(&self, eye: Vec3, yaw: f32) -> f32 {
+        let half = 0.72; let mut sum = 0.0;
+        for l in self.leaves.iter().filter(|l| l.hinge.distance(eye) < 1.7) {
+            let part = l.ways().iter().filter(|w| w.abs() <= 1.0 && l.gap(eye, **w) > 0.25).map(|&w| { let e = l.hinge + glam::Quat::from_rotation_y(l.turn * w) * (l.edge - l.hinge); let a = wrap(angles(l.hinge - eye).0 - yaw); let b = a + wrap(angles(e - eye).0 - yaw - a); let (a, b) = (a.min(b), a.max(b)); ((b.min(half) - a.max(-half)) / (2.0 * half)).max(0.0) }).fold(f32::MAX, f32::min);
+            if part < f32::MAX { sum += part; }
+        }
+        sum.min(1.0)
+    }
     /// How much of each piece a picture shows, 0 to 1.
     pub fn shown(&self, room: usize, p: &Pose) -> Vec<(String, f32, f32)> { self.pieces(room).iter().map(|(i, w, pts)| { let v = self.clear_points(p.p, *i, pts); (self.h.items[*i].m.clone(), *w, v.iter().filter(|v| framed(**v, p.yaw, p.pitch, p.fov)).count() as f32 / pts.len() as f32) }).collect() }
     /// One or two places that show a room best: much of it, its main pieces, light from a window, nothing in front of the lens.
@@ -134,7 +143,7 @@ impl Nav {
                     if let Some(l) = long.get(n) { score = 0.4 * score + 3.0 * l[a as usize]; }
                     if small { let q = Vec3::new(mid.x - p.x, 0.0, mid.z - p.z); let off = wrap(angles(q).0 - a as f32 / AZ as f32 * TAU).abs(); score += 3.0 * off.cos() - 0.5 * q.length(); }
                     // the pieces that make the room what it is count most, and whole ones more than halves
-                    let yaw = a as f32 / AZ as f32 * TAU; let base = if pieces.is_empty() { score } else { 0.5 * score }; for &tilt in tilts { let part: Vec<f32> = pieces.iter().zip(&views[n]).map(|((_, _, pts), v)| (v.iter().filter(|v| framed(**v, yaw, tilt * D, IN_FOV)).count() as f32 / pts.len() as f32).powf(1.5)).collect(); let gain: f32 = part.iter().zip(&had).zip(&pieces).map(|((f, h), p)| p.1 * (f - h).max(0.0)).sum::<f32>() / all; let score = base + 7.0 * gain + 0.11 * tilt;
+                    let yaw = a as f32 / AZ as f32 * TAU; let base = if pieces.is_empty() { score } else { 0.5 * score } - if r.outdoor { 0.0 } else { 5.0 * (self.leaf_cover(eye, yaw) - 0.08).max(0.0) }; for &tilt in tilts { let part: Vec<f32> = pieces.iter().zip(&views[n]).map(|((_, _, pts), v)| (v.iter().filter(|v| framed(**v, yaw, tilt * D, IN_FOV)).count() as f32 / pts.len() as f32).powf(1.5)).collect(); let gain: f32 = part.iter().zip(&had).zip(&pieces).map(|((f, h), p)| p.1 * (f - h).max(0.0)).sum::<f32>() / all; let score = base + 7.0 * gain + 0.11 * tilt;
                         let into = (p.x - r.lo[0]).min(r.hi[0] - p.x).min(p.z - r.lo[2]).min(r.hi[2] - p.z); let rank = score - if r.kind == "living" { 4.0 * (0.4 - into).max(0.0) } else { 0.0 }; if lived && into > 0.12 && within.as_ref().is_none_or(|b| rank > b.0.score) { within = Some((Spot { room, node: *node, yaw, pitch: tilt * D, fov: IN_FOV, score: rank, hold: 0.0 }, gain, hits.clone(), part.clone())); }
                         if best.is_none_or(|b| score > b.score) { top = gain; best = Some(Spot { room, node: *node, yaw, pitch: tilt * D, fov: IN_FOV, score, hold: 0.0 }); kept = hits.clone(); show = part; } } } }
             if let Some(w) = within && w.1 >= 0.6 * top { best = Some(w.0); kept = w.2; show = w.3; }
@@ -322,7 +331,7 @@ impl Nav {
             // and early enough for the moving leaf not to brush past the lens
             let want = ajar.iter().find(|a| a.leaf.mover == l.mover).map_or(1.0, |a| a.side); let mut free = 0.0; for (t0, t1) in own {
                 let room = |side: f32, a: f32, b: f32| { let (mut r, mut w, mut t) = (0.32f32, 0f32, a); while t < b + 2.5 { w += (if t < b { side } else { 0.0 } - w) * (1.0 - (-0.04f32 * SWING).exp()); r = r.min(l.gap(m.eye(t), w)); t += 0.04; } r };
-                let mut pick = (t0, t1, want); let mut best = -9.0; for side in l.ways().into_iter().chain([1.0, -1.0, BACK, -BACK]) { let less = if side == want { 0.0 } else { 0.02 } + if side.abs() > 1.0 { 0.04 } else { 0.1 * (1.0 - side.abs()) } + if l.jams(side) { 0.24 } else if l.blocked(&self.s, side) { 0.12 } else { 0.0 } + 0.25 * seen.iter().filter(|t| **t >= t0 && **t <= t1).map(|&t| veil(&l, side, t)).fold(0.0, f32::max); for (i, a) in [t0, t0 - 1.5, t0 - 3.0, t0 - 5.0].iter().enumerate() { for (j, b) in [t1, t1 + 1.5, t1 + 3.0].iter().enumerate() { let a = a.max(free); let r = room(side, a, *b); let r = r - less - 0.01 * (i + j) as f32 - if r < 0.17 { 0.3 } else { 0.0 }; // a leaf in front of the lens is worse than one that meets a coat
+                let mut pick = (t0, t1, want); let mut best = -9.0; for side in l.ways().into_iter().chain([1.0, -1.0, BACK, -BACK]) { let less = if side == want { 0.0 } else { 0.02 } + if side.abs() > 1.0 { 0.04 } else { 0.1 * (1.0 - side.abs()) } + if l.jams(side) { 0.24 } else if l.blocked(&self.s, side) { 0.12 } else { 0.0 }; let hides: Vec<(f32, f32)> = views.iter().map(|&t| (t, 0.3 * veil(&l, side, t))).filter(|h| h.1 > 0.0).collect(); for (i, a) in [t0, t0 - 1.5, t0 - 3.0, t0 - 5.0].iter().enumerate() { for (j, b) in [t1, t1 + 1.5, t1 + 3.0].iter().enumerate() { let a = a.max(free); let r = room(side, a, *b) - hides.iter().filter(|h| h.0 > a - 0.3 && h.0 < *b + 0.8).map(|h| h.1).fold(0.0, f32::max); let r = r - less - 0.01 * (i + j) as f32 - if r < 0.17 { 0.3 } else { 0.0 }; // a leaf in front of the lens is worse than one that meets a coat
                     if r > best { best = r; pick = (a, *b, side); } } } }
                 free = pick.1 + 1.0; out.push((l.mover, pick.0, pick.1, pick.2)); } } out
     }
