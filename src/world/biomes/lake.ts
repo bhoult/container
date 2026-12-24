@@ -1,6 +1,8 @@
 // A lake among mountains: the house on a low point with pines behind it, water in front and on the west side, peaks across.
 // Shore, stones and mountains are baked (assets-src/water).
 import * as THREE from 'three';
+import { loadGLB } from '../../engine-assets';
+import { lit } from '../../engine/lighting';
 import { settings } from '../../engine/quality';
 import { loadBackdrop } from '../mountains';
 import { clamp, mix, noise, smooth } from '../noise';
@@ -63,10 +65,17 @@ export async function lake(): Promise<BiomeDef> {
     const Q: Float32Array = P.quads, id = new Map<string, number>(), pos: number[] = [], idx: number[] = []; const v = (x: number, z: number) => { const k = `${x},${z}`; let i = id.get(k); if (i === undefined) { i = pos.length / 3; id.set(k, i); pos.push(x, L, z); } return i; };
     for (let i = 0; i < Q.length; i += 3) { const [x, z, s] = [Q[i], Q[i + 1], Q[i + 2]]; const a = v(x, z), b = v(x + s, z), c = v(x, z + s), e = v(x + s, z + s); idx.push(a, c, b, b, c, e); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
   }
+  /** The jetty: two modules of six metres, the second turned round, its boards 0.55 m above the water. */
+  async function jetty() {
+    const src = (await loadGLB('models/jetty.glb')).scene; src.updateMatrixWorld(true); const g = new THREE.Group(); g.name = 'jetty'; const box = new THREE.Box3().setFromObject(src);
+    for (let k = 0; k < 2; k++) src.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const q = new THREE.Mesh(m.geometry, lit(m.material as THREE.Material, 3)); q.castShadow = q.receiveShadow = true; q.userData = { cat: 'garden' }; const l = new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, 0, -(box.min.z + box.max.z) / 2).multiply(m.matrixWorld); if (k) l.premultiply(new THREE.Matrix4().makeRotationY(Math.PI)); l.premultiply(new THREE.Matrix4().makeTranslation(0, 0, 3 + k * 5.7)); l.decompose(q.position, q.quaternion, q.scale); g.add(q); });
+    g.position.set(JETTY.x, L + 0.55 - 2.62, JETTY.z); g.rotation.y = JETTY.turn; g.updateMatrixWorld(true); return g;
+  }
   async function build(e: BuildEnv) {
     const { ctx, group } = e; reliefs = e.reliefs; const r = ctx.renderer; const grab = new Grab(() => settings(ctx).mirror > 0), around = new Around(256); around.at(new THREE.Vector3(-4, L + 1.6, 44));
     const far = await loadBackdrop('lake', { snowLine: 1000, kinds: ['pine_a', 'fir_a', 'fir_b', 'pine_c'] }), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, P.rocks, { level: { tex: flat(), rect: new THREE.Vector4(-4096, -4096, 1 / 8192, 0) }, moss: 0.3 });
-    let hidden: THREE.Object3D[] = []; const mirror = new Mirror(L, () => settings(ctx).mirror, () => hidden);
+    const cam = new THREE.Vector3(); // the house is dear to draw twice and its image falls on the lawn, except for a viewer out on the lake
+    const mirror = new Mirror(L, () => settings(ctx).mirror, () => { const h: THREE.Object3D[] = [sheet, stones.group, e.scatter.near]; ctx.camera.getWorldPosition(cam); const home = ctx.home()?.group; if (home && waterAt(cam.x, cam.z) === -Infinity) h.push(home); for (const o of ctx.scene.children) if (o.name === 'weather') h.push(o); return h; });
     const mat = openWater({ key: 'lake', grab, around, absorb: new THREE.Vector3(0.40, 0.13, 0.15), scatter: new THREE.Vector3(0.006, 0.020, 0.023), uniforms: { tShore: { value: tShore }, uShore: { value: rect }, ...mirror.uniforms() }, mirror: MIRROR_GLSL, pars: SG,
       vertexPars: 'uniform float uTime, uSnow;', vertex: 'transformed.y += ( .014 * sin( uTime * .8 + position.x * .7 ) + .009 * sin( uTime * 1.37 + position.z * .5 + 2. ) ) * smoothstep( 220., 120., length( position.xz ) ) * ( 1. - uSnow );',
       surf: /* glsl */`
@@ -81,10 +90,10 @@ export async function lake(): Promise<BiomeDef> {
           float fz = smoothstep( .15, .6, uSnow ); float dr = texture2D( uRipple, p * vec2( .021, .034 ) ).w * .5 + texture2D( uRipple, p * vec2( .09, .15 ) + .3 ).w * .22 + texture2D( uRipple, p * .0071 + .1 ).w * .55; float sn = smoothstep( -.25, .3, dr + ( uSnow - .6 ) * .9 + smoothstep( -9., -1., sd ) * .7 );
           vec4 k1 = texture2D( uFoam, p * .021 + texture2D( uRipple, p * .11 ).xy * .004 ), k2 = texture2D( uFoam, p * .067 + .4 ); float crack = smoothstep( .47, .56, k1.r ) * .55 + smoothstep( .72, .85, k2.r ) * .25; float bub = smoothstep( .55, .8, texture2D( uFoam, p * .8 ).g ) * smoothstep( .2, .9, texture2D( uRipple, p * .16 + .6 ).w ) * .35;
           vec2 bump = texture2D( uRipple, p * .3 ).xy * .004; vec2 drift = ( texture2D( uRipple, p * vec2( .09, .15 ) + .3 ).xy * .10 + texture2D( uRipple, p * .5 ).xy * .05 ) * sn; w.slope = mix( w.slope, bump + drift, fz ); w.var = mix( w.var, .0006, fz ); w.foam *= 1. - fz; w.ice = fz * max( sn, max( crack, bub ) ); w.iceCol = mix( vec3( .55, .64, .68 ), vec3( .84, .87, .92 ), sn ); }` });
-    const sheet = waterMesh(meshWater(), mat, grab, mirror); sheet.name = 'lake'; sheet.frustumCulled = true; group.add(sheet, far.group, stones.group);
+    const sheet = waterMesh(meshWater(), mat, grab, mirror); sheet.name = 'lake'; sheet.frustumCulled = true; const pier = await jetty(); group.add(sheet, far.group, stones.group, pier);
     const last = new THREE.Vector3(), lastC = new THREE.Color(); let snow = -1, wait = 0, first = true;
     return {
-      waterAt, setHome() { stones.setHome(ctx.home()); around.request(); first = true; hidden = [sheet, stones.group, ...e.terrain.group.children.filter(() => false)]; },
+      waterAt, setHome() { stones.setHome(ctx.home()); around.request(); first = true; },
       update(dt: number, c: any) { mirror.next(); far.update(r, c); wait -= dt; const moved = last.distanceToSquared(c.sunDir) > 1e-5 || Math.abs(lastC.r - c.sun.r) + Math.abs(lastC.b - c.sun.b) + Math.abs(snow - c.snow) > 0.02; if (moved && !around.pending && wait <= 0) { last.copy(c.sunDir); lastC.copy(c.sun); snow = c.snow; around.request(); wait = 0.4; } around.step(r, ctx.scene, [sheet], first ? 6 : 1); if (!around.pending) first = false; },
       dispose() { far.dispose(); stones.dispose(); sheet.geometry.dispose(); mat.dispose(); grab.dispose(); around.dispose(); mirror.dispose(); tShore.dispose(); },
     };
