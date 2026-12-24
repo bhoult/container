@@ -1,0 +1,65 @@
+// Plants, rocks and litter over the land: seeded placement by rules, on top of VegField (levels of detail, culling, wind, snow).
+// Two fields: a far one that never changes, and a near one (within NEAR_R of the house) that is planted again for each home.
+import * as THREE from 'three';
+import type { BiomeDef } from './biomes/types';
+import { MAP_N, WIDE } from './ground';
+import { clamp, hash2, rng } from './noise';
+import type { Plot } from './plot';
+import type { Terrain } from './terrain';
+import { loadPlant, vegIndex, VegField, type Plant } from './veg-material';
+
+export const NEAR_R = 56;
+/** What a rule's density function may look at. */
+export interface Place { h: number; /** rise over run */ slope: number; /** metres from house, decks and garden things */ house: number; /** metres from the way's edge, negative on it */ path: number; /** metres from the origin */ r: number; /** 0..1 in the hero picture's foreground */ view: number; plot: Plot; terrain: Terrain }
+export interface Rule {
+  /** plant names (assets/veg); the first that exist are used, at random */ plants: string[]; /** relative frequency of each */ share?: number[];
+  /** metres between candidates (a jittered grid) */ spacing: number; /** planted between these distances from the house's origin */ from?: number; to: number;
+  /** chance 0..1 that a candidate becomes a plant */ density?(x: number, z: number, p: Place): number;
+  /** size factor range; `lean` in degrees; `sink` metres below ground */ scale?: [number, number]; lean?: number; sink?: number;
+  /** metres kept free round house and decks, and beside the way */ house?: number; path?: number; /** steepest slope it grows on */ slope?: number;
+  /** small things: thinned with the quality level */ cover?: boolean; /** throws shadows (default: taller than 0.5 m) */ shadow?: boolean;
+  /** trunk radius at scale 1: what the camera and walkers bump into */ solid?: number; /** crown: counts for the shade under trees */ crown?: boolean;
+  /** centre of the area (default the house) */ at?: [number, number];
+}
+export interface Fixed { plant: string; matrices: Float32Array; solid?: number }
+
+export class Scatter {
+  group = new THREE.Group(); far: VegField; near: VegField; /** trees with a crown: x, z, height, crown radius, base height */ crowns: number[] = []; private farCrowns: number[] = []; private solids: number[] = []; private farSolids: number[] = []; private plants = new Map<string, Plant>(); private version = 0; fixed: Fixed[] = [];
+  constructor(private def: BiomeDef, private terrain: Terrain, public opts: { lod: number; shadow: number; cover: number }) { this.group.name = 'plants'; this.far = this.field(); this.near = this.field(); this.group.add(this.far, this.near); }
+  private field() { return new VegField({ lodScale: this.opts.lod, shadow: this.opts.shadow }); }
+  /** Load every plant the rules name. Names that do not exist yet are left out quietly. */
+  async load(rules: Rule[], more: string[] = []) { const have = await vegIndex(); const names = new Set([...rules.flatMap(r => r.plants), ...more].filter(n => have[n])); await Promise.all([...names].map(async n => { this.plants.set(n, await loadPlant(n)); })); }
+  /** Matrices of one rule, by plant, between two radii. */
+  private place(rule: Rule, seed: number, r0: number, r1: number, plot: Plot, sink: (name: string, m: number[]) => void, crowns: number[], solids: number[]) {
+    const names = rule.plants.filter(n => this.plants.has(n)); if (!names.length) return; const share = names.map(n => rule.share?.[rule.plants.indexOf(n)] ?? 1), tot = share.reduce((a, b) => a + b, 0); const cx = rule.at?.[0] ?? 0, cz = rule.at?.[1] ?? 0; const from = Math.max(rule.from ?? 0, r0), to = Math.min(rule.to, r1); if (from >= to) return;
+    const s = rule.spacing / Math.sqrt(rule.cover ? Math.max(0.1, this.opts.cover) : 1), T = this.terrain; const [sa, sb] = rule.scale ?? [0.85, 1.15]; const pl: Place = { h: 0, slope: 0, house: 0, path: 0, r: 0, view: 0, plot, terrain: T }; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), k = new THREE.Vector3();
+    const i0 = Math.floor((cx - to) / s), i1 = Math.ceil((cx + to) / s), j0 = Math.floor((cz - to) / s), j1 = Math.ceil((cz + to) / s); const byName = new Map(names.map(n => [n, [] as number[]]));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = (i + 0.5 + (hash2(i, j, seed) - 0.5) * 0.95) * s, z = (j + 0.5 + (hash2(i, j, seed + 1) - 0.5) * 0.95) * s; const r = Math.hypot(x - cx, z - cz); if (r < from || r >= to) continue;
+      pl.r = Math.hypot(x, z); pl.house = pl.r < 60 ? plot.clear(x, z) : pl.r - 12; if (pl.house < (rule.house ?? 0.6)) continue; pl.path = T.way.dist(x, z, 12); if (pl.path < (rule.path ?? 0.3)) continue; pl.slope = T.slopeAt(x, z); if (pl.slope > (rule.slope ?? 1.2)) continue; pl.h = T.heightAt(x, z); pl.view = pl.r < 40 ? plot.inView(x, z) : 0;
+      if (rule.density && hash2(i, j, seed + 2) >= rule.density(x, z, pl)) continue; let t = hash2(i, j, seed + 3) * tot, n = 0; while (n < names.length - 1 && t >= share[n]) t -= share[n++];
+      const name = names[n], sc = sa + (sb - sa) * hash2(i, j, seed + 4) ** 1.3, lean = (rule.lean ?? 0) * Math.PI / 180; e.set((hash2(i, j, seed + 6) - 0.5) * 2 * lean, hash2(i, j, seed + 5) * Math.PI * 2, (hash2(i, j, seed + 7) - 0.5) * 2 * lean, 'YXZ'); m.compose(v.set(x, pl.h - (rule.sink ?? 0) * sc, z), q.setFromEuler(e), k.setScalar(sc)); const a = byName.get(name)!; for (let c = 0; c < 16; c++) a.push(m.elements[c]);
+      const meta = this.plants.get(name)!.meta; if (rule.crown) crowns.push(x, z, meta.height * sc, meta.radius * sc, pl.h); if (rule.solid && pl.r < 130) solids.push(x, z, rule.solid * sc, meta.height * sc);
+    }
+    for (const [n, a] of byName) if (a.length) sink(n, a);
+  }
+  private rules(plot: Plot) { return typeof this.def.scatter === 'function' ? this.def.scatter(plot) : this.def.scatter; }
+  private plant(f: VegField, r0: number, r1: number, plot: Plot, crowns: number[], solids: number[]) { this.rules(plot).forEach((r, i) => this.place(r, 1000 + i * 37, r0, r1, plot, (n, a) => { const p = this.plants.get(n)!; f.addPlants(p, new Float32Array(a), { shadow: r.shadow ?? p.meta.height > 0.5 }); }, crowns, solids)); }
+  async prepare(plot: Plot) { await this.load(this.rules(plot), this.fixed.map(f => f.plant)); this.plant(this.far, NEAR_R, 1e9, plot, this.farCrowns, this.farSolids); for (const f of this.fixed) { const p = this.plants.get(f.plant); if (p) { this.far.addPlants(p, f.matrices, { shadow: true }); for (let i = 0; i < f.matrices.length; i += 16) { const m = f.matrices, s = Math.hypot(m[i], m[i + 1], m[i + 2]); this.farSolids.push(m[i + 12], m[i + 14], (f.solid ?? p.meta.radius * 0.8) * s, p.meta.height * s); } } } }
+  setHome(plot: Plot) {
+    this.version++; this.group.remove(this.near); this.near.dispose(); this.near = this.field(); this.group.add(this.near); this.crowns = [...this.farCrowns]; this.solids = [...this.farSolids]; this.plant(this.near, 0, NEAR_R, plot, this.crowns, this.solids);
+    const dents: number[] = []; for (let i = 0; i < this.crowns.length; i += 5) { const [x, z, , r] = this.crowns.slice(i, i + 4); if (Math.abs(x) < 34 && Math.abs(z) < 34) dents.push(x, z, Math.max(0.7, r * 0.5), 0.25); } this.terrain.dentSnow(new Float32Array(dents)); this.terrain.setOpen(this.openSky());
+  }
+  /** Share of open sky at ground level under and between the crowns, on the wide map. */
+  private openSky() {
+    const N = MAP_N, cell = WIDE / N, o = new Float32Array(N * N), c = this.crowns; const strength = this.def.canopy?.[0] ?? 0.6;
+    for (let k = 0; k < c.length; k += 5) { const x = c[k] / cell + N / 2, z = c[k + 1] / cell + N / 2, R = Math.max(1.6, (c[k + 3] * 1.7 + 1.5) / cell); for (let j = Math.max(0, Math.floor(z - R)); j <= Math.min(N - 1, z + R); j++) for (let i = Math.max(0, Math.floor(x - R)); i <= Math.min(N - 1, x + R); i++) { const d = Math.hypot(i + 0.5 - x, j + 0.5 - z) / R; if (d < 1) o[j * N + i] += (1 - d * d) * 0.85; } }
+    const min = 1 - strength * 0.85; for (let i = 0; i < N * N; i++) o[i] = min + (1 - min) * Math.exp(-o[i]); return o;
+  }
+  /** x, z, radius, height of everything solid within 45 m of the house. */
+  obstacles() { const o: number[] = [], p = this.terrain.plot; for (let i = 0; i < this.solids.length; i += 4) if (p.dist(this.solids[i], this.solids[i + 1]) < 45) o.push(...this.solids.slice(i, i + 4)); return new Float32Array(o); }
+  setQuality(o: { lod: number; shadow: number; cover: number }) { this.opts = { ...o }; for (const f of [this.far, this.near]) { f.setLodScale(o.lod); (f as { setShadowDistance?(d: number): void }).setShadowDistance?.(o.shadow); } }
+  update(cam: THREE.PerspectiveCamera) { this.far.update(cam); this.near.update(cam); }
+  dispose() { this.far.dispose(); this.near.dispose(); this.group.clear(); }
+}
+export { clamp, rng };

@@ -1,0 +1,60 @@
+// The house as the land sees it: footprint, front door, the way to it, the view of it.
+import type { Home } from '../house/home';
+import { clamp, rectDist } from './noise';
+export type Rect = [number, number, number, number]; // x0 z0 x1 z1
+
+/** A way over the ground: a smooth line of points, each with a half width. */
+export class Way {
+  s = new Float32Array(0); n = 0; private box: Rect = [0, 0, 0, 0];
+  /** pts: x, z, half width. Smoothed with a Catmull-Rom curve. */
+  constructor(pts: [number, number, number][], step = 1.2) {
+    if (pts.length < 2) return; const o: number[] = []; const at = (i: number) => pts[clamp(i, 0, pts.length - 1)];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; const m = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
+      const f = (j: 0 | 1, t: number) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+      for (let k = 0; k < m; k++) { const t = k / m; o.push(f(0, t), f(1, t), b[2] + (c[2] - b[2]) * t); }
+    }
+    o.push(...pts[pts.length - 1]); this.s = new Float32Array(o); this.n = o.length / 3; this.box = [1e9, 1e9, -1e9, -1e9];
+    for (let i = 0; i < this.n; i++) { this.box[0] = Math.min(this.box[0], o[i * 3]); this.box[1] = Math.min(this.box[1], o[i * 3 + 1]); this.box[2] = Math.max(this.box[2], o[i * 3]); this.box[3] = Math.max(this.box[3], o[i * 3 + 1]); }
+  }
+  /** Distance outside the way's edge (negative on it), at most `far`. `out` receives [signed distance from the middle line, metres along it, half width there]. */
+  dist(x: number, z: number, far = 8, out?: number[]) {
+    if (!this.n || rectDist(x, z, this.box) > far + 3) return far; let best = 1e9, bd = 0, bi = 0, bt = 0; const s = this.s;
+    for (let i = 0; i < this.n - 1; i++) {
+      const j = i * 3, ax = s[j], az = s[j + 1], bx = s[j + 3] - ax, bz = s[j + 4] - az; const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz + 1e-9)); const d = Math.hypot(x - ax - bx * t, z - az - bz * t), e = d - (s[j + 2] + (s[j + 5] - s[j + 2]) * t);
+      if (e < best) { best = e; bd = (x - ax) * bz - (z - az) * bx < 0 ? -d : d; bi = i; bt = t; }
+    }
+    if (out) { out[0] = bd; out[1] = (bi + bt) * 1.2; out[2] = s[bi * 3 + 2]; } return Math.min(best, far);
+  }
+}
+
+const N: Record<string, [number, number]> = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+/** What stands on the plot. Without a home: one 40 ft container's worth of space. */
+export class Plot {
+  /** footprints at ground level */ solid: Rect[] = [[-6.1, -1.22, 6.1, 1.22]]; decks: Rect[] = []; /** garden furniture */ stuff: Rect[] = [];
+  lo = { x: -6.1, z: -1.3 }; hi = { x: 6.1, z: 4 };
+  /** where the way to the front door ends, and the direction it comes from */ door = { x: 0.3, z: 4.8, dx: 0, dz: 1 }; hero = { eye: [9.5, 2.1, 10.5], look: [0.5, 1.6, 0] };
+  constructor(home: Home | null) {
+    if (!home) return; const d = home.design; const box = (c: any): Rect => { const L = c.size === 20 ? 6.058 : 12.192; return c.dir === 'x' ? [c.x, c.z, c.x + L, c.z + 2.438] : [c.x, c.z, c.x + 2.438, c.z + L]; };
+    this.solid = d.containers.filter((c: any) => c.y < 1.8).map(box); const decks = (d.decks ?? []).filter((k: any) => k.y < 1.8 && !k.on_roof); this.decks = decks.map((k: any) => [...k.rect] as Rect);
+    this.lo = { x: home.info.lo[0], z: home.info.lo[2] }; this.hi = { x: home.info.hi[0], z: home.info.hi[2] }; if (d.hero) this.hero = { eye: d.hero.eye, look: d.hero.look };
+    for (const it of d.items ?? []) if (it.on === 'ground') this.stuff.push([it.p[0] - 0.8, it.p[2] - 0.8, it.p[0] + 0.8, it.p[2] + 0.8]);
+    const o = (d.openings ?? []).find((q: any) => q.entry) ?? (d.openings ?? []).find((q: any) => q.type === 'door'); const c = o && d.containers.find((q: any) => q.id === o.c); if (!o || !c) return;
+    const b = box(c), m = (o.span[0] + o.span[1]) / 2; let [dx, dz] = N[o.side]; let x = dx > 0 ? b[2] : dx < 0 ? b[0] : m, z = dz > 0 ? b[3] : dz < 0 ? b[1] : m;
+    for (let guard = 0; guard < 4; guard++) { // over the deck in front of the door, down its steps
+      const k = decks.find((q: any) => rectDist(x + dx * 0.15, z + dz * 0.15, q.rect) < 0.05); if (!k) break; const side = (k.steps ?? [])[0]; const r = k.rect;
+      if (side) { [dx, dz] = N[side]; if (dx) { x = dx > 0 ? r[2] : r[0]; z = clamp(z, r[1] + 0.8, r[3] - 0.8); } else { z = dz > 0 ? r[3] : r[1]; x = clamp(x, r[0] + 0.8, r[2] - 0.8); } x += dx * 0.75; z += dz * 0.75; break; }
+      if (dx) x = dx > 0 ? r[2] : r[0]; else z = dz > 0 ? r[3] : r[1]; x += dx * 0.2; z += dz * 0.2;
+    }
+    this.door = { x: x + dx * 0.3, z: z + dz * 0.3, dx, dz };
+  }
+  /** Distance to the nearest container or deck at ground level; negative inside. */
+  dist(x: number, z: number) { let d = 1e9; for (const r of this.solid) d = Math.min(d, rectDist(x, z, r)); for (const r of this.decks) d = Math.min(d, rectDist(x, z, r)); return d; }
+  /** The same including garden furniture: what a plant must keep off. */
+  clear(x: number, z: number) { let d = this.dist(x, z); for (const r of this.stuff) d = Math.min(d, rectDist(x, z, r)); return d; }
+  /** 0..1: how much a point lies in the picture between the hero camera and the house (a wedge). */
+  inView(x: number, z: number) {
+    const [ex, , ez] = this.hero.eye, [lx, , lz] = this.hero.look; const vx = lx - ex, vz = lz - ez, L = Math.hypot(vx, vz) || 1, px = x - ex, pz = z - ez; const a = (px * vx + pz * vz) / L, b = Math.abs(px * -vz + pz * vx) / L;
+    if (a < -1.5 || a > L + 2) return 0; return clamp(1 - (b - (1.2 + Math.max(0, a) * 0.42)) / 1.5);
+  }
+}

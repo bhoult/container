@@ -1,0 +1,88 @@
+// The land's shape: a mesh of nested square rings round the house, cells doubling in size outwards (0.25 m near the house, 64 m at the horizon), from one height function.
+// heightAt() reads the same grids the mesh is made of, with the same triangles, so things stand exactly on the visible ground.
+import * as THREE from 'three';
+import type { Home } from '../house/home';
+import type { BiomeDef, Spot } from './biomes/types';
+import { groundShared, makeGround, MAP_N, NEAR, SNOW, WIDE, type GroundMat, type GroundShared } from './ground';
+import { clamp, fbm, mix, noise, rectDist, smooth } from './noise';
+import { Plot, Way, type Rect } from './plot';
+import type { Relief } from './relief';
+
+interface Level { cell: number; n: number; half: number; h: Float32Array; inner: number }
+const PAD = 23; // the ground is flat this far from the origin: 15 m round footprints up to 16 x 16 m
+export class Terrain {
+  group = new THREE.Group(); material: GroundMat; levels: Level[] = []; plot = new Plot(null); way = new Way([]); radius: number; private pad: Rect = [-PAD, -PAD, PAD, PAD]; private all: Float32Array; private made: GroundMat[] = [];
+  private constructor(public def: BiomeDef, public shared: GroundShared, public reliefs: Relief[]) {
+    this.group.name = 'land'; this.radius = def.radius ?? 5700; this.all = new Float32Array(MAP_N * MAP_N * 4 * 3); this.material = this.makeMaterial({ displace: true }); this.shape();
+  }
+  static async create(def: BiomeDef, reliefs: Relief[]) { return new Terrain(def, await groundShared(def), reliefs); }
+  /** A ground material for a mesh of the biome's own, looking exactly like the shared land. */
+  makeMaterial(o: Parameters<typeof makeGround>[2] = {}) { const m = makeGround(this.def, this.shared, o); this.made.push(m); return m; }
+  /** The height function itself: natural land, flat pad, then the biome's carving. */
+  height(x: number, z: number) {
+    const d = this.def; let h = d.height(x, z, this.reliefs); const e = rectDist(x, z, this.pad); if (e <= 0) h = 0; else { const b = d.blend ?? 30; if (e < b) h *= smooth(0, b, e * (1 + 0.5 * fbm(x * 0.03, z * 0.03, 2))); } return d.carve ? d.carve(x, z, h) : h;
+  }
+  private level(x: number, z: number) { const m = Math.max(Math.abs(x), Math.abs(z)); for (const l of this.levels) if (m < l.half) return l; return null; }
+  /** Ground height, metres: exactly the visible surface (without snow). */
+  heightAt(x: number, z: number) {
+    const l = this.level(x, z); if (!l) return this.height(x, z); const u = (x + l.half) / l.cell, v = (z + l.half) / l.cell, i = Math.min(l.n - 1, Math.floor(u)), j = Math.min(l.n - 1, Math.floor(v)), a = u - i, b = v - j, w = l.n + 1, o = j * w + i, h = l.h;
+    return a + b < 1 ? h[o] + (h[o + 1] - h[o]) * a + (h[o + w] - h[o]) * b : h[o + w + 1] + (h[o + w] - h[o + w + 1]) * (1 - a) + (h[o + 1] - h[o + w + 1]) * (1 - b);
+  }
+  /** Steepness (rise over run) and the direction downhill are often needed for planting. */
+  slopeAt(x: number, z: number) { const e = Math.max(0.5, Math.max(Math.abs(x), Math.abs(z)) * 0.01); return Math.hypot(this.heightAt(x + e, z) - this.heightAt(x - e, z), this.heightAt(x, z + e) - this.heightAt(x, z - e)) / (2 * e); }
+  private shape() {
+    for (const c of [...this.group.children]) { (c as THREE.Mesh).geometry.dispose(); this.group.remove(c); } this.levels = []; let cell = 0.25, half = 24, inner = 0;
+    while (half < this.radius * 1.35) {
+      const n = Math.round(2 * half / cell), w = n + 1; const h = new Float32Array(w * w); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = -half + i * cell, z = -half + j * cell; if (Math.max(Math.abs(x), Math.abs(z)) < inner - cell * 1.5) continue; h[j * w + i] = this.height(x, z); }
+      // the outer edge must follow the coarser neighbour's straight edges
+      if (half * 2 < this.radius * 1.35) for (let i = 1; i < n; i += 2) for (const o of [i, n * w + i]) h[o] = (h[o - 1] + h[o + 1]) / 2; if (half * 2 < this.radius * 1.35) for (let j = 1; j < n; j += 2) for (const o of [j * w, j * w + n]) h[o] = (h[o - w] + h[o + w]) / 2;
+      this.levels.push({ cell, n, half, h, inner }); inner = half; half *= 2; cell *= 2;
+    }
+    for (const l of this.levels) this.mesh(l);
+  }
+  private mesh(l: Level) {
+    const { n, cell, half, h, inner } = l, w = n + 1, R = this.radius; const B = inner ? 2 : 2; // four quarters, each a piece the camera can leave out
+    for (let bj = 0; bj < B; bj++) for (let bi = 0; bi < B; bi++) {
+      const m = n / B, i0 = bi * m, j0 = bj * m; const id = new Int32Array((m + 1) * (m + 1)).fill(-1); const pos: number[] = [], nor: number[] = [], idx: number[] = [];
+      const at = (i: number, j: number) => {
+        const k = (j - j0) * (m + 1) + i - i0; if (id[k] >= 0) return id[k]; const x = -half + i * cell, z = -half + j * cell, o = j * w + i; id[k] = pos.length / 3; pos.push(x, h[o], z);
+        const edge = i === 0 || j === 0 || i === n || j === n || Math.max(Math.abs(x), Math.abs(z)) <= inner; const hx = edge ? this.height(x + cell, z) - this.height(x - cell, z) : h[o + 1] - h[o - 1], hz = edge ? this.height(x, z + cell) - this.height(x, z - cell) : h[o + w] - h[o - w]; const nx = -hx / (2 * cell), nz = -hz / (2 * cell), q = 1 / Math.hypot(nx, 1, nz); nor.push(nx * q, q, nz * q); return id[k];
+      };
+      for (let j = j0; j < j0 + m; j++) for (let i = i0; i < i0 + m; i++) {
+        const x = -half + i * cell, z = -half + j * cell; if (inner && x >= -inner && x + cell <= inner && z >= -inner && z + cell <= inner) continue; if (Math.hypot(x + cell / 2, z + cell / 2) > R) continue; if (this.def.hole?.(x, z, x + cell, z + cell)) continue;
+        const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); idx.push(a, c, b, b, c, d);
+      }
+      if (!idx.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); g.boundingSphere!.radius += 1;
+      const q = new THREE.Mesh(g, this.material); q.name = `land:${cell}`; q.receiveShadow = true; q.userData = { cat: 'land', cell }; q.matrixAutoUpdate = false; this.group.add(q);
+    }
+  }
+  /** Fit pad, way, painted maps and snow to a home. */
+  setHome(home: Home | null) {
+    for (const m of this.made) m.setHome(home); const p = this.plot = new Plot(home); const need: Rect = [Math.min(-PAD, p.lo.x - 15), Math.min(-PAD, p.lo.z - 15), Math.max(PAD, p.hi.x + 15), Math.max(PAD, p.hi.z + 15)];
+    if (need.some((v, i) => Math.abs(v - this.pad[i]) > 0.01)) { this.pad = need; this.shape(); }
+    const far = this.def.way(p), fw = this.def.footpath ?? 0.6; if (far.length) { const e = far[far.length - 1], d = p.door; const L = Math.hypot(e[0] - d.x, e[1] - d.z); if (L > 1.5) { const k = Math.min(L * 0.4, 4); far.push([d.x + d.dx * k, d.z + d.dz * k, fw], [d.x, d.z, fw]); } } this.way = new Way(far); this.paint();
+  }
+  private paint() {
+    const N = MAP_N, a = this.all, d = this.def, p = this.plot, out = new Float32Array(4); const spot: Spot = { h: 0, plot: p, way: this.way, house: 0, path: 0 };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = (j * N + i) * 4; const x = ((i + 0.5) / N - 0.5) * NEAR, z = ((j + 0.5) / N - 0.5) * NEAR; out.fill(0); spot.path = this.way.dist(x, z); spot.house = p.dist(x, z); out[0] = spot.path; if (d.paintNear) { spot.h = this.heightAt(x, z); d.paintNear(x, z, out, spot); } a.set(out, o); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = (N * N + j * N + i) * 4; const x = ((i + 0.5) / N - 0.5) * WIDE, z = ((j + 0.5) / N - 0.5) * WIDE; const open = a[o + 3]; out.fill(0); d.paintWide?.(x, z, out, this); out[2] = this.way.dist(x, z, 12); out[3] = open || 1; a.set(out, o); }
+    this.paintSnow();
+  }
+  /** Snow: undisturbed cover, none under floors, drifts along the walls, a trodden way to the door. Depths are shares of the biome's snow depth. */
+  private paintSnow() {
+    const N = MAP_N, a = this.all, p = this.plot, q = [0, 0, 0];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const o = (2 * N * N + j * N + i) * 4; const x = ((i + 0.5) / N - 0.5) * SNOW, z = ((j + 0.5) / N - 0.5) * SNOW; let house = 1e9, deck = 1e9; for (const r of p.solid) house = Math.min(house, rectDist(x, z, r)); for (const r of p.decks) deck = Math.min(deck, rectDist(x, z, r)); const d = Math.min(house, deck);
+      let s = 1 + 0.35 * fbm(x * 0.16 + 3, z * 0.16, 3); s *= smooth(-0.55, 0.12, d + 0.12 * noise(x * 1.3, z * 1.3)); // blown a little way under the floor
+      const lee = 0.55 + 0.45 * fbm(x * 0.12 - 7, z * 0.12 + 2, 2) + (z < p.lo.z ? 0.25 : 0); s += clamp(lee) * 0.9 * smooth(1.7, 0.25, d) * smooth(-0.25, 0.1, d); // drift against the walls
+      let tread = 0; const path = this.way.dist(x, z, 4, q); if (path < 3.5) { const w = q[2]; if (w > 1) { const c = Math.abs(Math.abs(q[0]) - 0.78), rut = smooth(0.24, 0.12, c + 0.05 * noise(x * 0.9, z * 0.9)); s *= 1 - 0.8 * rut; tread = rut; s += 0.22 * smooth(0.12, 0, Math.abs(c - 0.3)); } else { const e = path + 0.16 * noise(x * 2.2, z * 2.2), t = smooth(0.1, -0.2, e); s = mix(s, 0.32 + 0.16 * noise(x * 3.7, z * 3.7) + 0.12 * noise(x * 9, z * 9), t); tread = t; s += 0.25 * smooth(0.3, 0, Math.abs(e - 0.14)); } }
+      a[o] = Math.max(0, s); a[o + 1] = tread; a[o + 2] = 0; a[o + 3] = 0;
+    }
+  }
+  /** Tree wells and stones: let the plants press the snow down (or raise it). `f(x, z)` returns a factor. Called by the scatter. */
+  dentSnow(spots: Float32Array) { const N = MAP_N, a = this.all; for (let k = 0; k < spots.length; k += 4) { const [x, z, r, f] = spots.subarray(k, k + 4); const R = r * 2.2, c = N / SNOW; const i0 = Math.max(0, Math.floor((x - R + SNOW / 2) * c)), i1 = Math.min(N - 1, Math.ceil((x + R + SNOW / 2) * c)), j0 = Math.max(0, Math.floor((z - R + SNOW / 2) * c)), j1 = Math.min(N - 1, Math.ceil((z + R + SNOW / 2) * c)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot((i + 0.5) / c - SNOW / 2 - x, (j + 0.5) / c - SNOW / 2 - z); a[(2 * N * N + j * N + i) * 4] *= mix(f, 1, smooth(r * 0.6, R, d)); } } }
+  /** Open share of the sky under the trees, on the wide map (MAP_N points over WIDE metres). */
+  setOpen(open: Float32Array) { const N = MAP_N, a = this.all; for (let i = 0; i < N * N; i++) a[(N * N + i) * 4 + 3] = open[i]; }
+  upload() { const d = this.shared.maps.image.data as unknown as Uint16Array; for (let i = 0; i < this.all.length; i++) d[i] = this.all[i] ? THREE.DataUtils.toHalfFloat(this.all[i]) : 0; this.shared.maps.needsUpdate = true; }
+  dispose() { for (const c of this.group.children) (c as THREE.Mesh).geometry.dispose(); for (const m of this.made) m.dispose(); this.shared.maps.dispose(); this.group.clear(); }
+}

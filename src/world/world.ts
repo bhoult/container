@@ -1,11 +1,25 @@
-// Stub: a flat plane of the right ground. The real land replaces this.
+// The place a home stands in: land, plants and whatever the biome brings of its own. See biomes/types.ts for how a place is described.
 import * as THREE from 'three';
-import { libMaterial, libraryReady } from '../engine/library';
-import { groundMaterial } from '../engine/lighting';
+import { settings } from '../engine/quality';
 import type { Home } from '../house/home';
-import type { Biome, Conditions, Ctx, Hour, Season, WorldLike } from '../state';
-const SET: Record<Biome, string> = { forest: 'ground_forest', desert: 'ground_desert', creek: 'ground_pebbles', meadow: 'ground_grass', lake: 'ground_dry_grass' };
-export async function loadWorld(_ctx: Ctx, biome: Biome): Promise<WorldLike> {
-  const group = new THREE.Group(), base = libMaterial(SET[biome]); await libraryReady(); const col = base.map ? new THREE.Color(0.18, 0.16, 0.1) : base.color.clone(); const g = new THREE.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2); for (let i = 0; i < 4; i++) g.attributes.uv.setXY(i, g.attributes.position.getX(i), g.attributes.position.getZ(i)); const m = groundMaterial(base); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; group.add(mesh);
-  return { biome, group, heightAt: () => 0, ground: (s: Season) => s === 'winter' ? new THREE.Color(0.8, 0.82, 0.86) : col, horizon: () => new THREE.Color(1, 1, 1), sunAzimuth: (h: Hour) => ({ morning: 110, noon: 165, golden: 235, dusk: 250, night: 150 })[h], setHome(h: Home | null) { m.setHome(h); }, update(_dt: number, _c: Conditions) {}, dispose() { g.dispose(); m.dispose(); } };
+import type { Biome, Conditions, Ctx, WorldLike } from '../state';
+import { biomes } from './biomes';
+import type { BiomeParts } from './biomes/types';
+import { loadRelief } from './relief';
+import { Scatter } from './scatter';
+import { Terrain } from './terrain';
+import { setVegAlphaToCoverage, setVegTime, veg } from './veg-material';
+
+export interface World extends WorldLike { terrain: Terrain; scatter: Scatter; /** Height of the water's surface, -Infinity where dry. */ waterAt(x: number, z: number): number; /** x, z, radius, height of trunks, boulders and big shrubs within 45 m of the house. Valid after setHome. */ obstacles(): Float32Array }
+export async function loadWorld(ctx: Ctx, biome: Biome): Promise<World> {
+  const def = await biomes[biome](); const reliefs = await Promise.all((def.reliefs ?? []).map(loadRelief)); const q = () => { const s = settings(ctx); return { lod: s.vegLod, shadow: s.vegShadow, cover: s.groundCover }; };
+  setVegAlphaToCoverage(settings(ctx).msaa > 0); const group = new THREE.Group(); group.name = `world:${biome}`; const terrain = await Terrain.create(def, reliefs); const scatter = new Scatter(def, terrain, q()); group.add(terrain.group);
+  const parts: BiomeParts = (await def.build?.({ ctx, terrain, scatter, group, reliefs })) || {}; await scatter.prepare(terrain.plot); group.add(scatter.group); let level = ctx.quality(), time = 0; const wind = new THREE.Vector2(0.82, 0.57);
+  const off = ctx.on('state', () => { if (ctx.quality() !== level) { level = ctx.quality(); scatter.setQuality(q()); } });
+  return {
+    biome, group, terrain, scatter, heightAt: (x, z) => terrain.heightAt(x, z), ground: s => def.ground(s), horizon: s => def.horizon(s), sunAzimuth: h => def.sunAzimuth(h), waterAt: (x, z) => parts.waterAt?.(x, z) ?? -Infinity, obstacles: () => scatter.obstacles(),
+    setHome(h: Home | null) { terrain.setHome(h); scatter.setHome(terrain.plot); terrain.upload(); parts.setHome?.(terrain.plot); },
+    update(dt: number, c: Conditions) { time += dt; setVegTime(time); veg.uSnow.value = c.snow; veg.uWet.value = c.wet; veg.uWind.value.set(wind.x * c.wind, wind.y * c.wind, 0.6); veg.uCanopy.value.set(def.canopy?.[0] ?? 0, def.canopy?.[1] ?? 18, 0, 0); scatter.update(ctx.camera); parts.update?.(dt, c); },
+    dispose() { off(); parts.dispose?.(); scatter.dispose(); terrain.dispose(); },
+  };
 }
