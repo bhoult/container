@@ -33,7 +33,7 @@ def plaster():
 def shiplap():
     N, S = 2048, 1.152; a = Src('ph:oak_veneer_01', rot=True); a.c = grade(a.c, T80, .9, con=.16, sat=0)                                    # 14.4 cm painted boards with a 3 mm shadow gap
     c, n, r, ao, _ = planks(N, S, 8, [(a, 1.6)], gap=.003, bevel=.0015, depth=.006, tone=.012, hue=0, joints=False, gapcol=.18, tilt=.12, nk=.35); w = noise(N, 200, 700, 5, .5)
-    save('shiplap', S, neutral(c), nmix(n, h2n(w * 6e-6 + noise(N, 2, 40, 6, 1, .2, 1) * 4e-5, S / N)), np.clip(.5 + (r - r.mean()) * .4, 0, 1), ao, 0., tint=True)
+    save('shiplap', S, neutral(c), nmix(n, h2n(w * 6e-6 + noise(N, 8, 40, 6, 1, 6, 1) * 4e-5, S / N)), np.clip(.5 + (r - r.mean()) * .4, 0, 1), ao, 0., tint=True)
 
 # ---------- tiles
 def tset(name, S, N, *a, rough=None, enc='u', **k):
@@ -87,7 +87,7 @@ def oak_light(): a, _ = oaks('#c4a37b'); save('oak_light', 1.83, a.c, a.n, rmap(
 @recipe
 def walnut(): a, _ = walnuts('#694c38'); save('walnut', 1.8, a.c, a.n, rmap(a.r, .48), a.ao, 0.)
 @recipe
-def plywood_birch(): photo('plywood_birch', 'ph:white_maple_veneer', 1.0, '#d9c09a', .55, con=1.5)
+def plywood_birch(): photo('plywood_birch', 'ph:white_maple_veneer', 1.0, '#d9c09a', .55, con=1.5, nN=1024)
 @recipe
 def pine_boards(): photo('pine_boards', 'ph:hinoki_planks', 1.89, '#cba579', .58, sat=.65, con=1.05)
 @recipe
@@ -105,7 +105,7 @@ def wood_deck():
     s = Src('ph:wooden_planks', px=2048); g = sstep(.60, .82, blur(s.c[..., 2], 1) / (blur(s.c[..., 0], 1) + 1e-4))[..., None]     # what shows between the boards is bluish concrete: put it in shadow
     save('wood_deck', 2.0, grade(s.c * (1 - .88 * g), '#8b7a66', .3, con=1.05, sat=1.1), s.n, rmap(s.r, .72), s.ao, 0.)
 @recipe
-def butcher_block(): photo('butcher_block', 'acg:WoodFloor051', .9, '#b98a5b', .42, sat=.9, con=.9, nk=.5, flatten=.3)
+def butcher_block(): photo('butcher_block', 'acg:WoodFloor051', .9, '#b98a5b', .42, sat=.9, con=.9, nk=.5, flatten=.3, nN=1024)
 @recipe
 def wood_black():
     a = Src('acg:Wood051'); a.c = grade(a.c, '#2c2927', .8, con=1.5, sat=.4); c, n, r, ao, p = planks(2048, 2.048, 16, [(a, .8)], gap=.006, bevel=.002, depth=.009, tone=.14, hue=.01, seed=8, joints=False, gapcol=.25, tilt=.4, nk=1.4)
@@ -133,7 +133,7 @@ def corten(): photo('corten', 'ph:rust_coarse_01', 2.2, '#7c4a2f', .86, sat=.65,
 @recipe
 def steel_brushed():
     # fine lines along U and nothing wider than about 1 cm across: on a fridge door anything broader reads as stains
-    N, S = 1024, .6; a = noise(N, 70, 512, 1, .1, .012, 1); b = noise(N, 60, 300, 2, .3, .03, 1); c = np.exp(.014 * a + .006 * b)[..., None] * hexl('#c6c8ca'); save('steel_brushed', S, grade(c, '#c6c8ca', 0), h2n(a * 1.5e-6, S / N), np.clip(.30 + .028 * a + .010 * b, .1, 1), None, 1., ormL=.2)
+    N, S = 1024, .6; a = noise(N, 90, 512, 1, .2, 60, 1); b = noise(N, 80, 400, 2, .4, 20, 1); c = np.exp(.005 * a + .003 * b)[..., None] * hexl('#c8c8c8'); save('steel_brushed', S, grade(c, '#c8c8c8', 0), h2n(a * 7e-7, S / N), np.clip(.30 + .010 * a + .005 * b, .1, 1), None, 1., ormL=.2)
 @recipe
 def steel_galvanized():
     N, S = 1024, .8; r = np.random.default_rng(2); A = cells(N, 34, 3); B = cells(N, 80, 4); g = r.normal(0, 1, 34 * 34).astype(F)[A[2]] * .7 + r.normal(0, 1, 80 * 80).astype(F)[B[2]] * .5; tx, ty = [r.normal(0, 1, 34 * 34).astype(F)[A[2]] for _ in range(2)]
@@ -142,7 +142,7 @@ def steel_galvanized():
 def steel_black():
     N, S = 1024, .6; p = noise(N, 90, 420, 1, .4); m = noise(N, 2, 20, 2); c = np.exp(.012 * m + .015 * p)[..., None] * hexl('#242527'); save('steel_black', S, c, h2n(p * 7e-6, S / N), np.clip(.5 + .003 * m + .012 * p, 0, 1), None, 0., ormL=.2)     # powder coat
 def smudged(name, hx, rough, k, seed, brush=0.):
-    N, S = 1024, .5; m = noise(N, 3, 40, seed, 1.1); f = noise(N, 60, 512, seed + 1, .3); a = noise(N, 20, 512, seed + 2, .1, .012, 1) * brush; save(name, S, None, h2n(f * 2e-7 + a * 1e-6, S / N) if brush else None, np.clip(rough * np.exp(k * m + k * .3 * f + .05 * a), .03, 1), None, 1., color=hx, ormL=.2)
+    N, S = 1024, .5; m = noise(N, 3, 40, seed, 1.1); f = noise(N, 60, 512, seed + 1, .3); a = noise(N, 60, 512, seed + 2, .3, 40, 1) * brush; save(name, S, None, h2n(f * 2e-7 + a * 1e-6, S / N) if brush else None, np.clip(rough * np.exp(k * m + k * .3 * f + .05 * a), .03, 1), None, 1., color=hx, ormL=.2)
 @recipe
 def brass(): smudged('brass', '#e3c485', .24, .003, 1, .5)
 @recipe
@@ -203,7 +203,7 @@ def knit():
         for k in (-1, 0, 1):
             j = np.floor(Y) + k; dy = Y - j - .5; cx = fx - (.5 + side * (.25 + .17 * dy)); q = 1 - np.abs(dy / .98) ** 2.4 - np.abs(cx / .215) ** 2.1; hh = np.sqrt(np.clip(q, 0, 1)) * (1 - .30 * dy); ok = hh > h                       # each leg leans out; its foot lies over the one below
             tw = np.sin((dy * 1.5 + cx * 4.5 * side) * 2 * np.pi * 1.3); h = np.where(ok, hh, h); fib = np.where(ok, tw, fib); idm = np.where(ok, ((np.floor(X).astype(int) % nx) * 2 + (side + 1) // 2) * ny + (j.astype(int) % ny), idm)
-    h = np.clip(h, 0, 1.3) / 1.2; f = noise(N, 90, 512, 4, .3); f2 = noise(N, 60, 500, 6, .4, 1, .25); t = r.normal(0, 1, 2 * nx * ny).astype(F)[idm]; H = blur(h + .10 * fib * h + .035 * f * h + .03 * f2, .9) * .0028
+    h = np.clip(h, 0, 1.3) / 1.2; f = noise(N, 90, 512, 4, .3); f2 = noise(N, 60, 500, 6, .4, 1, 4); t = r.normal(0, 1, 2 * nx * ny).astype(F)[idm]; H = blur(h + .10 * fib * h + .035 * f * h + .03 * f2, .9) * .0028
     c = np.exp(-.9 * (1 - h) ** 2 + .05 * fib * h + .05 * f + .035 * t + .04 * f2); save('knit', S, grade(np.repeat(c[..., None], 3, -1), T80, 0, con=.8, sat=0), nscale(h2n(H, S / N), .75), np.full((N, N), .97, F), np.clip(.45 + .6 * h, 0, 1), 0., tint=True, sheen=.5)
 
 # ---------- woven rugs: a design on a grid of knots, then yarn
@@ -213,7 +213,7 @@ def weave(name, size, idx, pal, nx, ny, kind, seed, fade=.5):
     col = P[k] * np.exp(.10 * ab[k, iy[:, None]])[..., None] * np.exp(.07 * r.normal(0, 1, (ny, nx)).astype(F)[np.ix_(iy, ix)])[..., None]; fy = np.arange(N) * ny / N % 1; fx = np.arange(N) * nx / N % 1
     if kind == 'flat': h = np.sin(np.pi * fy)[:, None] ** .6 * (.72 + .28 * np.cos(2 * np.pi * (fx[None] + .5 * (iy[:, None] % 2)))); dep = .0007
     else: h = (np.sin(np.pi * fy)[:, None] * np.sin(np.pi * fx)[None]) ** .5; dep = .0011
-    f = noise(N, 200, 1024, seed + 1, .2); wear = np.clip(.5 + .22 * noise(N, 2, 12, seed + 2, .9) + .35 * noise(N, 20, 300, seed + 3, .6, .35, 1), 0, 1) * fade; g = lum(col)[..., None]; worn = hexl('#b9a98f') * .8; col = col * (1 - .45 * wear[..., None]) + (g * .5 + worn * .5) * .45 * wear[..., None]
+    f = noise(N, 200, 1024, seed + 1, .2); wear = np.clip(.5 + .22 * noise(N, 2, 12, seed + 2, .9) + .35 * noise(N, 20, 300, seed + 3, .6, 4, 1), 0, 1) * fade; g = lum(col)[..., None]; worn = hexl('#b9a98f') * .8; col = col * (1 - .45 * wear[..., None]) + (g * .5 + worn * .5) * .45 * wear[..., None]
     c = col * (np.exp(-.30 * (1 - h) + .07 * f))[..., None]; save(name, size, np.clip(c, 0, 1), h2n(blur((h * dep + f * 5e-5).astype(F), .7), size / N), np.full((N, N), .96, F), np.clip(.7 + .3 * h, 0, 1), 0., sheen=.25, nN=1024 if kind != 'flat' else None)
 @recipe
 def rug_kilim():

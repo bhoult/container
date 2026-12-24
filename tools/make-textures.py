@@ -28,7 +28,7 @@ def blur(a, sx, sy=None):
     H, W = a.shape; fx = np.fft.rfftfreq(W)[None]; fy = np.fft.fftfreq(H)[:, None]
     return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * np.pi ** 2 * ((fx * sx) ** 2 + (fy * sy) ** 2)), (H, W)).astype(F)
 def noise(N, lo, hi, seed, beta=1., ax=1., ay=1.):
-    """Periodic noise of unit variance with wavelengths between N/hi and N/lo pixels (lo, hi in cycles per tile); ax, ay stretch it."""
+    """Periodic noise of unit variance with wavelengths between N/hi and N/lo pixels (lo, hi in cycles per tile). ax, ay above 1 stretch the pattern along U, V (brushed lines along U: ax 40), below 1 they shorten it."""
     r = np.random.default_rng(seed); fx, fy = freqs(N); f = np.hypot(fx * ax, fy * ay); f[0, 0] = 1
     a = f ** -beta * np.exp(-(f / hi) ** 4) * (1 - np.exp(-(f / lo) ** 4)); a[0, 0] = 0
     n = np.fft.irfft2(np.fft.rfft2(r.standard_normal((N, N))) * a, (N, N)); return (n / n.std()).astype(F)
@@ -101,9 +101,9 @@ def remeasure():
         if a != i['avg']: print(f.parent.name, i['avg'], '->', a, flush=True); i['avg'] = a; t = f.with_name('.set.json'); t.write_text(json.dumps(i) + '\n'); os.replace(t, f)
 def save(name, size_m, c=None, n=None, r=.5, ao=None, m=0., N=None, tint=False, enc=None, ormN=None, nN=None, ormE=False, ormL=1.5, **extra):
     d = OUT / name; d.mkdir(parents=True, exist_ok=True); info = dict(size_m=size_m, tintable=tint); made = {'set.json'}   # others are reading: a map is replaced by renaming, and dropped only at the end
-    if n is not None:                                                             # very fine relief is less than one step of an 8-bit normal map and turns leathery: store it stronger, and set normalScale to undo it
+    if n is not None:                                                             # very fine relief is less than one step of an 8-bit normal map and turns leathery: store it stronger, and set normalScale to undo it (not for the ground sets: the terrain packs those itself)
         q = float(np.sqrt((n[..., :2].astype(np.float64) ** 2).sum(-1).mean()))
-        if 0 < q < .03: g = min(20, .09 / q); n = nscale(n, g); info['normalScale'] = round(1 / g, 3)
+        if 0 < q < .03 and not ormE: g = min(20, .09 / q); n = nscale(n, g); info['normalScale'] = round(1 / g, 3)
     with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
         def put(k, a, kind, uastc):
             p = f'{tmp}/{k}.png'; Image.fromarray(np.clip(np.flipud(a) * 255 + .5 + dither(a.shape), 0, 255).astype(np.uint8)).save(p, compress_level=1)
