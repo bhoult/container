@@ -2,17 +2,19 @@
 // a tree-topped outline. Beyond the reach of the real plants (scatter.ts). Lit like everything else, a hundred thousand cost next to nothing.
 import * as THREE from 'three';
 import { noiseTile } from './ground';
-import { hash2 } from './noise';
+import { hash2, pace } from './noise';
 import type { Terrain } from './terrain';
 import { veg } from './veg-material';
 export interface Distant { from: number; to: number; /** metres between trees at `from`; grows with distance */ spacing: number; round?: boolean; height: [number, number]; /** linear albedo */ color: [number, number, number]; density(x: number, z: number, h: number, slope: number): number }
-export function treeline(T: Terrain, D: Distant, soft = true) {
+export async function treeline(T: Terrain, D: Distant, soft = true) {
+  const pc = pace();
   const S = 8, out = Array.from({ length: S }, () => ({ p: [] as number[], n: [] as number[], c: [] as number[], t: [] as number[], i: [] as number[] })); const eye = 40;
   // what the nearer land hides: steepest view so far, by direction and distance, from 40 m above the house
   const A = 720, R = 80, step = (D.to * 1.02) / R, hid = new Float32Array(A * (R + 1)).fill(-9); for (let a = 0; a < A; a++) { const s = Math.sin(a / A * Math.PI * 2), c = Math.cos(a / A * Math.PI * 2); let m = -9; for (let r = 1; r <= R; r++) { hid[a * (R + 1) + r] = m; const d = r * step; m = Math.max(m, (T.heightAt(c * d, s * d) - eye) / d); } }
   let r0 = D.from; for (let ring = 0; r0 < D.to; ring++) {
     const r1 = Math.min(D.to, r0 * 1.6), g = D.spacing * (0.55 + 0.45 * r0 / D.from), N = Math.ceil(r1 / g);
     for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) {
+      if (i === -N && pc.late()) await pc.rest();
       const x = (i + hash2(i, j, 60 + ring) * 0.95) * g, z = (j + hash2(i, j, 61 + ring) * 0.95) * g, d = Math.hypot(x, z); if (d < r0 || d >= r1) continue; const h = T.heightAt(x, z); const H = D.height[0] + (D.height[1] - D.height[0]) * hash2(i, j, 62 + ring);
       const ai = Math.floor(((Math.atan2(z, x) / Math.PI / 2 + 1) % 1) * A), ri = Math.floor(d / step); if ((h + H - eye) / d < hid[ai * (R + 1) + ri] - 0.002) continue; const e = Math.max(8, d * 0.008), sx = (T.heightAt(x + e, z) - T.heightAt(x - e, z)) / (2 * e), sz = (T.heightAt(x, z + e) - T.heightAt(x, z - e)) / (2 * e); if (hash2(i, j, 63 + ring) >= D.density(x, z, h, Math.hypot(sx, sz))) continue;
       const o = out[Math.floor((Math.atan2(z, x) / Math.PI + 1) * S / 2) % S], k = o.p.length / 3; const tx = z / d, tz = -x / d; const fx = -x / d, fz = -z / d; const v = 0.75 + 0.5 * hash2(i, j, 64 + ring), nl = 1 / Math.hypot(sx, sz, 1); // ground normal gives each slope its light
@@ -23,6 +25,7 @@ export function treeline(T: Terrain, D: Distant, soft = true) {
     } r0 = r1;
   }
   const m = new THREE.MeshStandardMaterial({ name: 'treeline', vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: soft });
+  if (soft) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; } // the coverage must not end up in the picture's alpha, where the time filter reads "this moves"
   // the outline of each crown is cut from its card: lobes of leaves for broad trees, tiers of branches for conifers; below a few pixels only the plain shape is left
   m.onBeforeCompile = s => {
     s.uniforms.uSnow = veg.uSnow; s.uniforms.uGNoise = { value: noiseTile() };

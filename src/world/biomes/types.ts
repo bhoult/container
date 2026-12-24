@@ -35,6 +35,7 @@ export interface BiomeDef {
   /** Free channels for the shader (0..1 unless your splat knows better), painted when a home is set.
    *  near: +-64 m at 0.25 m; channel 0 is the distance from the way's edge (metres, negative on it, set by the terrain), 1..3 are yours (3 = how readily puddles stand).
    *  wide: +-512 m at 2 m; channel 3 is the open share of the sky under the trees (set by the scatter), 0..2 are yours. */
+  /** The part of paintNear that is the same for every home: painted once, when the place is built. paintNear finds it in `out`. */ paintStill?(x: number, z: number, out: Float32Array): void;
   paintNear?(x: number, z: number, out: Float32Array, at: Spot): void; paintWide?(x: number, z: number, out: Float32Array, t: Terrain): void;
   /** Depth of a full winter's snow (m) on open flat ground, and share of ground left bare (0 = closed cover, 1 = a dusting in the hollows). */
   snowDepth: number; snowPatchy?: number;

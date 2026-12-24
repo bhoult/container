@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { BiomeDef } from './biomes/types';
 import { MAP_N, WIDE } from './ground';
-import { clamp, hash2, rng } from './noise';
+import { clamp, hash2, rng, pace } from './noise';
 import type { Plot } from './plot';
 import type { Terrain } from './terrain';
 import { loadPlant, vegIndex, VegField, type Plant } from './veg-material';
@@ -59,8 +59,9 @@ export class Scatter {
     for (const [n, a] of byName) if (a.length) sink(n, a);
   }
   private rules(plot: Plot) { return typeof this.def.scatter === 'function' ? this.def.scatter(plot) : this.def.scatter; }
-  private plant(f: Region, r0: number, r1: number, plot: Plot, crowns: number[], solids: number[]) { this.rules(plot).forEach((r, i) => this.place(r, 1000 + i * 37, r0, r1, plot, (n, a) => { const p = this.plants.get(n)!; f.add(p, new Float32Array(a), r.shadow ?? p.meta.height > 0.5, this.bare.get(n)); }, crowns, solids)); }
-  async prepare(plot: Plot) { await this.load(this.rules(plot), this.fixed.map(f => f.plant)); this.plant(this.far, NEAR_R, 1e9, plot, this.farCrowns, this.farSolids); for (const f of this.fixed) { const p = this.plants.get(f.plant); if (p) { this.far.add(p, f.matrices, true, this.bare.get(f.plant)); for (let i = 0; i < f.matrices.length; i += 16) { const m = f.matrices, s = Math.hypot(m[i], m[i + 1], m[i + 2]); this.farSolids.push(m[i + 12], m[i + 14], (f.solid ?? p.meta.radius * 0.8) * s, p.meta.height * s); } } } }
+  private plant(f: Region, r0: number, r1: number, plot: Plot, crowns: number[], solids: number[]) { for (const _ of this.planting(f, r0, r1, plot, crowns, solids)); }
+  private *planting(f: Region, r0: number, r1: number, plot: Plot, crowns: number[], solids: number[]) { let i = 0; for (const r of this.rules(plot)) { this.place(r, 1000 + i++ * 37, r0, r1, plot, (n, a) => { const p = this.plants.get(n)!; f.add(p, new Float32Array(a), r.shadow ?? p.meta.height > 0.5, this.bare.get(n)); }, crowns, solids); yield; } }
+  async prepare(plot: Plot) { await this.load(this.rules(plot), this.fixed.map(f => f.plant)); const pc = pace(); for (const _ of this.planting(this.far, NEAR_R, 1e9, plot, this.farCrowns, this.farSolids)) if (pc.late()) await pc.rest(); for (const f of this.fixed) { const p = this.plants.get(f.plant); if (p) { this.far.add(p, f.matrices, true, this.bare.get(f.plant)); for (let i = 0; i < f.matrices.length; i += 16) { const m = f.matrices, s = Math.hypot(m[i], m[i + 1], m[i + 2]); this.farSolids.push(m[i + 12], m[i + 14], (f.solid ?? p.meta.radius * 0.8) * s, p.meta.height * s); } } } }
   setHome(plot: Plot) {
     this.version++; this.group.remove(this.near.group); this.near.dispose(); this.near = this.region(); this.group.add(this.near.group); this.crowns = [...this.farCrowns]; this.solids = [...this.farSolids]; this.plant(this.near, 0, NEAR_R, plot, this.crowns, this.solids);
     const dents: number[] = []; for (let i = 0; i < this.crowns.length; i += 5) { const [x, z, , r] = this.crowns.slice(i, i + 4); if (Math.abs(x) < 34 && Math.abs(z) < 34) dents.push(x, z, Math.max(0.7, r * 0.5), 0.55); } for (let i = 0; i < this.solids.length; i += 4) { const [x, z, r] = this.solids.slice(i, i + 3); if (r < 1.2 && Math.abs(x) < 32 && Math.abs(z) < 32) dents.push(x, z, 0.3 + r * 0.9, 0.12); } // broad under the crown, deep round the trunk

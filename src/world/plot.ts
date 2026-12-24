@@ -5,7 +5,7 @@ export type Rect = [number, number, number, number]; // x0 z0 x1 z1
 
 /** A way over the ground: a smooth line of points, each with a half width. */
 export class Way {
-  s = new Float32Array(0); n = 0; private box: Rect = [0, 0, 0, 0];
+  s = new Float32Array(0); n = 0; private box: Rect = [0, 0, 0, 0]; private runs = new Float32Array(0); // a box round every 8 pieces, widest half width included
   /** pts: x, z, half width. Smoothed with a Catmull-Rom curve. */
   constructor(pts: [number, number, number][], step = 1.2) {
     if (pts.length < 2) return; const o: number[] = []; const at = (i: number) => pts[clamp(i, 0, pts.length - 1)];
@@ -16,11 +16,13 @@ export class Way {
     }
     o.push(...pts[pts.length - 1]); this.s = new Float32Array(o); this.n = o.length / 3; this.box = [1e9, 1e9, -1e9, -1e9];
     for (let i = 0; i < this.n; i++) { this.box[0] = Math.min(this.box[0], o[i * 3]); this.box[1] = Math.min(this.box[1], o[i * 3 + 1]); this.box[2] = Math.max(this.box[2], o[i * 3]); this.box[3] = Math.max(this.box[3], o[i * 3 + 1]); }
+    const R = Math.ceil((this.n - 1) / 8); this.runs = new Float32Array(R * 4); for (let r = 0; r < R; r++) { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = r * 8; i <= Math.min(this.n - 1, r * 8 + 8); i++) { const [x, z, w] = o.slice(i * 3, i * 3 + 3); b[0] = Math.min(b[0], x - w); b[1] = Math.min(b[1], z - w); b[2] = Math.max(b[2], x + w); b[3] = Math.max(b[3], z + w); } this.runs.set(b, r * 4); }
   }
-  /** Distance outside the way's edge (negative on it), at most `far`. `out` receives [signed distance from the middle line, metres along it, half width there]. */
+  /** Distance outside the way's edge (negative on it), at most `far`. `out` receives [signed distance from the middle line, metres along it, half width there]; it means something only where the distance is less than `far`. */
   dist(x: number, z: number, far = 8, out?: number[]) {
-    if (!this.n || rectDist(x, z, this.box) > far + 3) return far; let best = 1e9, bd = 0, bi = 0, bt = 0; const s = this.s;
+    if (!this.n || rectDist(x, z, this.box) > far + 3) return far; let best = 1e9, bd = 0, bi = 0, bt = 0; const s = this.s, q = this.runs;
     for (let i = 0; i < this.n - 1; i++) {
+      if ((i & 7) === 0) { const k = i >> 1, dx = Math.max(q[k] - x, x - q[k + 2], 0), dz = Math.max(q[k + 1] - z, z - q[k + 3], 0), m = Math.max(0, Math.min(best, far)); if (dx * dx + dz * dz > m * m) { i += 7; continue; } }
       const j = i * 3, ax = s[j], az = s[j + 1], bx = s[j + 3] - ax, bz = s[j + 4] - az; const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz + 1e-9)); const d = Math.hypot(x - ax - bx * t, z - az - bz * t), e = d - (s[j + 2] + (s[j + 5] - s[j + 2]) * t);
       if (e < best) { best = e; bd = (x - ax) * bz - (z - az) * bx < 0 ? -d : d; bi = i; bt = t; }
     }

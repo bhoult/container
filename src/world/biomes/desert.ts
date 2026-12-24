@@ -39,7 +39,8 @@ export const desert: BiomeDef = {
       // sage and grass seen from far: a grey-green bloom over the flats
       float scrub = smoothstep(.4, .75, s.mid.x * .5 + s.fine.y * .35 + s.big.y * .3) * smoothstep(70., 260., s.dist) * (1. - steep) * (1. - s.near.y); g.albedo = mix(g.albedo, vec3(.17, .165, .095), scrub * .42 * (1. - g.snow)); }`,
   distant: [{ from: 95, to: 1500, spacing: 5.2, round: true, height: [0.45, 1.5], color: [0.115, 0.125, 0.07], density: (x, z, _h, s) => s > 0.5 ? 0 : 0.75 * smooth(0.36, 0.62, siteNoise.mid(x, z, 0) * 0.5 + siteNoise.big(x, z, 1) * 0.5) * smooth(0, 3, wash.dist(x, z, 5)) }],
-  paintNear(x, z, out, at) { const e = wash.dist(x, z, 6); out[1] = smooth(1.2, -0.6, e + noise(x / 4, z / 4)); out[2] = clamp(ledge(x, z) * 1.5); out[3] = at.path < 0.4 ? 0.6 : out[1] * 0.75; },
+  paintStill(x, z, out) { const e = wash.dist(x, z, 6); out[1] = smooth(1.2, -0.6, e + noise(x / 4, z / 4)); out[2] = clamp(ledge(x, z) * 1.5); },
+  paintNear(_x, _z, out, at) { out[3] = at.path < 0.4 ? 0.6 : out[1] * 0.75; },
   way: () => [[-330, 250, 1.5], [-210, 196, 1.5], [-112, 120, 1.5], [-58, 66, 1.5], [-40, 41, 1.5], [-21, 24, 1.5], [-10, 15.5, 1.5], [-4.5, 12.2, 1.5]], footpath: 0.6,
   scatter: [
     { plants: ['juniper_a', 'juniper_b', 'juniper_c'], spacing: 13, from: 12, to: 420, house: 8, path: 2, scale: [0.7, 1.2], solid: 0.7, crown: true, slope: 0.9, density: (x, z, p) => clamp(0.24 + 0.9 * noise(x / 55 + 3, z / 55)) * (1 - p.view) * smooth(1, 3, wash.dist(x, z, 4)) },
