@@ -76,7 +76,7 @@
   {"m":"shower_80x80","p":[5.11,0,-7.3],"on":"bath"},{"m":"toilet_wall","p":[5.87,0,-7.3],"on":"bath"},{"m":"vanity_60","p":[6.55,0,-7.3],"on":"bath"},{"m":"mirror_round_60","p":[6.55,1.2,-7.3],"on":"bath"},{"m":"towel_rail","p":[6.938,0,-6.3],"r":-90,"on":"bath"},
   {"m":"bath_mat","p":[5.15,0,-6.2],"on":"bath"},{"m":"ceiling_disc","p":[5.9,0,-6.6],"on":"bath"},
   {"m":"wardrobe_150","p":[6.938,0,-5.08],"r":-90,"on":"bed1"},{"m":"bed_platform_queen","p":[6.11,0,-3.16],"on":"bed1"},{"m":"rug_runner_70x240","p":[5.02,0,-3.1],"on":"bed1"},{"m":"table_lamp_b","p":[5.5,1.37,-4.26],"on":"bed1"},
-  {"m":"vase_c","p":[6.6,1.37,-4.26],"on":"bed1"},{"m":"books_stack_a","p":[6.05,1.37,-4.26],"r":10,"on":"bed1"},{"m":"ceiling_disc","p":[5.4,0,-5.2],"on":"bed1"},{"m":"ceiling_disc","p":[5.7,0,-2.9],"on":"bed1"},{"m":"curtain_pair_160","p":[5.82,0,-1.442],"r":180,"on":"bed1"},
+  {"m":"vase_c","p":[6.6,1.37,-4.26],"on":"bed1"},{"m":"books_stack_a","p":[6.05,1.37,-4.26],"r":10,"on":"bed1"},{"m":"ceiling_disc","p":[5.4,0,-5.2],"on":"bed1"},{"m":"ceiling_disc","p":[5.7,0,-2.9],"on":"bed1"},{"m":"curtain_pair_160","p":[5.82,2.35,-1.442],"r":180,"on":"bed1"},
   {"m":"plant_mid_a","p":[4.98,0,-1.75],"on":"bed1"},
   {"m":"shower_80x80","p":[-6.69,0,1.4],"on":"bath2"},{"m":"toilet_wall","p":[-5.95,0,1.4],"on":"bath2"},{"m":"vanity_60","p":[-5.28,0,1.4],"on":"bath2"},{"m":"mirror_cabinet_60","p":[-5.28,1.2,1.4],"on":"bath2"},{"m":"bath_mat","p":[-6.6,0,2.5],"on":"bath2"},
   {"m":"towel_rail","p":[-7.1,0,2.55],"r":90,"on":"bath2"},{"m":"ceiling_disc","p":[-5.9,0,2.1],"on":"bath2"},
