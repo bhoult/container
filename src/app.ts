@@ -18,6 +18,8 @@ import { DEFAULTS, type Ctx, type Pin, type PrecipitationLike, type State, type 
 
 /** How a change arrives. false: with crossfades. true: everything settled and complete, for pictures and tests. 'view': settled as far as the present view and the first seconds of the tour show it; the rest follows. */
 export type Snap = boolean | 'view';
+/** Opened by the picture and measuring tools (`?noui`), not by a visitor. */
+const PICTURES = (q => q.has('noui') && !q.has('stream'))(new URLSearchParams(location.search));
 export class App {
   state: State = { ...DEFAULTS }; renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 1, 0.05, 6000);
   post: Post; probes: RoomProbes; staging: Staging; home: Home | null = null; world: WorldLike | null = null; air: Atmosphere; falling: PrecipitationLike; director: Director; wire: Wire; quality: QualityControl; ctx: Ctx; pinned = false; paused = false; frames = 0; lightAge = 1e9;
@@ -50,7 +52,7 @@ export class App {
   /** Bring reflections, exposure and moving things to rest. The graphics driver sometimes drops draws of a new material without an error; only a repeat a moment later is safe
    *  (BRIEF.md, "Found on the way"), so the reflections are taken again: at once for pictures (`snap`), else little by little while the program runs. */
   private async settle(snap: Snap, mark: (n: string) => void) {
-    if (snap === true) await this.home?.settled(); // the sun's bounce in its final quality
+    if (snap === true && PICTURES) await this.home?.settled(); // the sun's bounce in its final quality; visitors do not wait for it, it comes by itself a few seconds later
     // all shaders first and in the background, where the driver compiles them side by side; whatever draws before that compiles its own one after the other
     const target = this.post.composer.inputBuffer, home = this.home, step = (f: number) => this.ctx.emit('loading', 0.8 + 0.15 * f), rest = () => new Promise<void>(f => setTimeout(f)); // lets the page answer between two heavy steps; the canvas keeps the old picture meanwhile
     streamAhead(this.scene, this.camera, this.quality.height); let rooms = home?.rooms ?? [];
