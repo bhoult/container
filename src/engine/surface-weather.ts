@@ -33,6 +33,8 @@ export const WX_NOISE = /* glsl */`
 float wxHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 vec2 wxHash2( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
 float wxNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( wxHash( i ), wxHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wxHash( i + vec2( 0.0, 1.0 ) ), wxHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
+/** the slope of wxNoise */
+vec2 wxSlope( vec2 p ) { vec2 i = floor( p ), f = p - i, u = f * f * ( 3.0 - 2.0 * f ), du = 6.0 * f * ( 1.0 - f ); float a = wxHash( i ), b = wxHash( i + vec2( 1.0, 0.0 ) ), c = wxHash( i + vec2( 0.0, 1.0 ) ), d = wxHash( i + 1.0 ); return du * vec2( mix( b - a, d - c, u.y ), mix( c - a, d - b, u.x ) ); }
 vec2 wxRing( vec2 p, float t, float cell, float seed ) {
   vec2 g = p / cell, b = floor( g ); float h = wxHash( b + seed ), per = 0.55 + 0.5 * h, k = t / per + h * 7.0, i = floor( k ), f = fract( k );
   vec2 d = g - b - 0.5 - ( wxHash2( b + mod( i, 97.0 ) * 1.7 + seed ) - 0.5 ) * 0.5; float r = length( d ) * cell, x = ( r - f * per * 0.2 ) / 0.007;
@@ -73,11 +75,11 @@ if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
       normal = normalize( normal + ( ( viewMatrix * vec4( ax, 0.0 ) ).xyz * g2.x + ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz * g2.y ) * 0.75 * bd ); roughnessFactor = mix( roughnessFactor, 0.05, cov * bd );
     }
   }
-  if ( uSnow > 0.001 ) {
+  if ( uSnow > 0.001 && wxUp > -0.3 ) {
     float wxS = uSnow * ( 1.0 - 0.9 * wxBare( vWp ) );
     vec3 nW = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ); float n1 = wxNoise( vWp.xz * 4.3 + vWp.y * 2.1 ), n2 = wxNoise( vWp.xz * 19.0 - vWp.y * 13.0 ), n3 = wxNoise( wxT * 61.0 );
     float op = openAbove( wxQ + vec3( n1 - 0.5, 0.0, n2 - 0.5 ) * 0.2 * wxFlat ); float a = max( wxUp, 0.0 ) * 0.72 + max( nW.y, 0.0 ) * 0.28 + ( n1 - 0.5 ) * 0.30 + ( n2 - 0.5 ) * 0.22 + ( n3 - 0.5 ) * 0.12;
-    float lie = smoothstep( 1.02 - 0.56 * wxS, 1.10 - 0.50 * wxS, a ) * op; float dust = smoothstep( 0.62, 0.95, n1 * 0.5 + n2 * 0.3 + n3 * 0.2 + 0.35 * dot( wxN.xz, - normalize( uFallSlope + 1e-4 ) ) ) * 0.35 * op * wxS * step( -0.2, wxUp );
+    float lie = smoothstep( 1.02 - 0.56 * wxS, 1.10 - 0.50 * wxS, a ) * op; float dust = smoothstep( 0.55, 1.0, n1 * 0.2 + n2 * 0.35 + n3 * 0.45 + 0.35 * dot( wxN.xz, - normalize( uFallSlope + 1e-4 ) ) ) * mix( 0.12, 0.35, smoothstep( 0.05, 0.5, wxUp ) ) * op * wxS * step( -0.2, wxUp ); /* blown against the wall: a thin breath, or dark paint looks like camouflage */
     float sn = clamp( max( lie, dust ), 0.0, 1.0 ) * min( 1.0, wxS * 3.0 ) * uHabit.w * wxCold( vWp ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.87, 0.92 ), sn ); roughnessFactor = mix( roughnessFactor, 0.88, sn ); metalnessFactor *= 1.0 - sn;
     normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( normalize( mix( wxN, vec3( 0.0, 1.0, 0.0 ), 0.3 ) + vec3( n2 - 0.5, 0.0, n3 - 0.5 ) * 0.35 ), 0.0 ) ).xyz ), sn * 0.85 ) );
   }
@@ -85,7 +87,7 @@ if ( uWet + uSnow > 0.001 && uHabit.w > 0.0 ) {
 `;
 /** Fires in the open keep the snow away: x, z, radius, how hot (0..1). */
 export const melt = { uMelt: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0.1, 0)) }, /** how deep the place's snow lies (1 = a snowy forest) and the share of ground that it leaves bare */ uLay: { value: new THREE.Vector2(1, 0) } };
-export const MELT_GLSL = 'uniform vec2 uLay; float wxBare( vec3 p ) { float t = mix( 1.15, 0.27, uLay.y ); return smoothstep( t - 0.05, t + 0.05, 0.6 * wxNoise( p.xz * 0.8 + p.y ) + 0.28 * wxNoise( p.xz * 2.9 ) + 0.12 * wxNoise( p.xz * 11.0 ) ); }\n' +
+export const MELT_GLSL = 'uniform vec2 uLay; float wxBare( vec3 p ) { if ( uLay.y < 0.01 ) return 0.0; float t = mix( 1.15, 0.27, uLay.y ); return smoothstep( t - 0.05, t + 0.05, 0.6 * wxNoise( p.xz * 0.8 + p.y ) + 0.28 * wxNoise( p.xz * 2.9 ) + 0.12 * wxNoise( p.xz * 11.0 ) ); }\n' +
   'uniform vec4 uMelt[ 3 ]; float wxCold( vec3 p ) { float k = 1.0; for ( int i = 0; i < 3; i ++ ) k *= 1.0 - uMelt[ i ].w * smoothstep( uMelt[ i ].z * 1.25, uMelt[ i ].z * 0.75, distance( p.xz, uMelt[ i ].xy ) ); return k; }\n';
 /** What wet surfaces mirror low down is not sky but trees and hills: sine of the height up to which the place is closed in, and how bright that is. */
 export const around = { uAround: { value: new THREE.Vector2(0.5, 0.25) } };
