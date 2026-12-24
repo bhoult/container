@@ -185,11 +185,11 @@ def daybed(n):
         for y, hh in ((-b, .62), (b, .74)): F.append(rbox(.045, .045, hh, x=s * a, y=y, mat=o, bevel=.012, seg=3))
         F += [rbox(.028, D - .09, .035, x=s * a, z=.565, mat=o, bevel=.010, seg=3), rbox(.026, D - .08, .09, x=s * a, z=.19, mat=o, bevel=.004)] + [rbox(.016, .022, .30, x=s * a, y=y, z=.275, mat=o, bevel=.004) for y in np.linspace(-b + .12, b - .12, 6)]
     F += [rbox(L - .09, .026, .09, y=s * b, z=.19, mat=o, bevel=.004) for s in (-1, 1)] + [rbox(L - .08, .028, .045, y=b, z=.68, mat=o, bevel=.010, seg=3)] + [rbox(.022, .016, .42, x=x, y=b, z=.275, mat=o, bevel=.004) for x in np.linspace(-a + .11, a - .11, 17)]
-    M = group(boxcushion(L - .11, D - .10, .19, seed=4, mat='lib_linen@a', tris=4200, res=.03, piping=(.004, 90), crown=.010, bulge=1.0), z=.255)
+    M = group(boxcushion(L - .11, D - .165, .19, seed=4, mat='lib_linen@a', tris=4200, res=.03, piping=(.004, 90), crown=.010, bulge=1.0), z=.255)
     top = .255 + .205; B = []
-    for i, x in enumerate((-.62, 0, .62)): B += prop(fill(.62, .46, .024, seed=i, mat='lib_linen@a', tris=1200, res=.015), x, b - .02, top - .015, lean=15, rz=(-2, 1, 2)[i], squash=1.3, chop=.012)
+    for i, x in enumerate((-.62, 0, .62)): B += prop(fill(.62, .46, .024, seed=i, mat='lib_linen@a', tris=1200, res=.015), x, b - .05, top - .015, lean=15, rz=(-2, 1, 2)[i], squash=1.3, chop=.012)
     from m_sofas import scatter
-    B += scatter([(-.70, .46, .46, .0125, 'lib_velvet@b', 30, -10, 3, .03, .16, 1), (.72, .46, .46, .0125, 'lib_boucle@c', 30, 12, -3, .02, .15, 3), (.42, .56, .32, .0085, 'lib_velvet@b', 36, 4, 0, 0, .19, 2)], b - .02, top - .01)
+    B += scatter([(-.70, .46, .46, .0125, 'lib_velvet@b', 30, -10, 3, .03, .16, 1), (.72, .46, .46, .0125, 'lib_boucle@c', 30, 12, -3, .02, .15, 3), (.42, .56, .32, .0085, 'lib_velvet@b', 36, 4, 0, 0, .19, 2)], b - .05, top - .01)
     save(n, F + M + B, 'bed', ['daybed', 'sofa', 'oak'], tints=dict(a='#d5cdbf', b='#a65f45', c='#ece6da'), top=round(top, 2), proxy=700)
 
 @model('crib')

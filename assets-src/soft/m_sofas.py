@@ -17,7 +17,7 @@ def sofa_200(n):
     arms = [pad(aw, D, .455, r=.034, mat=L, x=s * (W / 2 - aw / 2), z=.165, crown=(.008, .006, .006), n=(2, 10, 6), wob=.004, seed=3 + s, seg=3) for s in (-1, 1)]
     rake = lambda V: np.stack([V[:, 0], V[:, 1] + .16 * V[:, 2] * .55, V[:, 2]], 1)
     back = pad(W - 2 * aw - .006, .17, .575, r=.045, mat=L, y=D / 2 - .145, z=.165, crown=(0, .008, .01), n=(14, 2, 6), wob=.004, seed=8, shape=rake, seg=3); P += arms + [back]
-    sw = (W - 2 * aw) / 2 - .004; sd = .665; sy = -D / 2 + sd / 2 - .004; seat = []
+    sw = (W - 2 * aw) / 2 - .004; sd = .645; sy = -D / 2 + sd / 2 + .022; seat = []
     for i, s in enumerate((-1, 1)): seat += group(boxcushion(sw, sd, .135, seed=i + 1, mat=L, piping=(.0042, 56)), x=s * (sw / 2 + .003), y=sy, z=.288)
     P += seat; top = .288 + .165; yb = D / 2 - .17
     for i, s in enumerate((-1, 1)): P += prop(fill(sw + .02, .50, .046, seed=5 + i, mat=L, tris=1500, res=.016), s * (sw / 2 + .004), yb, top - .03, lean=15, rz=s * -1, chop=.018, squash=1.35, slump=.25)
@@ -48,7 +48,7 @@ def sofa_160(n):
 @model('sofa_240')
 def sofa_240(n):
     """Low lounge sofa: thick round-edged arms and back in boucle on a recessed plinth, three deep seats, feather back cushions."""
-    W, D = 2.40, .92; b = 'lib_boucle@a'; aw = .21; P = [rbox(W - .16, D - .16, .07, mat='lib_walnut', bevel=.004), pad(W - .03, D - .03, .20, r=.04, mat=b, z=.06, n=(16, 6, 1), wob=.002, seg=3)]
+    W, D = 2.40, .885; b = 'lib_boucle@a'; aw = .21; P = [rbox(W - .16, D - .16, .07, mat='lib_walnut', bevel=.004), pad(W - .03, D - .03, .20, r=.04, mat=b, z=.06, n=(16, 6, 1), wob=.002, seg=3)]
     for s in (-1, 1): P.append(pad(aw, D, .50, r=.085, mat=b, x=s * (W / 2 - aw / 2 - .012), z=.06, n=(2, 8, 4), wob=.006, seed=5 + s, seg=4, crown=(.010, .006, .006)))
     P.append(pad(W - 2 * aw + .06, .22, .63, r=.09, mat=b, y=D / 2 - .11, z=.06, n=(18, 2, 6), wob=.006, seed=9, seg=5, crown=(0, .01, .008))); cw = (W - 2 * aw) / 3; S = []
     for i in range(3): S += group(boxcushion(cw - .005, .72, .165, seed=21 + i, mat=b, corner=.07, crown=.024, bulge=1.07, tris=2300, smooth=3), x=(i - 1) * cw, y=-D / 2 + .372, z=.245)
