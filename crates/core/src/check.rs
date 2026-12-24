@@ -54,7 +54,7 @@ pub fn check(design: &Design, lib: &Library) -> Vec<String> {
     let mut own = design.clone(); clip_partitions(&mut own);
     let mut levels: Vec<f32> = own.containers.iter().map(|c| c.y).collect(); levels.sort_by(f32::total_cmp); levels.dedup_by(|a, b| (*a - *b).abs() < 0.1);
     let mut k = Ck { d: &own, lib, levels, walls: vec![], bodies: vec![], out }; k.make_walls(); k.make_bodies();
-    k.containers(); k.openings(); k.tiling(); k.contents(); k.collisions(); k.doors(); k.clearances(); k.walk(); k.outside(); k.out
+    k.containers(); k.openings(); k.tiling(); k.contents(); k.collisions(); k.doors(); k.leaves(); k.clearances(); k.walk(); k.outside(); k.out
 }
 
 fn names(d: &Design, lib: &Library, out: &mut Vec<String>) {
@@ -169,6 +169,27 @@ impl<'a> Ck<'a> {
             let mut taken: Vec<[f32; 2]> = vec![]; let mut who = vec![]; for b in self.bodies.iter().filter(|b| Self::blocks(b, fy)) { let (p, q) = (f.at(s[0], 0.0, INSET), f.at(s[1], 0.0, INSET + 0.5)); let zone = [p.x.min(q.x), p.z.min(q.z), p.x.max(q.x), p.z.max(q.z)]; if b.obb().overlap(&Obb::rect(zone)) > 0.03 { let r = b.obb().bounds(); taken.push(if f.a.x > 0.5 { [r[0], r[2]] } else { [r[1], r[3]] }); who.push(b.name()); } } if taken.is_empty() { continue; } let free = crate::mesh::cut1(s, &taken).iter().map(|r| r[1] - r[0]).fold(0.0, f32::max); let need = if o.kind == OpeningKind::Door { w - 0.08 } else { 0.7f32.min(w) }; if free < need { msg.push(format!("{} block{} {name}: {free:.2} m left free", who.join(" and "), if who.len() == 1 { "s" } else { "" })); } }
         for m in msg { self.say(m); }
     }
+    /// Every hinged leaf, inside and out, as it swings: thin things on walls are easy to walk past, but a door goes through them.
+    /// The app opens doors away from whoever walks up to them, so the side a leaf is not hung for counts too, as advice.
+    fn leaves(&mut self) {
+        // hinge on the face it opens to, along the closed leaf, the way it opens, length, how far it turns, height, name
+        let mut leaves: Vec<(Vec2, Vec2, Vec2, f32, f32, [f32; 2], String, bool)> = vec![]; let d = self.d;
+        for p in &d.partitions { let Some(c) = d.container(&p.c) else { continue }; let along_x = (p.from[1] - p.to[1]).abs() < 0.01; let q = p.from[if along_x { 1 } else { 0 }]; let at = |a: f32, o: f32| if along_x { Vec2::new(a, q + o) } else { Vec2::new(q + o, a) }; let (ax, n) = if along_x { (Vec2::X, Vec2::Y) } else { (Vec2::Y, Vec2::X) }; let fy = c.floor();
+            for o in p.openings.iter().filter(|o| matches!(o.kind, PartKind::Door | PartKind::Glass)) { let s = span(o.span); let m = (s[0] + s[1]) / 2.0; let (pa, pb) = (at(m, -0.3), at(m, 0.3)); let sw = if o.swing.unwrap_or(1) >= 0 { 1.0f32 } else { -1.0 }; let hb = o.hinge.as_deref() == Some("b");
+                leaves.push((at(if hb { s[1] - 0.03 } else { s[0] + 0.03 }, sw * part_t(p) / 2.0), if hb { -ax } else { ax }, n * sw, s[1] - s[0] - 0.06, 1.45, [fy + o.sill, fy + o.head], format!("the door between {} and {}", self.room(d.room_at(pa.x, fy + 1.0, pa.y)), self.room(d.room_at(pb.x, fy + 1.0, pb.y))), true)); } }
+        for o in d.openings.iter().filter(|o| o.kind == OpeningKind::Door) { let Some(c) = d.container(&o.c) else { continue }; let f = Frame::of(c, o.side); let s = span(o.span); let fy = c.floor(); let flat = |a: f32, e: f32| { let p = f.at(a, 0.0, e); Vec2::new(p.x, p.z) }; let (ax, n) = ((flat(1.0, 0.0) - flat(0.0, 0.0)).normalize_or_zero(), (flat(0.0, 1.0) - flat(0.0, 0.0)).normalize_or_zero()); let w = s[1] - s[0] - 0.10; let name = if o.entry { "the front door".to_string() } else { format!("the door at {:.2}..{:.2} on the {} side of {}", s[0], s[1], format!("{:?}", o.side).to_lowercase(), c.id) };
+            let two = s[1] - s[0] > 1.25; let len = if two { w / 2.0 } else { w }; leaves.push((flat(s[0] + 0.05, 0.088), ax, n, len, 1.5, [fy + o.sill, fy + o.head], name.clone(), false)); if two { leaves.push((flat(s[1] - 0.05, 0.088), -ax, n, len, 1.5, [fy + o.sill, fy + o.head], name, false)); } }
+        let mut msg = vec![];
+        for (h, along, out, len, most, y, name, inside) in leaves { for b in &self.bodies {
+            if b.y[1] < y[0] + 0.05 || b.y[0] > y[1] - 0.03 || b.half.min_element() < 0.025 || (b.c - h).length() > 3.5 { continue; }
+            let round = b.is(&["stair_spiral"]); let hit = |way: f32| (0..=36).any(|k| { let (sn, co) = (k as f32 / 36.0 * most * way).sin_cos(); let (dir, side) = (along * co + out * sn, out * co - along * sn);
+                if round { let t = (b.c - h).dot(dir).clamp(0.0, len); return (h + dir * t).distance(b.c) < b.half.min_element() - 0.01; }
+                Obb { c: h + dir * len / 2.0 - side * 0.02, ax: [dir, side], half: Vec2::new(len / 2.0, 0.02) }.overlap(&b.obb()) > 0.01 });
+            let own = !(inside && Self::blocks(b, y[0])); // what stands in the way of an inside door is named above
+            if own && hit(1.0) { msg.push(format!("{name} swings through {}: hang it elsewhere, turn the door (\"hinge\", \"swing\") or let it slide", b.name())); }
+            else if hit(-1.0) { msg.push(format!("note: {name} would swing through {} if it opened the other way, as it does for someone who comes from there; a pocket door or another place is better", b.name())); } } }
+        for m in msg { self.say(m); }
+    }
     /// How far one can go from a side of a body before something is in the way (up to `max`), and what that is.
     fn free(&self, b: &Body, a: usize, s: f32, max: f32, part: f32) -> (f32, String) { self.free_at(b, a, s, max, part, 0.0) }
     /// The same for a part of the side whose middle is `off` metres along it.
@@ -235,7 +256,7 @@ impl<'a> Ck<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn lib() -> Library { let m = |a: &str, c: &str, lo: [f32; 3], hi: [f32; 3]| ModelInfo { anchor: a.into(), category: c.into(), min: lo, max: hi, ..Default::default() }; let mut l = Library::default(); for (n, i) in [("sofa_200", m("floor", "seating", [-1.0, 0.0, -0.45], [1.0, 0.8, 0.45])), ("bed_queen", m("floor", "bed", [-0.93, 0.0, -1.08], [0.93, 1.02, 1.24])), ("rug_160x230", m("floor", "textile", [-0.8, 0.0, -1.15], [0.8, 0.015, 1.15])), ("curtain_x", m("wall", "textile", [-0.8, -2.34, 0.0], [0.8, 0.02, 0.13]))] { l.models.insert(n.into(), i); } for s in ["plaster", "floor_oak"] { l.sets.insert(s.into(), SetInfo::default()); } l }
+    fn lib() -> Library { let m = |a: &str, c: &str, lo: [f32; 3], hi: [f32; 3]| ModelInfo { anchor: a.into(), category: c.into(), min: lo, max: hi, ..Default::default() }; let mut l = Library::default(); for (n, i) in [("sofa_200", m("floor", "seating", [-1.0, 0.0, -0.45], [1.0, 0.8, 0.45])), ("bed_queen", m("floor", "bed", [-0.93, 0.0, -1.08], [0.93, 1.02, 1.24])), ("rug_160x230", m("floor", "textile", [-0.8, 0.0, -1.15], [0.8, 0.015, 1.15])), ("curtain_x", m("wall", "textile", [-0.8, -2.34, 0.0], [0.8, 0.02, 0.13])), ("hooks_x", m("wall", "storage", [-0.5, 0.0, 0.0], [0.5, 1.1, 0.18])), ("picture_x", m("wall", "art", [-0.25, 0.0, 0.0], [0.25, 0.7, 0.03]))] { l.models.insert(n.into(), i); } for s in ["plaster", "floor_oak"] { l.sets.insert(s.into(), SetInfo::default()); } l }
     const HOME: &str = r##"{"id":"t","name":"t","tagline":"","description":"","palette":{"shell":"#334455"},"containers":[{"id":"A","size":40,"x":-6.096,"z":-1.219,"y":0.45,"dir":"x"}],
       "openings":[{"c":"A","side":"south","type":"door","span":[-0.35,0.6],"head":2.15,"entry":true}],"partitions":[{"c":"A","from":[-2,-1.219],"to":[-2,1.219],"openings":[{"type":"door","span":[0.2,1.0]}]}],
       "rooms":[{"id":"bed","name":"","type":"bedroom","c":"A","rect":[-6.096,-1.219,-2,1.219]},{"id":"living","name":"","type":"living","c":"A","rect":[-2,-1.219,6.096,1.219]}],"items":[ITEMS]}"##;
@@ -246,5 +267,12 @@ mod tests {
     #[test] fn finds_rugs_through_walls() { let at = |z: f32| run(&format!(r#"{{"m":"rug_160x230","p":[3,0,{z}],"r":90}}"#)); assert!(!has(&at(0.0), "through the") && !has(&at(0.35), "through the") && has(&at(0.9), "through the south wall")); }
     #[test] fn finds_curtains_under_the_floor() { let at = |y: f32| run(&format!(r#"{{"m":"curtain_x","p":[3,{y},-1.0]}}"#)); assert!(has(&at(0.0), "below the floor") && !has(&at(2.35), "below the floor") && !has(&at(2.35), "through the ceiling") && has(&at(3.4), "through the ceiling")); }
     #[test] fn finds_blocked_door() { let v = run(r#"{"m":"sofa_200","p":[-1.4,0,0.5],"r":90}"#); assert!(has(&v, "blocks the door") && has(&v, "room bed"), "blocked"); }
+    #[test] fn finds_things_in_the_swing_of_a_door() {
+        // the door in the partition at x = -2 has its hinge at z = 0.2 and opens towards the living room (+x); the front door opens inwards from x = -0.35
+        let at = |m: &str, p: &str, r: i32| run(&format!(r#"{{"m":"{m}","p":[{p}],"r":{r}}}"#)); let own = "swings through"; let other = "would swing through";
+        assert!(has(&at("hooks_x", "-1.45,0.9,1.119", 180), own), "beside the open leaf"); assert!(!has(&at("picture_x", "-1.45,0.9,1.119", 180), own), "a picture is thin");
+        let v = at("hooks_x", "-2.6,0.9,1.119", 180); assert!(has(&v, other) && !has(&v, own), "only on the side it is not hung for"); let v = at("hooks_x", "4,0.9,-1.119", 0); assert!(!has(&v, own) && !has(&v, other), "far from any door");
+        assert!(has(&at("sofa_200", "0.2,0,0.3", 0), "the front door swings through sofa_200"));
+    }
     #[test] fn survives_nonsense() { for (a, b) in [("\"size\":40", "\"size\":7"), ("\"c\":\"A\"", "\"c\":\"Z\""), ("[-2,-1.219,6.096,1.219]", "[9,9,-9,-9]"), ("\"to\":[-2,1.219]", "\"to\":[3,1.219]"), ("0.2,1.0", "9,-9"), ("\"x\":-6.096", "\"x\":1e30"), ("\"head\":2.15", "\"head\":-4")] { check(&Design::parse(&HOME.replace("ITEMS", r#"{"m":"nope","p":[0,0,0]},{"m":"bed_queen","p":[0,0,99],"s":[0,-1,0],"on":"moon"}"#).replace(a, b)).unwrap(), &lib()); } }
 }
