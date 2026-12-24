@@ -10,7 +10,7 @@ pub fn creek_path() -> Path {
 /** The lake: distance to its shore, negative in the water. The house stands on a rounded point; water in front (south), on the west side and round to the north-west. */
 pub fn lake_shore(x: f32, z: f32) -> f32 {
     // land = east part + the point the house stands on; everything west and south within the basin is water
-    let n = 26. * fbm(x / 170., z / 170., 4, 71) + 5. * fbm(x / 34., z / 34., 3, 75) * smooth(20., 60., (x * x + z * z).sqrt()); let e = ((x + 1150.) / 1500., (z - 620.) / 900.); let basin = ((e.0 * e.0 + e.1 * e.1).sqrt() - 1.) * 900.; // the lake's basin: an ellipse west and south
+    let rr = (x * x + z * z).sqrt(); let n = 150. * fbm(x / 520., z / 520., 4, 77) * smooth(220., 900., rr) + 26. * fbm(x / 170., z / 170., 4, 71) + 5. * fbm(x / 34., z / 34., 3, 75) * smooth(20., 60., (x * x + z * z).sqrt()); let e = ((x + 1050.) / 1500., (z - 520.) / 980.); let basin = ((e.0 * e.0 + e.1 * e.1).sqrt() - 1.) * 900.; // the lake's basin: an ellipse west and south
     let e2 = ((x + 2300.) / 1100., (z + 250.) / 420.); let arm = ((e2.0 * e2.0 + e2.1 * e2.1).sqrt() - 1.) * 420.; let mut w = basin.min(arm); // and an arm towards the peaks
     let r = 24.; let q = ((x - 6.).abs() - 26. + r, (z + 16.).abs() - 46. + r); let point = q.0.max(q.1).min(0.) + (q.0.max(0.).powi(2) + q.1.max(0.).powi(2)).sqrt() - r; let land = -point; // positive inside the point
     let q2 = ((x - 260.).abs() - 236., (z + 110.).abs() - 120.); let back = -(q2.0.max(q2.1).min(0.) + (q2.0.max(0.).powi(2) + q2.1.max(0.).powi(2)).sqrt() - 14.); w = w.max(land.max(back)); w + n * smooth(0., 70., (x * x + z * z).sqrt()) + 1.6 * fbm(x / 13., z / 13., 3, 79)

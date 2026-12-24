@@ -40,6 +40,32 @@ export class Around {
   dispose() { this.rt.dispose(); }
 }
 
+/** The flat mirror of a lake: the scene once more from below the surface, at reduced size, in the frames in which the water is seen. */
+export class Mirror {
+  rt: THREE.WebGLRenderTarget | null = null; tex = { value: null as THREE.Texture | null }; mat = { value: new THREE.Matrix4() }; on = { value: 0 }; private cam = new THREE.PerspectiveCamera(); private due = false; private v = new THREE.Vector3(); private plane = new THREE.Plane(); private q = new THREE.Vector4(); private clip = new THREE.Vector4();
+  constructor(public level: number, public size: () => number, public hide: () => THREE.Object3D[]) {}
+  uniforms() { return { tMirror: this.tex, uMirror: this.mat, uMirrorOn: this.on }; }
+  /** Once per frame, before the picture is drawn. */
+  next() { this.due = true; }
+  /** From onBeforeRender of the water. */
+  draw(r: THREE.WebGLRenderer, scene: THREE.Scene, c: THREE.Camera) {
+    const cam = c as THREE.PerspectiveCamera, t = r.getRenderTarget(); if (!this.due || !cam.isPerspectiveCamera || (t as any)?.isWebGLCubeRenderTarget) return; this.due = false; const k = this.size(); const eye = this.v.setFromMatrixPosition(cam.matrixWorld); if (k <= 0 || eye.y < this.level + 0.05) { this.on.value = 0; return; }
+    const w = Math.max(64, Math.round((t?.width ?? r.domElement.width) * k)), h = Math.max(64, Math.round((t?.height ?? r.domElement.height) * k)); if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8 }); (this.rt as any).noGrab = true; this.tex.value = this.rt.texture; }
+    const m = this.cam, e = cam.matrixWorld.elements, L = this.level; m.position.set(eye.x, 2 * L - eye.y, eye.z); m.up.set(e[4], -e[5], e[6]); m.lookAt(eye.x - e[8], 2 * L - (eye.y - e[9]), eye.z - e[10]); m.near = cam.near; m.far = cam.far; m.updateMatrixWorld(); m.projectionMatrix.copy(cam.projectionMatrix); // the picture comes out mirrored left to right; the matrix below takes care of it
+    this.mat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
+    // near plane laid into the water (Lengyel), so that nothing below it shows
+    this.plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, L - 0.03, 0)).applyMatrix4(m.matrixWorldInverse); const p = m.projectionMatrix.elements, cl = this.clip.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant), q = this.q; q.set((Math.sign(cl.x) + p[8]) / p[0], (Math.sign(cl.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); cl.multiplyScalar(2 / cl.dot(q)); p[2] = cl.x; p[6] = cl.y; p[10] = cl.z + 1; p[14] = cl.w; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
+    const hide = this.hide(), vis = hide.map(o => o.visible), sh = r.shadowMap.autoUpdate; hide.forEach(o => { o.visible = false; }); r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rt); r.clear(); r.render(scene, m); r.setRenderTarget(t); r.shadowMap.autoUpdate = sh; hide.forEach((o, i) => { o.visible = vis[i]; }); this.on.value = 1;
+  }
+  dispose() { this.rt?.dispose(); this.rt = null; }
+}
+/** GLSL for openWater's `mirror`: along the bent ray, smeared as far as the waves too small to see would smear it. */
+export const MIRROR_GLSL = /* glsl */`uniform sampler2D tMirror; uniform mat4 uMirror; uniform float uMirrorOn;
+vec4 mirror( vec3 at, vec3 n, float var ) {
+  if ( uMirrorOn < .5 ) return vec4( 0. ); vec3 v = normalize( at - cameraPosition ); vec3 r = reflect( v, n ); r.y = max( abs( r.y ), .002 ); vec4 c = uMirror * vec4( at + normalize( r ) * 140., 1. ); if ( c.w <= 0. ) return vec4( 0. ); vec2 uv = c.xy / c.w; vec2 e = smoothstep( vec2( -.04 ), vec2( .0 ), uv ) * smoothstep( vec2( -.04 ), vec2( .0 ), 1. - uv ); uv = clamp( uv, .002, .998 );
+  float a = sqrt( var ); vec2 g = vec2( a * .5, a * 2.2 ) + 1. / vec2( textureSize( tMirror, 0 ) ) * .6; return vec4( min( textureGrad( tMirror, uv, vec2( g.x, 0. ), vec2( 0., g.y ) ).rgb, vec3( 60. ) ), e.x * e.y );
+}`;
+
 /** Foam: r clumps of bubbles, g fine bubbles, b long streaks; a tile. */
 let foam: THREE.DataTexture | undefined;
 export function foamTexture() {
@@ -53,7 +79,7 @@ export function foamTexture() {
 export interface OpenWater {
   grab: Grab; around: Around; /** light swallowed per metre of water, and the colour it sends back */ absorb: THREE.Vector3; scatter: THREE.Vector3;
   /** GLSL: `void surf(vec2 p, inout Surf w)` sets slope, foam, depth, ice at a point */ surf: string; pars?: string; uniforms?: Record<string, THREE.IUniform>; key: string; /** steps of the near mirror */ steps?: number;
-  /** GLSL giving `vec4 mirror(vec3 n)`: colour and share, instead of the near mirror (the lake's flat mirror) */ mirror?: string; vertex?: string; vertexPars?: string;
+  /** GLSL giving `vec4 mirror(vec3 at, vec3 n, float var)`: colour and share, instead of the near mirror (the lake's flat mirror) */ mirror?: string; vertex?: string; vertexPars?: string;
 }
 export function openWater(o: OpenWater): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ name: `water_${o.key}`, color: 0xffffff, roughness: 0.06, metalness: 0, ior: 1.33, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -102,11 +128,11 @@ Surf wS; vec3 wNw;`)
         } else { float L = max( wS.depth, 0. ) / max( .35, toEye.y ); vec3 T = exp( - uAbs * L * 1.6 ); alpha = 1. - dot( T, vec3( .3, .5, .2 ) ) * ( 1. - F ); body = uScat * down * ( 1. - exp( - L * .9 ) ) / max( .02, 1. - F ); }
         // what it mirrors
         vec3 rv = reflect( - V, normal ); vec3 rw = normalize( ( vec4( rv, 0. ) * viewMatrix ).xyz ); rw.y = max( rw.y, .015 ); float lod = clamp( log2( 1. + 60. * sqrt( wS.var ) ), 0., 5. ); vec3 refl = textureLod( tAround, rw, lod ).rgb;
-        ${o.mirror ? 'vec4 near = mirror( wNw ); refl = mix( refl, near.rgb, near.a );' : 'if ( uGrab > .5 && F > .025 ) { rv = normalize( ( viewMatrix * vec4( rw, 0. ) ).xyz ); vec4 near = nearMirror( vP, rv, ign( gl_FragCoord.xy ) ); refl = mix( refl, near.rgb, near.a ); }'}
+        ${o.mirror ? 'vec4 near = mirror( vWp, wNw, wS.var ); refl = mix( refl, near.rgb, near.a );' : 'if ( uGrab > .5 && F > .025 ) { rv = normalize( ( viewMatrix * vec4( rw, 0. ) ).xyz ); vec4 near = nearMirror( vP, rv, ign( gl_FragCoord.xy ) ); refl = mix( refl, near.rgb, near.a ); }'}
         vec3 wet = body * ( 1. - F ) + refl * F + reflectedLight.directSpecular; float cover = max( wS.foam, wS.ice ); vec3 dry = totalDiffuse + reflectedLight.directSpecular * .3; gl_FragColor = vec4( mix( wet, dry, cover ), mix( alpha, 1., cover ) );`);
   }, `open${o.key}${o.steps ?? 22}`);
   return m;
 }
 /** Set up a mesh that carries open water. */
-export function waterMesh(g: THREE.BufferGeometry, m: THREE.Material, grab: Grab) { const q = new THREE.Mesh(g, m); q.renderOrder = 60; q.receiveShadow = true; q.castShadow = false; q.userData = { cat: 'water', treatAsOpaque: true }; q.onBeforeRender = (r, _s, c) => grab.take(r as THREE.WebGLRenderer, c, m); return q; }
+export function waterMesh(g: THREE.BufferGeometry, m: THREE.Material, grab: Grab, mirror?: Mirror) { const q = new THREE.Mesh(g, m); q.renderOrder = 60; q.receiveShadow = true; q.castShadow = false; q.userData = { cat: 'water', treatAsOpaque: true }; q.onBeforeRender = (r, s, c) => { mirror?.draw(r as THREE.WebGLRenderer, s, c); grab.take(r as THREE.WebGLRenderer, c, m); }; return q; }
 void water;

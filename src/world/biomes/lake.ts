@@ -1,15 +1,94 @@
-// Stub: the water owner replaces this file.
+// A lake among mountains: the house on a low point with pines behind it, water in front and on the west side, peaks across.
+// Shore, stones and mountains are baked (assets-src/water).
 import * as THREE from 'three';
-import { fbm, ridged, smooth } from '../noise';
-import type { BiomeDef } from './types';
+import { settings } from '../../engine/quality';
+import { loadBackdrop } from '../mountains';
+import { clamp, mix, noise, smooth } from '../noise';
+import { loadPack } from '../pack';
+import { Stones } from '../stones';
+import { Around, Grab, Mirror, MIRROR_GLSL, openWater, waterMesh } from '../water-surface';
+import type { BiomeDef, BuildEnv } from './types';
 import { groundColor, SNOWY } from './util';
-export const lake: BiomeDef = {
-  id: 'lake', snowDepth: 0.2,
-  height(x, z) { const r = Math.hypot(x, z); return fbm(x / 120, z / 120, 4) * 8 * smooth(15, 120, r) + smooth(500, 2500, r) * ridged(x / 2600, z / 2600, 6) * 900; },
-  layers: ['ground_grass', 'ground_pebbles', 'ground_rock', 'ground_moss', 'ground_gravel'],
-  splat: `float way = smoothstep(.2, -.2, s.path + (s.fine.y - .5) * .5); w[0] = 1.; w[1] = smoothstep(.5, .7, s.mid.x); w[2] = smoothstep(.15, .35, s.slope) * 2.; w[3] = smoothstep(.5, .7, s.mid.y); w[4] = way * 2.;`,
-  way: () => [[-40, 60, 1.4], [-24, 34, 1.4], [-9, 13, 1.5]],
-  scatter: [{ plants: ['fir_a', 'pine_a'], spacing: 11, from: 24, to: 500, house: 10, path: 3, crown: true, solid: 0.35, density: (_x, _z, p) => 0.5 * (1 - p.view) }],
-  ground: s => s === 'winter' ? SNOWY.clone() : groundColor(['ground_grass', 2], ['ground_pebbles', 1]), horizon: () => new THREE.Color(0.9, 0.95, 1),
-  sunAzimuth: h => ({ morning: 118, noon: 165, golden: 240, dusk: 255, night: 150 })[h],
-};
+
+export async function lake(): Promise<BiomeDef> {
+  const P = await loadPack('lake/near.bin.gz'); const n: number = P.n, d: number = P.d, x0: number = P.x0, z0: number = P.z0, S = (n - 1) * d, L: number = P.level; const G: Uint16Array = P.ground, SH: Uint16Array = P.shore;
+  const inside = (x: number, z: number, m = 0) => x >= x0 + m && z >= z0 + m && x < x0 + S - m && z < z0 + S - m;
+  const lin = (A: Uint16Array, x: number, z: number) => { const u = clamp((x - x0) / d, 0, n - 1.001), v = clamp((z - z0) / d, 0, n - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * n + i; return (A[o] * (1 - a) + A[o + 1] * a) * (1 - b) + (A[o + n] * (1 - a) + A[o + n + 1] * a) * b; };
+  const ground = (x: number, z: number) => P.ylo + lin(G, x, z) * P.yk; /** metres from the water's edge, negative in the lake (up to 32) */ const shore = (x: number, z: number) => inside(x, z) ? (lin(SH, x, z) - 32768) / 1000 : 32;
+  const half = new Uint16Array(n * n); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat((SH[i] - 32768) / 1000); const tShore = new THREE.DataTexture(half, n, n, THREE.RedFormat, THREE.HalfFloatType); tShore.magFilter = tShore.minFilter = THREE.LinearFilter; tShore.needsUpdate = true; const rect = new THREE.Vector4(x0 - d / 2, z0 - d / 2, 1 / (n * d), L);
+  const SG = /* glsl */`uniform sampler2D tShore; uniform vec4 uShore;
+/** metres from the water's edge, negative in the lake; out of the map a value from the height */ float shoreAt(vec3 p){ vec2 q = (p.xz - uShore.xy) * uShore.z; vec2 e = smoothstep(vec2(0.), vec2(.04), q) * smoothstep(vec2(0.), vec2(.04), 1. - q); return mix((p.y - uShore.w) * 9., textureLod(tShore, clamp(q, 0., 1.), 0.).r, e.x * e.y); }`;
+  const JETTY = { x: -5.5, z: 27, turn: 0.12 };
+
+  /** How closed the wood is: open round the house and towards the water, closed behind and on the far sides. */
+  function trees(x: number, z: number, house: number) { const s = shore(x, z); const a = Math.atan2(x, -z), south = clamp(-Math.cos(a)), west = clamp(-Math.sin(a)); const edge = 6 + 22 * Math.max(south, west * 0.75) + 4 * noise(x / 12, z / 12); return smooth(edge, edge + 6, house) * smooth(2.5, 6, s) * (0.8 + 0.5 * noise(x / 24, z / 24)); }
+  const at = (w: number, by = 0.4) => smooth(by, by + 1, w);
+  const def: BiomeDef = {
+    id: 'lake', radius: 640, snowDepth: 0.2, blend: 22, canopy: [0.6, 17], reliefs: ['lake/land.rlf.gz'],
+    height: (x, z, r) => r[0].at(x, z),
+    carve(x, z, h) { if (!inside(x, z)) return h; const e = Math.min(x - x0, z - z0, x0 + S - x, z0 + S - z); const s = shore(x, z); return mix(h, ground(x, z), smooth(0, 12, e) * smooth(15, 5, s)); },
+    layers: ['ground_forest', 'ground_pebbles', 'ground_grass', 'ground_moss', 'ground_gravel', 'ground_mud', 'ground_dry_grass'],
+    look: [{}, { size: 0.7 }, { tint: [0.95, 1, 0.85] }, { tint: [0.85, 0.9, 0.75] }, { tint: [0.85, 0.82, 0.76] }, { tint: [1.5, 1.4, 1.2] }, { tint: [0.9, 0.95, 0.75] }],
+    uniforms: { tShore: { value: tShore }, uShore: { value: rect } }, snowCut: `${SG}\nfloat snowCut(vec2 xz){ return smoothstep(.1, 1.3, shoreAt(vec3(xz.x, 0., xz.y))); }`,
+    splat: /* glsl */`
+      float sh = shoreAt(s.p), beach = 1. - smoothstep(2.2, 4.6, sh + (s.fine.y - .5) * 3. + (s.mid.x - .5) * 3.); float way = smoothstep(.15, -.2, s.path + (s.fine.y - .5) * .5), sunny = smoothstep(.35, .7, s.wide.w + (s.mid.x - .5) * .5) * (1. - beach);
+      w[0] = 1.1 * (1. - beach); w[2] = sunny * 1.5; w[6] = sunny * smoothstep(.45, .7, s.mid.z * .5 + s.big.x * .35 + s.fine.w * .15) * 1.8; w[3] = smoothstep(.5, .74, s.mid.y * .6 + s.fine.x * .45) * (1. - beach) * .9;
+      float trail = 1. - smoothstep(.35, .8, s.near.y * 4. + (s.fine.y - .5) * .5); way = max(way, trail * (1. - beach)); w[1] = beach * 2.2; w[4] = beach * smoothstep(.35, .7, s.fine.z * .7 + s.mid.w * .4) * 3. + way * 2.6; w[5] = beach * smoothstep(-2., -7., sh) * 4.;`,
+    tweak: /* glsl */`{ float sh = shoreAt(s.p) + sin(uTime * .8 + s.p.x * .7) * .09 + (s.fine.x - .5) * .35; float over = s.p.y - uShore.w; float wb = smoothstep(.55, .1, sh) * step(over, .4), un = smoothstep(.02, -.02, over); g.albedo *= mix(1., .5, wb * (1. - g.snow)); g.albedo = mix(g.albedo, g.albedo * vec3(1.35, 1.25, .85), un); g.rough = mix(g.rough, .3, wb * (1. - g.snow)); g.puddle *= 1. - wb; g.snow *= 1. - un; }`,
+    paintNear(x, z, out) { const t = clamp((z - 5) / (JETTY.z - 5)), px = mix(1.5, JETTY.x, smooth(0, 1, t)) + 0.5 * Math.sin(t * 7); out[1] = z > 4 && z < JETTY.z + 1 ? clamp(Math.abs(x - px) / 4) : 1; },
+    way: () => [[60, -46, 1.4], [42, -30, 1.4], [28, -10, 1.4], [18, 4, 1.5], [11, 8.5, 1.4]], footpath: 0.6,
+    scatter: [
+      { plants: ['pine_a', 'pine_b', 'pine_c', 'pine_d', 'fir_a', 'fir_b'], share: [1, 1, 1, 0.8, 0.4, 0.4], spacing: 5, to: 150, from: 12, house: 7, path: 2.4, scale: [0.7, 1.1], lean: 2, solid: 0.32, crown: true, slope: 1, density: (x, z, p) => 0.9 * trees(x, z, p.house) * (1 - p.view) },
+      { plants: ['pine_a', 'pine_b', 'fir_a', 'fir_b', 'fir_c'], spacing: 7.5, from: 150, to: 560, scale: [0.75, 1.15], crown: true, slope: 1.3, density: (_x, _z, p) => p.h > L + 0.7 ? 0.9 : 0 },
+      { plants: ['fir_d', 'sapling_a', 'sapling_b', 'sapling_c', 'sapling_d'], spacing: 4.6, to: 80, house: 4.5, path: 1.6, scale: [0.5, 1.1], density: (x, z, p) => 0.34 * smooth(0, 0.35, noise(x / 11 + 3, z / 11)) * at(shore(x, z), 3) * (1 - p.view) },
+      { plants: ['deadwood_log_a', 'deadwood_log_b', 'deadwood_branch'], share: [1, 1, 1.5], spacing: 6, to: 80, house: 4.5, path: 1.4, scale: [0.8, 1.3], sink: 0.05, solid: 0.4, density: (x, z, p) => { const s = shore(x, z); return s < 0.6 ? 0 : (0.2 * trees(x, z, p.house) + 0.22 * smooth(4, 2, s)) * (Math.hypot(x - JETTY.x, z - JETTY.z) < 5 ? 0 : 1); } },
+      { plants: ['stump_a', 'stump_b'], spacing: 10, to: 60, house: 4, path: 1, scale: [0.8, 1.2], sink: 0.03, solid: 0.35, density: (x, z, p) => 0.24 * trees(x, z, p.house) },
+      { plants: ['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'], spacing: 9, to: 110, house: 4, path: 1.2, scale: [0.35, 1.1], lean: 12, sink: 0.24, solid: 0.7, density: (x, z, p) => 0.22 * at(shore(x, z), 4) * (1 - 0.6 * p.view) * smooth(-0.1, 0.3, noise(x / 24, z / 24)) },
+      { plants: ['river_stone_a', 'river_stone_b', 'river_stone_c', 'rock_a', 'rock_d'], spacing: 0.7, to: 55, house: 3, scale: [0.5, 1.3], lean: 14, sink: 0.04, cover: true, density: (x, z) => { const s = shore(x, z); return s < -1.5 || s > 4 ? 0 : 0.3 * smooth(-0.1, 0.35, noise(x / 5, z / 5)); } },
+      { plants: ['reed_a', 'reed_b', 'grass_tall_a', 'grass_tall_b'], spacing: 0.42, to: 75, house: 6, scale: [1.05, 1.75], lean: 5, sink: 0.1, density: (x, z) => { const s = shore(x, z); if (s < -5 || s > 0.6 || Math.hypot(x - JETTY.x, z - JETTY.z - 5) < 8) return 0; return 0.95 * smooth(0.16, 0.34, noise(x / 13 + 40, z / 13 + 4)) * smooth(-5, -3, s) * smooth(0.6, -0.2, s); } },
+      { plants: ['fern_a', 'fern_b', 'fern_c'], share: [1, 1, 0.8], spacing: 1, to: 46, house: 1, path: 0.4, scale: [0.6, 1.2], lean: 6, cover: true, density: (x, z, p) => at(shore(x, z), 4) * smooth(0.05, 0.3, noise(x / 6.5, z / 6.5) - 0.14 + 0.3 * trees(x, z, p.house)) * 0.75 },
+      { plants: ['shrub_berry_a', 'shrub_berry_b'], spacing: 1.8, to: 80, house: 1.2, path: 0.6, scale: [0.6, 1.2], density: (x, z, p) => at(shore(x, z), 3) * 0.5 * smooth(0.12, 0.36, noise(x / 8 - 5, z / 8 + 3)) * (1 - 0.6 * p.view) },
+      { plants: ['grass_green_a', 'grass_green_b', 'grass_green_c'], share: [1, 1.2, 0.9], spacing: 0.42, to: 42, house: 0.25, path: 0.05, scale: [0.5, 1.05], lean: 5, cover: true, shadow: false, density: (x, z, p) => trail(x, z) * at(shore(x, z), 2.6) * clamp(0.85 - 0.85 * trees(x, z, p.house) + 0.5 * noise(x / 4, z / 4)) },
+      { plants: ['grass_tall_a', 'grass_tall_b'], spacing: 0.8, to: 60, house: 1.8, path: 0.4, scale: [0.5, 0.95], lean: 6, cover: true, density: (x, z, p) => { const s = shore(x, z); return trail(x, z) * at(s, 1.8) * (0.4 * smooth(6, 3, s) + 0.45 * smooth(0.12, 0.35, noise(x / 7 + 1, z / 7))) * (1 - 0.7 * p.view); } },
+      { plants: ['flowers_daisy', 'flowers_yellow', 'flowers_lupine'], share: [1, 0.8, 0.5], spacing: 0.95, to: 42, house: 0.6, path: 0.2, scale: [0.65, 1.05], cover: true, shadow: false, density: (x, z, p) => trail(x, z) * at(shore(x, z), 3) * 0.6 * smooth(0.1, 0.34, noise(x / 6, z / 6 + 7)) * (1 - trees(x, z, p.house)) },
+      { plants: ['pine_litter', 'pine_litter_b', 'moss_clump'], share: [1, 1, 0.5], spacing: 1.15, to: 34, house: 0.2, path: 0.4, scale: [0.7, 1.2], cover: true, shadow: false, density: (x, z, p) => at(shore(x, z), 3) * (0.1 + 0.6 * trees(x, z, p.house)) },
+    ],
+    ground: s => s === 'winter' ? SNOWY.clone() : groundColor(['ground_forest', 2], ['ground_grass', 1]), horizon: s => s === 'winter' ? new THREE.Color(0.75, 0.78, 0.84) : new THREE.Color(0.6, 0.68, 0.7),
+    sunAzimuth: h => ({ morning: 122, noon: 168, golden: 246, dusk: 262, night: 200 })[h], build,
+  };
+  const trail = (x: number, z: number) => { const o = new Float32Array(4); o[1] = 1; def.paintNear!(x, z, o, null as any); return smooth(0.13, 0.24, o[1]); };
+  const waterAt = (x: number, z: number) => inside(x, z) ? (ground(x, z) < L && shore(x, z) < 0.2 ? L : -Infinity) : def.height(x, z, reliefs) < L ? L : -Infinity; let reliefs: any[] = [];
+
+  function meshWater() {
+    const Q: Float32Array = P.quads, id = new Map<string, number>(), pos: number[] = [], idx: number[] = []; const v = (x: number, z: number) => { const k = `${x},${z}`; let i = id.get(k); if (i === undefined) { i = pos.length / 3; id.set(k, i); pos.push(x, L, z); } return i; };
+    for (let i = 0; i < Q.length; i += 3) { const [x, z, s] = [Q[i], Q[i + 1], Q[i + 2]]; const a = v(x, z), b = v(x + s, z), c = v(x, z + s), e = v(x + s, z + s); idx.push(a, c, b, b, c, e); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+  }
+  async function build(e: BuildEnv) {
+    const { ctx, group } = e; reliefs = e.reliefs; const r = ctx.renderer; const grab = new Grab(() => settings(ctx).mirror > 0), around = new Around(256); around.at(new THREE.Vector3(-4, L + 1.6, 44));
+    const far = await loadBackdrop('lake', { snowLine: 1000, kinds: ['pine_a', 'fir_a', 'fir_b', 'pine_c'] }), stones = await Stones.make({ v: P.stones, ico: [P.ico1, P.ico2, P.ico3, P.ico4] }, P.rocks, { level: { tex: flat(), rect: new THREE.Vector4(-4096, -4096, 1 / 8192, 0) }, moss: 0.3 });
+    let hidden: THREE.Object3D[] = []; const mirror = new Mirror(L, () => settings(ctx).mirror, () => hidden);
+    const mat = openWater({ key: 'lake', grab, around, absorb: new THREE.Vector3(0.40, 0.13, 0.15), scatter: new THREE.Vector3(0.006, 0.020, 0.023), uniforms: { tShore: { value: tShore }, uShore: { value: rect }, ...mirror.uniforms() }, mirror: MIRROR_GLSL, pars: SG,
+      vertexPars: 'uniform float uTime, uSnow;', vertex: 'transformed.y += ( .014 * sin( uTime * .8 + position.x * .7 ) + .009 * sin( uTime * 1.37 + position.z * .5 + 2. ) ) * smoothstep( 220., 120., length( position.xz ) ) * ( 1. - uSnow );',
+      surf: /* glsl */`
+        float t = uTime, sd = shoreAt( vec3( p.x, uShore.w, p.y ) ), far = length( vViewPosition ); w.depth = max( 0., - sd * .1 ); float calm = smoothstep( 0., -14., sd ); vec2 wd = uWaterWind; float ws = length( wd );
+        // cat's paws: patches of ruffled water that wander with the wind
+        float patchy = texture2D( uRipple, p * .0061 - wd * t * .004 ).w * .6 + texture2D( uRipple, p * .0143 + vec2( .3, .7 ) - wd * t * .009 ).w * .4; float amp = mix( .012, .062, smoothstep( -.5, 1.3, patchy ) ) * mix( .5, 1.6, clamp( ws, 0., 1. ) ) * mix( .35, 1., calm ) * ( 1. + uRain * .4 );
+        vec3 a = rippleAt( p, wd * .9 + .08, t, .16, amp ), b = rippleAt( p + 5., wd * .5 - .05, t, .53, amp * .7 ), c = rippleAt( p, vec2( .16, .1 ), t, .037, amp * .5 ); w.slope = a.xy + b.xy + c.xy; w.var = a.z + b.z + c.z;
+        w.slope += waterRings( p, t, uRain ) * .3 * smoothstep( 40., 12., far ); w.var += uRain * .0012;
+        // the edge: a thin line of bubbles that comes and goes
+        float lap = sd + sin( t * .8 + p.x * .7 ) * .13; vec4 fo = texture2D( uFoam, p * .9 + vec2( sin( t * .3 ) * .04, t * .01 ) ); w.foam = smoothstep( .35, .8, fo.r * .8 + fo.g * .3 ) * smoothstep( -.55, -.12, lap ) * .55 * smoothstep( .1, .6, ws + .15 );
+        if ( uSnow > .02 ) { // frozen: wind-packed snow in patches, clear dark ice between, cracks, a wet seam at the shore
+          float fz = smoothstep( .15, .6, uSnow ); float dr = texture2D( uRipple, p * vec2( .021, .034 ) ).w * .5 + texture2D( uRipple, p * vec2( .09, .15 ) + .3 ).w * .22 + texture2D( uRipple, p * .0071 + .1 ).w * .55; float sn = smoothstep( -.25, .3, dr + ( uSnow - .6 ) * .9 + smoothstep( -9., -1., sd ) * .7 );
+          vec4 k1 = texture2D( uFoam, p * .021 + texture2D( uRipple, p * .11 ).xy * .004 ), k2 = texture2D( uFoam, p * .067 + .4 ); float crack = smoothstep( .47, .56, k1.r ) * .55 + smoothstep( .72, .85, k2.r ) * .25; float bub = smoothstep( .55, .8, texture2D( uFoam, p * .8 ).g ) * smoothstep( .2, .9, texture2D( uRipple, p * .16 + .6 ).w ) * .35;
+          vec2 bump = texture2D( uRipple, p * .3 ).xy * .004; vec2 drift = ( texture2D( uRipple, p * vec2( .09, .15 ) + .3 ).xy * .10 + texture2D( uRipple, p * .5 ).xy * .05 ) * sn; w.slope = mix( w.slope, bump + drift, fz ); w.var = mix( w.var, .0006, fz ); w.foam *= 1. - fz; w.ice = fz * max( sn, max( crack, bub ) ); w.iceCol = mix( vec3( .55, .64, .68 ), vec3( .84, .87, .92 ), sn ); }` });
+    const sheet = waterMesh(meshWater(), mat, grab, mirror); sheet.name = 'lake'; sheet.frustumCulled = true; group.add(sheet, far.group, stones.group);
+    const last = new THREE.Vector3(), lastC = new THREE.Color(); let snow = -1, wait = 0, first = true;
+    return {
+      waterAt, setHome() { stones.setHome(ctx.home()); around.request(); first = true; hidden = [sheet, stones.group, ...e.terrain.group.children.filter(() => false)]; },
+      update(dt: number, c: any) { mirror.next(); far.update(r, c); wait -= dt; const moved = last.distanceToSquared(c.sunDir) > 1e-5 || Math.abs(lastC.r - c.sun.r) + Math.abs(lastC.b - c.sun.b) + Math.abs(snow - c.snow) > 0.02; if (moved && !around.pending && wait <= 0) { last.copy(c.sunDir); lastC.copy(c.sun); snow = c.snow; around.request(); wait = 0.4; } around.step(r, ctx.scene, [sheet], first ? 6 : 1); if (!around.pending) first = false; },
+      dispose() { far.dispose(); stones.dispose(); sheet.geometry.dispose(); mat.dispose(); grab.dispose(); around.dispose(); mirror.dispose(); tShore.dispose(); },
+    };
+    function flat() { const t = new THREE.DataTexture(new Uint16Array([THREE.DataUtils.toHalfFloat(L), THREE.DataUtils.toHalfFloat(1), 0, 0]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.needsUpdate = true; return t; }
+  }
+  return def;
+}
