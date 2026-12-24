@@ -78,7 +78,7 @@
   {"m":"ceiling_disc","p":[-0.862,0,-1.9],"on":"kitchen"},{"m":"track_light_120","p":[-0.512,0,-0.3],"r":90,"on":"kitchen"},
   {"m":"shower_80x80","p":[4.118,0,-3.7],"on":"bath"},{"m":"toilet_wall","p":[3.338,0,-3.7],"on":"bath"},{"m":"vanity_60","p":[2.62,0,-3.7],"on":"bath"},{"m":"mirror_round_60","p":[2.62,1.2,-3.7],"on":"bath"},{"m":"ceiling_disc","p":[3.4,0,-2.9],"on":"bath"},
   {"m":"towel_hooks","p":[4.038,0,-2.145],"r":180,"on":"bath"},
-  {"m":"plant_hanging","p":[2.56,0,1.898],"on":"bed1"},{"m":"bed_platform_queen","p":[3.73,0,-0.74],"on":"bed1"},{"m":"art_f","p":[3.688,1.4,-2.055],"on":"bed1"},{"m":"rug_120x180","p":[2.95,0,-0.7],"on":"bed1"},{"m":"sconce_a","p":[4.398,1.35,-2.055],"on":"bed1"},
+  {"m":"plant_hanging","p":[4.28,0,1.898],"on":"bed1"},{"m":"bed_platform_queen","p":[3.73,0,-0.74],"on":"bed1"},{"m":"art_f","p":[3.688,1.4,-2.055],"on":"bed1"},{"m":"rug_120x180","p":[2.95,0,-0.7],"on":"bed1"},{"m":"sconce_a","p":[4.398,1.35,-2.055],"on":"bed1"},
   {"m":"sconce_a","p":[3.038,1.35,-2.055],"on":"bed1"},{"m":"armchair_b","p":[4.018,0,1.508],"r":-160,"on":"bed1"},{"m":"ceiling_disc","p":[3.4,0,-0.8],"on":"bed1"},
   {"m":"washer_dryer_stack","p":[8.318,0,-4.49],"on":"laundry"},{"m":"utility_sink_60","p":[7.688,0,-4.49],"on":"laundry"},{"m":"ceiling_disc","p":[7.5,0,-3.55],"on":"laundry"},{"m":"drying_rack_wall","p":[7.8,1.5,-2.545],"r":180,"on":"laundry"},
   {"m":"laundry_basket","p":[7.638,0,-2.85],"on":"laundry"},
