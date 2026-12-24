@@ -3,7 +3,7 @@
  "description": "One container for the day, one for the night, set at a right angle and joined by a small glass hall where you come in and leave your boots. The deck in the corner is sheltered by the house on two sides, the living room and the bedroom both open onto it, and the hall looks across it. One of you can sleep while the other cooks, and two short boxes fit a plot that a long one would not.",
  "sleeps": 2, "order": 30, "cost": [140, 230],
  "palette": { "shell": "#b5802f", "trim": "#1f2021", "wall": {"set":"plaster","tint":"#f4f0e7"}, "floor": {"set":"floor_terrazzo"}, "ceiling": {"set":"plywood_birch"},
-   "item_tints": { "k_": {"a":"#3d5a73","b":"#f2efe8","c":"#1f2021"}, "laundry_": {"a":"#3d5a73","c":"#1f2021"}, "sofa_": {"a":"#c9c5bb","b":"#3d5a73","c":"#c08a35"}, "bed_": {"a":"#e8e6df","b":"#f5f3ec","c":"#3d5a73"}, "wardrobe_": {"a":"#e9e5da"}, "towel": {"c":"#3d5a73"}, "vanity_": {"a":"#3d5a73"}, "sofa_out": {"b":"#e6e2d8","c":"#3d5a73"}, "lounge_chair_out": {"b":"#e6e2d8"} } },
+   "item_tints": { "k_": {"a":"#3d5a73","b":"#f2efe8","c":"#1f2021"}, "laundry_": {"a":"#3d5a73","c":"#1f2021"}, "sofa_": {"a":"#c9c5bb","b":"#3d5a73","c":"#c08a35"}, "bed_": {"a":"#e8e6df","b":"#f5f3ec","c":"#3d5a73"}, "wardrobe_": {"a":"#e9e5da"}, "towel": {"c":"#3d5a73"}, "vanity_": {"a":"#3d5a73"}, "lounge_chair_out": {"b":"#e6e2d8"} } },
  "containers": [ {"id":"A","size":20,"x":-3.6,"z":-5.0,"y":0.45,"dir":"x"}, {"id":"B","size":20,"x":-3.6,"z":-1.1,"y":0.45,"dir":"z"} ],
  "links": [ {"id":"L","x":-2.95,"z":-2.562,"y":0.45,"size":[1.788,1.462]} ],
  "openings": [
