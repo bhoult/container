@@ -11,8 +11,8 @@ self.onmessage = async (e: MessageEvent) => {
       let bytes: Uint8Array = new Uint8Array(m.baked); if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = new Uint8Array(await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
       home.load_light(bytes); self.postMessage({ type: 'loaded', id: m.id });
     } else if (m.type === 'light') {
-      const t = performance.now(); if (!home?.relight(m.sky)) return; const map = home.map(), fire = home.fire_map(), vol = home.volumes();
-      (self as any).postMessage({ type: 'light', id: m.id, map, fire, vol, ms: performance.now() - t }, [map.buffer, fire.buffer, vol.buffer]);
+      const t = performance.now(); if (!home?.relight(m.sky)) return; const map = home.map(), fire = home.fire_map(), vol = home.volumes(), rooms = home.rooms();
+      (self as any).postMessage({ type: 'light', id: m.id, map, fire, vol, rooms, ms: performance.now() - t }, [map.buffer, fire.buffer, vol.buffer]);
     }
   } catch (err) { self.postMessage({ type: 'error', id: m.id, message: String((err as Error).message ?? err) }); }
 };

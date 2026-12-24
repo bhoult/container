@@ -4,10 +4,15 @@
 // Reflections inside a room come from that room's own probe, corrected for the room's box. Direct sun stays three's shadow-mapped light.
 import * as THREE from 'three';
 
-export interface RoomLight { lo: THREE.Vector3; hi: THREE.Vector3; probePos: THREE.Vector3; vol: { value: THREE.Data3DTexture | null }[]; volLo: THREE.Vector3; volSize: THREE.Vector3; volGrid: THREE.Vector3; env: THREE.Texture | null; probeLum: { value: number }; mats: Set<THREE.MeshPhysicalMaterial>; outdoor: boolean }
+export interface RoomLight { lo: THREE.Vector3; hi: THREE.Vector3; probePos: THREE.Vector3; vol: { value: THREE.Data3DTexture | null }[]; volLo: THREE.Vector3; volSize: THREE.Vector3; volGrid: THREE.Vector3; env: THREE.Texture | null; /** mean irradiance in the room now, and when its reflection picture was taken */ probeLum: { value: number }; probeAt: { value: number }; mats: Set<THREE.MeshPhysicalMaterial>; outdoor: boolean;
+  /** how bright the lamps of this room are, 0 to 1 */ lamp: { value: number };
+  /** the room's nearest lamps and fires, for highlights on glossy things (their diffuse light is baked): position and radius, direction and cone cosine (or -2), intensity */ spotP: { value: THREE.Vector4[] }; spotD: { value: THREE.Vector4[] }; spotI: { value: THREE.Vector3[] }; fireN: { value: number } }
+/** Highlights per room. The first `fireN` of them are fires and flicker. */
+export const SPOTS = 6;
 export const shared = {
   lm: { value: null as THREE.Texture | null }, lmFire: { value: null as THREE.Texture | null }, flicker: { value: 1 }, time: { value: 0 },
   wet: { value: 0 }, snow: { value: 0 },
+  /** 1 while the camera is inside a room (smooth) */ indoor: { value: 0 }, /** the outside environment, for the outer faces of panes */ sky: { value: null as THREE.Texture | null },
 };
 type Shader = THREE.WebGLProgramParametersWithUniforms;
 /** Weather's hook into every surface that stands outside (modes 1, 3, 4, furniture of outdoor rooms, window and door frames). Set once, before anything loads: `apply` runs last in the
@@ -18,8 +23,11 @@ let view = 0;
 export function lightView(v: 0 | 1 | 2) { view = v; for (const m of cache.values()) m.needsUpdate = true; }
 const pars = /* glsl */`
 varying vec3 vWp; varying vec2 vLm; varying vec3 vWn;
-uniform sampler2D uLm, uLmFire; uniform float uFlicker, uProbeLum;
+uniform sampler2D uLm, uLmFire; uniform float uFlicker, uProbeLum, uProbeAt;
 uniform highp sampler3D uVolR, uVolG, uVolB; uniform vec3 uVolLo, uVolSize, uVolGrid, uBoxLo, uBoxHi, uProbePos;
+#if LIGHT_MODE == 0 || LIGHT_MODE == 2
+uniform vec4 uSpotP[ SPOTS ], uSpotD[ SPOTS ]; uniform vec3 uSpotI[ SPOTS ]; uniform float uFireN;
+#endif
 #if LIGHT_MODE == 4
 uniform vec4 gRect, gAtlas;
 /** Light on the ground round the house: rgb from its lamps, a the open share of the sky. */
@@ -52,7 +60,15 @@ const maps = /* glsl */`
   #elif LIGHT_MODE == 4
     vec4 lmT = houseGround( vWp.xz ); ambientE = SKY_E( geometryNormal ) * lmT.a + lmT.rgb; specOcc = lmT.a;
   #elif LIGHT_MODE == 2
-    ambientE = volumeLight( vWp, wN ); specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
+    ambientE = volumeLight( vWp, wN );
+    for ( int i = 0; i < int( uFireN ); i ++ ) { vec3 d = uSpotP[ i ].xyz - vWp; ambientE += uSpotI[ i ] * ( uFlicker - 1.0 ) * max( dot( d, wN ), 0.0 ) / pow( dot( d, d ) + 0.05, 1.5 ); } // the volume holds the fire's mean light; this is the flicker
+    #ifdef THROUGH
+      ambientE = mix( ambientE, volumeLight( vWp, - wN ), THROUGH * 0.5 ); // thin cloth and shades: light from behind comes through
+      #if NUM_DIR_LIGHTS > 0 || NUM_SUN_LIGHTS > 0
+        reflectedLight.directDiffuse += saturate( - dot( geometryNormal, directLight.direction ) ) * directLight.color * THROUGH * BRDF_Lambert( material.diffuseContribution );
+      #endif
+    #endif
+    specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
   #else
     ambientE = SKY_E( geometryNormal );
   #endif
@@ -64,10 +80,29 @@ const maps = /* glsl */`
   #else
     #define ROOM_RADIANCE( N, R ) getIBLRadiance( geometryViewDir, N, R )
   #endif
+  specOcc = mix( 1.0, specOcc, smoothstep( 0.1, 0.5, material.roughness ) ); // a sharp reflection does not care how much light falls here
+  #ifdef PANE
+    { vec3 oN = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ); vec3 rO = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix ); vec3 mid = ( uBoxLo + uBoxHi ) * 0.5; vec3 toMid = ( mid - vWp ) / ( uBoxHi - uBoxLo );
+      radiance += dot( oN * abs( oN ), toMid ) < 0.0 ? textureLod( uSkyEnv, rO, 0.0 ).rgb : ROOM_RADIANCE( geometryNormal, material.roughness ); }
+  #else
   radiance += ROOM_RADIANCE( geometryNormal, material.roughness ) * specOcc;
-  #ifdef USE_CLEARCOAT
-    clearcoatRadiance += ROOM_RADIANCE( geometryClearcoatNormal, material.clearcoatRoughness ) * specOcc;
   #endif
+  #ifdef USE_CLEARCOAT
+    clearcoatRadiance += ROOM_RADIANCE( geometryClearcoatNormal, material.clearcoatRoughness );
+  #endif
+#endif
+#if ( LIGHT_MODE == 0 || LIGHT_MODE == 2 ) && defined( RE_IndirectSpecular )
+  if ( material.roughness < 0.8 ) for ( int i = 0; i < SPOTS; i ++ ) { // lamps as glowing balls (nearest point of the ball to the mirror ray)
+    vec3 I = uSpotI[ i ]; if ( I.x <= 0.0 ) continue; if ( i < int( uFireN ) ) I *= uFlicker;
+    vec3 L = ( viewMatrix * vec4( uSpotP[ i ].xyz, 1.0 ) ).xyz - geometryPosition; float d2 = max( dot( L, L ), 0.01 ); float NoL0 = dot( geometryNormal, L ); if ( NoL0 <= 0.0 ) continue;
+    if ( uSpotD[ i ].w > -1.5 ) { float a = dot( normalize( vWp - uSpotP[ i ].xyz ), uSpotD[ i ].xyz ); I *= smoothstep( uSpotD[ i ].w, mix( uSpotD[ i ].w, 1.0, 0.3 ), a ) + 0.012; }
+    float rad = uSpotP[ i ].w; vec3 R = reflect( - geometryViewDir, geometryNormal ); vec3 c = dot( L, R ) * R - L; vec3 l = normalize( L + c * saturate( rad / max( length( c ), 1e-4 ) ) );
+    float al = pow2( max( material.roughness, 0.045 ) ), al2 = saturate( al + rad * 0.5 / sqrt( d2 ) ); vec3 E = I / d2 * saturate( dot( geometryNormal, l ) ) * min( specOcc, 1.0 );
+    reflectedLight.directSpecular += E * BRDF_GGX( l, geometryViewDir, geometryNormal, material ) * pow2( al / al2 );
+    #ifdef USE_CLEARCOAT
+      float ac = pow2( max( material.clearcoatRoughness, 0.045 ) ); clearcoatSpecularDirect += E * BRDF_GGX_Clearcoat( l, geometryViewDir, geometryClearcoatNormal, material ) * pow2( ac / saturate( ac + rad * 0.5 / sqrt( d2 ) ) );
+    #endif
+  }
 #endif
 `;
 const roomRadiance = /* glsl */`
@@ -87,32 +122,37 @@ float openSky() {
 vec3 roomRadiance( vec3 viewDir, vec3 normal, float roughness ) {
   vec3 r = reflect( - viewDir, normal ); r = normalize( mix( r, normal, pow4( roughness ) ) ); r = transformDirectionByInverseViewMatrix( r, viewMatrix );
   vec3 k = max( ( uBoxHi - vWp ) / r, ( uBoxLo - vWp ) / r ); float d = min( min( k.x, k.y ), k.z ); vec3 q = vWp + r * max( d, 0.0 ) - uProbePos; q = normalize( mix( q, r, roughness * roughness ) );
-  return textureLod( envMap, envMapRotation * q, roughnessToMip( roughness ) ).rgb * envMapIntensity;
+  return textureLod( envMap, envMapRotation * q, roughnessToMip( roughness ) ).rgb * envMapIntensity * clamp( uProbeLum / uProbeAt, 0.02, 50.0 );
 }
 #endif
 `;
+const none = { P: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4()) }, D: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, -1, 0, -2)) }, I: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) } };
 const cache = new Map<string, THREE.MeshPhysicalMaterial>();
 let blank3: THREE.Data3DTexture | null = null;
 const blank = () => { if (!blank3) { blank3 = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); blank3.type = THREE.HalfFloatType; blank3.unpackAlignment = 1; blank3.needsUpdate = true; } return blank3; };
 /** Give a material this ambient light. Copies are shared per (material, room, mode). `weather`: this part of a room also stands in the rain (window and door frames). */
-export function lit(base: THREE.Material, mode: 0 | 1 | 2 | 3, room?: RoomLight, weather = false): THREE.MeshPhysicalMaterial {
+export function lit(base: THREE.Material, mode: 0 | 1 | 2 | 3, room?: RoomLight, weather = false, extra?: (s: Shader) => void, extraKey = ''): THREE.MeshPhysicalMaterial {
   if (!(base instanceof THREE.MeshStandardMaterial)) return base as THREE.MeshPhysicalMaterial;
-  if (mode === 2 && !room) mode = 3; weather ||= mode === 1 || mode === 3 || !!room?.outdoor; const key = `${base.uuid}|${mode}|${room ? room.probePos.toArray().join() : ''}|${weather}`; const old = cache.get(key); if (old) return old;
-  const m = base.clone() as THREE.MeshPhysicalMaterial; m.userData = { base }; m.shadowSide = THREE.DoubleSide; cache.set(key, m); const inRoom = mode === 0 || mode === 2;
+  if (mode === 2 && !room) mode = 3; weather ||= mode === 1 || mode === 3 || !!room?.outdoor; const key = `${base.uuid}|${mode}|${room ? room.probePos.toArray().join() : ''}|${weather}|${extraKey}`; const old = cache.get(key); if (old) { owner?.add(key); return old; } owner?.add(key);
+  const m = base.clone() as THREE.MeshPhysicalMaterial; m.userData = { ...base.userData, base }; Object.assign(m.defines ??= {}, base.defines); m.shadowSide = THREE.DoubleSide; cache.set(key, m); const inRoom = mode === 0 || mode === 2;
   if (room && inRoom) { room.mats.add(m); m.envMap = room.env; }
-  patch(m, mode, inRoom ? room : undefined, undefined, '', weather); syncMaps(m, base as THREE.MeshPhysicalMaterial); return m;
+  patch(m, mode, inRoom ? room : undefined, extra, extraKey, weather); late.set(m, base as THREE.MeshPhysicalMaterial); return m;
 }
 /** Textures of library materials arrive later; copies follow their original. */
-function syncMaps(m: THREE.MeshPhysicalMaterial, base: THREE.MeshPhysicalMaterial) { late.push([m, base]); }
-const late: [THREE.MeshPhysicalMaterial, THREE.MeshPhysicalMaterial][] = [];
+const late = new Map<THREE.MeshPhysicalMaterial, THREE.MeshPhysicalMaterial>();
 export function refreshMaterials() { for (const [m, b] of late) { let ch = false; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'] as const) if (m[k] !== b[k]) { m[k] = b[k]; ch = true; } if (ch) m.needsUpdate = true; } }
-export function forgetMaterials() { for (const m of cache.values()) m.dispose(); cache.clear(); late.length = 0; }
+/** Each home keeps a list of the copies it uses; a copy is freed when its last home goes. */
+export type Owner = Set<string>; const owners = new Set<Owner>(); let owner: Owner | null = null;
+/** Until the next call, copies made by `lit` belong to `o`. Call again after every await while loading. */
+export function own(o: Owner | null) { owner = o; if (o) owners.add(o); }
+export function forgetMaterials(o: Owner) { owners.delete(o); if (owner === o) owner = null; for (const k of o) { if ([...owners].some(q => q.has(k))) continue; const m = cache.get(k); if (m) { m.dispose(); late.delete(m); cache.delete(k); } } o.clear(); }
 
 export function patch(m: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial, mode: number, room?: RoomLight, extra?: (s: Shader) => void, extraKey = '', weather = mode === 1 || mode >= 3) {
+  const through = mode === 2 ? m.userData.through as number | undefined : 0, pane = mode === 2 && !!m.userData.pane && !room?.outdoor;
   const wx = weather && surface.apply && !m.userData.noWeather;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uLm: shared.lm, uLmFire: shared.lmFire, uFlicker: shared.flicker, uTime: shared.time, uWet: shared.wet, uSnow: shared.snow, uProbeLum: room?.probeLum ?? { value: 1 }, uVolR: room?.vol[0] ?? { value: blank() }, uVolG: room?.vol[1] ?? { value: blank() }, uVolB: room?.vol[2] ?? { value: blank() }, uVolLo: { value: room?.volLo ?? new THREE.Vector3() }, uVolSize: { value: room?.volSize ?? new THREE.Vector3(1, 1, 1) }, uVolGrid: { value: room?.volGrid ?? new THREE.Vector3(1, 1, 1) }, uBoxLo: { value: room?.lo ?? new THREE.Vector3() }, uBoxHi: { value: room?.hi ?? new THREE.Vector3() }, uProbePos: { value: room?.probePos ?? new THREE.Vector3() } });
-    const d = `#define LIGHT_MODE ${mode}\n${room?.outdoor ? '#define ROOM_OPEN\n' : ''}`;
+    Object.assign(s.uniforms, { uLm: shared.lm, uLmFire: shared.lmFire, uFlicker: shared.flicker, uTime: shared.time, uWet: shared.wet, uSnow: shared.snow, uProbeLum: room?.probeLum ?? { value: 1 }, uProbeAt: room?.probeAt ?? { value: 1 }, uVolR: room?.vol[0] ?? { value: blank() }, uVolG: room?.vol[1] ?? { value: blank() }, uVolB: room?.vol[2] ?? { value: blank() }, uVolLo: { value: room?.volLo ?? new THREE.Vector3() }, uVolSize: { value: room?.volSize ?? new THREE.Vector3(1, 1, 1) }, uVolGrid: { value: room?.volGrid ?? new THREE.Vector3(1, 1, 1) }, uBoxLo: { value: room?.lo ?? new THREE.Vector3() }, uBoxHi: { value: room?.hi ?? new THREE.Vector3() }, uProbePos: { value: room?.probePos ?? new THREE.Vector3() }, uSkyEnv: shared.sky, uSpotP: room?.spotP ?? none.P, uSpotD: room?.spotD ?? none.D, uSpotI: room?.spotI ?? none.I, uFireN: room?.fireN ?? { value: 0 } });
+    const d = `#define LIGHT_MODE ${mode}\n#define SPOTS ${SPOTS}\n${room?.outdoor ? '#define ROOM_OPEN\n' : ''}${through ? `#define THROUGH ${through.toFixed(2)}\n` : ''}${pane ? '#define PANE\nuniform samplerCube uSkyEnv;\n' : ''}`;
     s.vertexShader = d + s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec2 vLm; varying vec3 vWn;\n#if LIGHT_MODE < 2\nattribute vec2 lmuv;\n#endif')
       .replace('#include <fog_vertex>', /* glsl */`#include <fog_vertex>
         vec4 wp4 = vec4( transformed, 1.0 ); vec3 wn3 = objectNormal;
@@ -127,7 +167,7 @@ export function patch(m: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
     extra?.(s); if (wx) surface.apply!(s, mode, m);
     if (view) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${view === 1 ? 'iblIrradiance * RECIPROCAL_PI * 0.8' : 'reflectedLight.indirectSpecular'};\n#include <opaque_fragment>`);
   };
-  const pk = `lit${mode}${room?.outdoor ? 'o' : ''}${extraKey}${wx ? '|' + surface.key : ''}`; m.customProgramCacheKey = () => pk + (view || '');
+  const pk = `lit${mode}${room?.outdoor ? 'o' : ''}${pane ? 'p' : ''}${through || ''}${extraKey}${wx ? '|' + surface.key : ''}`; m.customProgramCacheKey = () => pk + (view || '');
 }
 
 /** Material for the ground: a library set, with the house's contact shadow and lamplight from the baked ground patch. Terrain may extend it through `extra`. */
