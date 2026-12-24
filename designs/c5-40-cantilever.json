@@ -15,8 +15,8 @@
   {"id":"E","size":40,"x":-2.462,"z":-4.0,"y":3.346,"dir":"z","color":"#e9e6df"}
  ],
  "openings": [
-  {"c":"A","side":"south","type":"door","span":[-5.35,-4.4],"head":2.15,"entry":true},
-  {"c":"A","side":"south","type":"window","span":[-3.9,-3.1],"sill":0.9,"head":2.15},
+  {"c":"A","side":"south","type":"door","span":[-4.15,-3.2],"head":2.15,"entry":true},
+  {"c":"A","side":"south","type":"window","span":[-5.75,-5.05],"sill":0.35,"head":2.15},
   {"c":"A","side":"south","type":"slider","span":[-2.4,1.0],"head":2.3,"panes":4},
   {"c":"A","side":"south","type":"slider","span":[1.6,5.4],"head":2.3,"panes":4},
   {"c":"A","side":"east","type":"glass","span":[1.6,3.3],"head":2.3,"panes":2},
@@ -82,8 +82,8 @@
   {"id":"terrace","name":"Shaded terrace","type":"deck","c":"A","rect":[-5.9,3.657,6.096,8.157],"outdoor":true}
  ],
  "items": [
-  {"m":"mudroom_120","p":[-3.98,0,1.319],"on":"entry"},{"m":"doormat","p":[-4.87,0,3.2],"r":180,"on":"entry"},{"m":"shoe_rack","p":[-5.836,0,3.05],"r":90,"on":"entry"},{"m":"mirror_arch","p":[-5.996,1.0,1.7],"r":90,"on":"entry"},
-  {"m":"ceiling_disc","p":[-4.4,0,2.44],"on":"entry"},{"m":"coat_hooks","p":[-2.795,1.1,3.0],"r":-90,"on":"entry"},{"m":"umbrella_stand","p":[-5.8,0,2.45],"on":"entry"},
+  {"m":"mudroom_120","p":[-3.98,0,1.319],"on":"entry"},{"m":"doormat","p":[-3.68,0,3.2],"r":180,"on":"entry"},{"m":"shoe_rack","p":[-5.836,0,3.05],"r":90,"on":"entry"},{"m":"mirror_arch","p":[-5.996,1.0,1.7],"r":90,"on":"entry"},
+  {"m":"ceiling_disc","p":[-4.4,0,2.44],"on":"entry"},{"m":"coat_hooks","p":[-2.795,1.1,2.98],"r":-90,"on":"entry"},{"m":"umbrella_stand","p":[-5.8,0,2.45],"on":"entry"},
   {"m":"stair_spiral_140","p":[-4.03,0,0.37],"r":-90,"on":"stair"},{"m":"art_d","p":[-5.996,1.15,0],"r":90,"on":"stair"},{"m":"ceiling_disc","p":[-5.35,0,-0.4],"on":"stair"},
   {"m":"toilet_wall","p":[-5.58,0,-3.557],"on":"laundry"},{"m":"vanity_60","p":[-4.88,0,-3.557],"on":"laundry"},{"m":"mirror_round_60","p":[-4.88,1.2,-3.557],"on":"laundry"},{"m":"utility_sink_60","p":[-3.98,0,-3.547],"on":"laundry"},
   {"m":"washer_dryer_stack","p":[-3.2,0,-3.547],"on":"laundry"},{"m":"ceiling_disc","p":[-4.6,0,-2.3],"on":"laundry"},{"m":"towel_hooks","p":[-4.6,0,-1.319],"r":180,"on":"laundry"},{"m":"drying_rack_wall","p":[-3.6,1.5,-1.319],"r":180,"on":"laundry"},
@@ -117,11 +117,11 @@
   {"m":"bed_king","p":[-3.669,0,5.75],"r":90,"on":"bed1"},{"m":"nightstand_b","p":[-4.56,0,4.38],"r":90,"on":"bed1"},{"m":"nightstand_b","p":[-4.56,0,7.12],"r":90,"on":"bed1"},{"m":"table_lamp_b","p":[-4.58,0.5,4.38],"r":90,"on":"bed1"},
   {"m":"table_lamp_b","p":[-4.58,0.5,7.12],"r":90,"on":"bed1"},{"m":"rug_200x300","p":[-3.1,0,5.75],"on":"bed1"},{"m":"bath_freestanding_160","p":[-1.15,0,7.35],"on":"bed1"},{"m":"bath_stool","p":[-2.2,0,7.55],"on":"bed1"},
   {"m":"bath_mat","p":[-1.15,0,6.65],"on":"bed1"},{"m":"wardrobe_100","p":[-0.68,0,3.645],"on":"bed1"},{"m":"armchair_b","p":[-0.85,0,5.35],"r":-110,"on":"bed1"},{"m":"ceiling_disc","p":[-3.4,0,5.6],"on":"bed1"},{"m":"ceiling_disc","p":[-1.2,0,5.6],"on":"bed1"},
-  {"m":"art_c","p":[-4.2,1.3,3.645],"on":"bed1"},{"m":"towel_stack","p":[-2.2,0.45,7.55],"on":"bed1"},{"m":"floor_lamp_a","p":[-0.42,0,6.45],"on":"bed1"},
+  {"m":"art_c","p":[-4.2,1.3,3.645],"on":"bed1"},{"m":"plant_mid_a","p":[-4.5,0,7.72],"on":"bed1"},{"m":"towel_stack","p":[-2.2,0.45,7.55],"on":"bed1"},{"m":"floor_lamp_a","p":[-0.42,0,6.45],"on":"bed1"},
   {"m":"sofa_out_200","p":[3.2,0,-3.0],"on":"roofdeck"},{"m":"coffee_table_out","p":[3.2,0,-1.95],"on":"roofdeck"},{"m":"lounge_chair_out","p":[4.9,0,-2.3],"r":-60,"on":"roofdeck"},{"m":"sun_lounger","p":[1.3,0,2.2],"r":180,"on":"roofdeck"},
   {"m":"planter_long_120","p":[5.55,0,0.2],"r":-90,"on":"roofdeck"},{"m":"planter_long_120","p":[5.55,0,1.7],"r":-90,"on":"roofdeck"},{"m":"planter_square","p":[0.5,0,-3.2],"on":"roofdeck"},
-  {"m":"dining_set_out","p":[-3.2,0,5.9],"r":90,"on":"terrace"},{"m":"sofa_out_200","p":[2.6,0,7.3],"r":180,"on":"terrace"},{"m":"coffee_table_out","p":[2.6,0,6.2],"on":"terrace"},{"m":"lounge_chair_out","p":[1.0,0,6.2],"r":90,"on":"terrace"},
-  {"m":"lounge_chair_out","p":[4.2,0,6.2],"r":-90,"on":"terrace"},{"m":"planter_square","p":[5.6,0,4.2],"on":"terrace"},{"m":"doormat","p":[-4.87,0,4.007],"on":"terrace"},{"m":"light_wall_out","p":[-5.65,1.7,3.657],"on":"terrace"},
+  {"m":"dining_set_out","p":[-1.28,0,6.1],"r":90,"on":"terrace"},{"m":"sofa_out_200","p":[2.6,0,7.3],"r":180,"on":"terrace"},{"m":"coffee_table_out","p":[2.6,0,6.2],"on":"terrace"},{"m":"lounge_chair_out","p":[1.0,0,6.2],"r":90,"on":"terrace"},
+  {"m":"lounge_chair_out","p":[4.2,0,6.2],"r":-90,"on":"terrace"},{"m":"planter_square","p":[5.6,0,4.2],"on":"terrace"},{"m":"doormat","p":[-3.68,0,4.007],"on":"terrace"},{"m":"light_wall_out","p":[-4.42,1.7,3.657],"on":"terrace"},
   {"m":"heat_pump","p":[-3.2,0,-4.257],"r":180,"on":"ground"},{"m":"firewood_stack_200","p":[6.576,0,-2.3],"r":90,"on":"ground"},{"m":"mailbox","p":[-7.4,0,8.6],"on":"ground"},{"m":"stepping_stones","p":[-7.2,0,6.3],"r":90,"on":"ground"},
   {"m":"bike","p":[-6.6,0,-0.5],"r":90,"on":"ground"}
  ],
