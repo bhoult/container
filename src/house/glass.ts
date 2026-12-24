@@ -30,7 +30,7 @@ export class Veil {
   }
   /** `evening` 0 by day, 1 when lamps carry the rooms; `room` and `view` mean radiance of the lit rooms and of the land. */
   shine(room: number, view: number, evening: number, indoor: number) { const k = 1 + (Math.min(2.6, Math.max(1, 1.5 * view / Math.max(room, 1e-6))) - 1) * evening; this.gain.value.setRGB(1 + (k - 1) * 1.12, k, 1 + (k - 1) * 0.72); this.mesh.visible ||= indoor < 0.99 && k > 1.01; this.glow.visible = indoor < 0.99 && k > 1.01; }
-  /** `inside` and `outside`: mean radiance of the room and of the view. The view may stay `ratio` times brighter than the room, but is never dimmed by more than about 1.3 stops. */
-  update(inside: number, outside: number, indoor: number, ratio = 5) { this.keep.value += (Math.min(1, Math.max(0.4, ratio * inside / Math.max(outside, 1e-5))) - this.keep.value) * 0.2; this.mesh.visible = indoor > 0.01 && this.keep.value < 0.99; }
+  /** `inside` and `outside`: mean radiance of the room and of the view. The view may stay `ratio` times brighter than the room, but is never dimmed by more than about 1.3 stops. `k`: share of the way to go in this frame; slowly, or the windows flicker when the camera goes through a door from a dark room to a bright one. */
+  update(inside: number, outside: number, indoor: number, k: number, ratio = 5) { this.keep.value += (Math.min(1, Math.max(0.4, ratio * inside / Math.max(outside, 1e-5))) - this.keep.value) * k; this.mesh.visible = indoor > 0.01 && this.keep.value < 0.99; }
   dispose() { for (const m of [this.mesh, this.glow]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
 }
