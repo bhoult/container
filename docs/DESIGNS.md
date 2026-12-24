@@ -36,7 +36,7 @@ One JSON file per home in `designs/`. The exact schema, with a comment on every 
 - **flues**: place only the stove. Pipe, ceiling collar and cowl are added up to 0.7 m above whatever roof is over it. Do not place `flue_1m` or `flue_cowl` yourself.
 - **Upstairs, roof decks and anything under a bridge**: always give items `on: "<room id>"`; the position alone finds the first room in the list that holds it.
 - **rooms**: `ceiling_style` (`battens`, `slats`, `beams`); `panels`: `[{"side":"north","span":[0,2.4],"y":[0.91,1.45],"set":"tile_zellige","tint":"#dfe6e0"}]` for tiled upstands, panelling or a stone wall behind the stove; an `accent` with `"set": "corrugated"` leaves the container's steel showing (`tint` for its paint).
-- **containers**: behind closed cargo doors (`doors` without `doors_open`) the finished wall stands 0.20 m inside the box, not 0.10, clear of the door frame. `skirt` closes the gap to the ground (a texture set or `slats`); `clad` takes `boards`: `vertical`, `horizontal` or `flat`.
+- **containers**: behind closed cargo doors (`doors` without `doors_open`) the finished wall stands 0.20 m inside the box, not 0.10, clear of the door frame. Open cargo doors (`doors_open`) fold back flat along both long sides and cover them from 0.03 to 1.23 m from that end: keep openings, decks' rails and lamps out of that stretch. `skirt` closes the gap to the ground (a texture set or `slats`); `clad` takes `boards`: `vertical`, `horizontal` or `flat`.
 - **palette.skirting**: `board`, `shadow` or `none`.
 
 ## Cost
