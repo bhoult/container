@@ -20,6 +20,7 @@ export function libMaterial(set: string, tint?: string): THREE.MeshPhysicalMater
   if (!s) { if (!missing.has(set)) { missing.add(set); console.warn(`library: no texture set "${set}"`); } m.color.set(tint || '#b0a898'); return m; }
   const col = tint ? new THREE.Color(tint) : s.color ? new THREE.Color(s.color) : new THREE.Color(1, 1, 1);
   if (!s.maps.color && !tint && !s.color) col.setRGB(...s.avg); m.color.copy(col);
+  if (tint && s.tintable && s.maps.color) { const [r, g, b] = s.avg; m.color.setRGB(col.r / Math.max(r, 0.05), col.g / Math.max(g, 0.05), col.b / Math.max(b, 0.05)); } // the map only varies the tint: on average the surface has exactly the design's colour (may exceed 1; lighting.ts caps the product)
   m.roughness = s.maps.orm ? 1 : s.rough; m.metalness = s.maps.orm ? 1 : s.metal; if (s.normalScale) m.normalScale.setScalar(s.normalScale);
   if (s.sheen) { m.sheen = s.sheen; m.sheenRoughness = 0.6; m.sheenColor.copy(col).lerp(new THREE.Color(1, 1, 1), 0.5); } if (s.clearcoat) { m.clearcoat = s.clearcoat; m.clearcoatRoughness = 0.15; }
   const mat = m; const put = (file: string, f: (t: THREE.Texture) => void) => { pending.push(loadKTX2(`textures/${set}/${file}.ktx2`).then(t0 => { let t = t0; if (s.size_m !== 1) { t = t0.clone(); t.repeat.setScalar(1 / s.size_m); t.needsUpdate = true; } f(t); mat.needsUpdate = true; })); };

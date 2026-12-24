@@ -122,7 +122,7 @@ export function patch(m: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
         #if LIGHT_MODE < 2
           vLm = lmuv;
         #endif`);
-    s.fragmentShader = d + s.fragmentShader.replace('#include <common>', '#include <common>\n' + pars).replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>\n' + roomRadiance).replace('#include <lights_fragment_maps>', maps);
+    s.fragmentShader = d + s.fragmentShader.replace('#include <common>', '#include <common>\n' + pars).replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>\n' + roomRadiance).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = min( diffuseColor.rgb, vec3( 0.9 ) );').replace('#include <lights_fragment_maps>', maps);
     extra?.(s); if (wx) surface.apply!(s, mode, m);
     if (view) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${view === 1 ? 'iblIrradiance * RECIPROCAL_PI * 0.8' : 'reflectedLight.indirectSpecular'};\n#include <opaque_fragment>`);
   };

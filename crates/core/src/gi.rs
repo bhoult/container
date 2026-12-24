@@ -7,6 +7,8 @@ use crate::{bvh::Bvh, house::*, mesh::Chart};
 use glam::Vec3;
 use std::f32::consts::PI;
 
+/// Raise when the baker's results change, so that old light files are made again.
+pub const VERSION: u32 = 2;
 pub const TEXEL: usize = 15; // sky[6], sky colour[3], lamps[3], fire[3]
 pub const PROBE: usize = 51; // sky[6] x sh[4], sky colour[3], lamps rgb x sh[4], fire rgb x sh[4]
 const LUX: f32 = 1.0 / 15000.0;

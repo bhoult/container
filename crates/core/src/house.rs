@@ -18,7 +18,8 @@ pub struct SetInfo { pub avg: [f32; 3], pub tintable: bool }
 pub struct Library { pub sets: HashMap<String, SetInfo>, pub models: HashMap<String, ModelInfo>, pub planned: std::collections::HashSet<String> } // planned: model names that are promised (docs/MODELS.md), for the checker
 impl Library {
     pub fn parse(sets: &str, models: &str) -> Result<Library, String> { Ok(Library { sets: serde_json::from_str(sets).map_err(|e| format!("textures index: {e}"))?, models: serde_json::from_str(models).map_err(|e| format!("models index: {e}"))?, ..Default::default() }) }
-    pub fn albedo(&self, f: &Finish) -> Vec3 { let base = self.sets.get(&f.set).map_or(Vec3::splat(0.55), |s| Vec3::from(s.avg)); match &f.tint { Some(t) => base * hex(t) / if self.sets.get(&f.set).is_some_and(|s| s.tintable) { 1.0 } else { 1.0 }, None => base }.min(Vec3::splat(0.85)) }
+    /// Average diffuse colour (linear). A tinted surface averages exactly the design's tint, as in src/engine/library.ts.
+    pub fn albedo(&self, f: &Finish) -> Vec3 { let set = self.sets.get(&f.set); let base = set.map_or(Vec3::splat(0.55), |s| Vec3::from(s.avg)); match &f.tint { Some(t) if set.is_none_or(|s| s.tintable) => hex(t), Some(t) => base * hex(t), None => base }.min(Vec3::splat(0.85)) }
 }
 pub fn hex(h: &str) -> Vec3 { let v = u32::from_str_radix(h.trim_start_matches('#'), 16).unwrap_or(0x999999); let f = |s: u32| { let c = (v >> s & 255) as f32 / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) } }; Vec3::new(f(16), f(8), f(0)) }
 
