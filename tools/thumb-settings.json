@@ -15,7 +15,10 @@
   "c3-40-tee": "meadow winter sun golden",
   "c4-20-hamlet": "lake summer sun dusk",
   "c4-40-family": "forest summer sun golden",
-  "c4-mixed-ridge": "desert summer sun golden"
+  "c4-mixed-ridge": "desert summer sun golden",
+  "c5-20-retreat": "forest winter sun golden",
+  "c5-40-cantilever": "creek summer sun golden",
+  "c5-court": "desert summer sun morning"
  },
  "everywhere": {
   "forest-summer": "sun morning",
