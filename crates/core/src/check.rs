@@ -54,7 +54,7 @@ pub fn check(design: &Design, lib: &Library) -> Vec<String> {
     let mut own = design.clone(); clip_partitions(&mut own);
     let mut levels: Vec<f32> = own.containers.iter().map(|c| c.y).collect(); levels.sort_by(f32::total_cmp); levels.dedup_by(|a, b| (*a - *b).abs() < 0.1);
     let mut k = Ck { d: &own, lib, levels, walls: vec![], bodies: vec![], out }; k.make_walls(); k.make_bodies();
-    k.containers(); k.openings(); k.tiling(); k.contents(); k.collisions(); k.doors(); k.leaves(); k.embers(); k.clearances(); k.walk(); k.outside(); k.out
+    k.containers(); k.openings(); k.tiling(); k.contents(); k.collisions(); k.doors(); k.leaves(); k.embers(); k.footing(); k.clearances(); k.walk(); k.outside(); k.out
 }
 
 fn names(d: &Design, lib: &Library, out: &mut Vec<String>) {
@@ -197,6 +197,23 @@ impl<'a> Ck<'a> {
             if let Some((p, n)) = worst { msg.push(format!("{} lies {:.0} cm under {n}: embers fall there, keep rugs off the hearth", r.name(), p * 100.0)); } }
         for m in msg { self.say(m); }
     }
+    /// Things outdoors stand on one level, the deck under them or the ground: not sunk in a deck, not in the air beside it, not across its edge, not in its steps.
+    fn footing(&mut self) {
+        let d = self.d; let mut msg = vec![]; let built = |p: Vec2| d.containers.iter().any(|c| p.x > c.x + 0.02 && p.x < c.x1() - 0.02 && p.y > c.z + 0.02 && p.y < c.z1() - 0.02);
+        // the highest deck at a point that something standing at `y` can belong to, else the ground; a balcony far above does not count
+        let level = |p: Vec2, y: f32| d.decks.iter().filter(|k| k.y < y + 1.2 && p.x > k.rect[0] - 0.03 && p.x < k.rect[2] + 0.03 && p.y > k.rect[1] - 0.03 && p.y < k.rect[3] + 0.03).map(|k| k.y).fold(0.0, f32::max);
+        for b in self.bodies.iter().filter(|b| b.room.and_then(|r| d.rooms.get(r)).is_none_or(|r| r.outdoor) && !b.is(&["steps_", "stair_", "ramp"])) {
+            let base = item_floor(d, b.it) + if b.info.anchor == "floor" { b.it.p[1] } else { 0.0 }; let at = Vec2::new(b.it.p[0], b.it.p[2]); let under = level(at, base); let on = b.it.on.as_deref().map_or(String::new(), |o| format!(" (\"on\" is \"{o}\", whose floor is at {:.2})", item_floor(d, b.it)));
+            if b.info.anchor != "floor" { let h = base + b.it.p[1] - under; if base < under - 0.05 && h < 1.5 && b.it.on.as_deref() != Some("ground") { msg.push(format!("{} hangs {h:.2} m above the deck under it{on}", b.name())); } continue; }
+            if base < under - 0.05 { msg.push(format!("{} is sunk {:.2} m into the deck under it{on}", b.name(), under - base)); continue; }
+            let o = b.obb(); let held = self.bodies.iter().any(|t| !std::ptr::eq(t, b) && t.obb().holds(o.c, 0.0) && t.y[0] < b.y[0] - 0.05 && t.y[1] > b.y[0] - 0.06);
+            if base > under + 0.05 { if !held && !built(at) { msg.push(format!("{} is {:.2} m in the air{on}", b.name(), base - under)); } continue; } if held { continue; }
+            if base < 0.05 && b.y[1] < 0.15 || b.is(&["string_pole"]) { continue; } // flat stones and thin masts may stand there
+            let h = (o.half - Vec2::splat(0.06)).max(Vec2::splat(0.01)); if let Some(l) = [(1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0)].iter().map(|(s, t)| o.c + o.ax[0] * h.x * *s + o.ax[1] * h.y * *t).filter(|p| !built(*p)).map(|p| level(p, base)).find(|l| (l - base).abs() > 0.05) { msg.push(format!("{} stands across two levels: {base:.2} and {l:.2}", b.name())); continue; }
+            for k in d.decks.iter().filter(|k| !k.on_roof && base < k.y - 0.05 && k.y < base + 1.2) { let go = 0.3 * ((k.y / 0.185).ceil() - 1.0).max(0.0); let r = k.rect; let deep = k.steps.iter().map(|s| { let z = match s { Side::North => [r[0], r[1] - go, r[2], r[1]], Side::South => [r[0], r[3], r[2], r[3] + go], Side::West => [r[0] - go, r[1], r[0], r[3]], Side::East => [r[2], r[1], r[2] + go, r[3]] }; if go > 0.0 { o.overlap(&Obb::rect(z)) } else { 0.0 } }).fold(0.0, f32::max); if deep > if b.is(&["firepit"]) { 0.35 } else { 0.05 } { msg.push(format!("{} stands {deep:.2} m in the steps of the deck", b.name())); break; } }
+        }
+        for m in msg { self.say(m); }
+    }
     /// How far one can go from a side of a body before something is in the way (up to `max`), and what that is.
     fn free(&self, b: &Body, a: usize, s: f32, max: f32, part: f32) -> (f32, String) { self.free_at(b, a, s, max, part, 0.0) }
     /// The same for a part of the side whose middle is `off` metres along it.
@@ -310,5 +327,13 @@ mod tests {
     #[test] fn finds_a_bed_cut_off_in_its_room() { let bed = r#"{"m":"bed_queen","p":[-4.9,0,-0.15],"r":90}"#; assert!(!has(&run(bed), "bed_queen at (-4.90, -0.15) in room bed"), "free"); assert!(has(&run(&format!(r#"{bed},{{"m":"sofa_200","p":[-3.1,0,0],"r":90}}"#)), "bed_queen at (-4.90, -0.15) in room bed"), "a sofa across the room");
         let wall = |z: f32| { let h = HOME.replace(r#"{"type":"door","span":[0.2,1.0]}]}"#, &format!(r#"{{"type":"door","span":[0.2,1.0]}}]}},{{"c":"A","from":[-3.0,-1.219],"to":[-3.0,{z}]}}"#)).replace("ITEMS", bed); has(&check(&Design::parse(&h).unwrap(), &lib()), "in room bed is only") }; assert!(!wall(0.3) && wall(0.75), "a head wall that leaves too little room to walk round its end"); }
     #[test] fn finds_a_rug_under_a_stove() { let at = |x: f32| run(&format!(r#"{{"m":"stove_x","p":[3,0,0]}},{{"m":"rug_160x230","p":[{x},0,0.2],"r":90}}"#)); assert!(has(&at(3.5), "under stove_x") && !has(&at(4.6), "under stove_x")); }
+    #[test] fn finds_things_sunk_in_a_deck() {
+        // a deck 0.6 up along the south side, x -3..3, z 1.219..3, with steps down to the south
+        let put = |m: &str, x: f32, y: f32, z: f32, on: &str| { let h = HOME.replace("ITEMS", &format!(r#"{{"m":"{m}","p":[{x},{y},{z}]{on}}}"#)).replace(r#""partitions""#, r#""decks":[{"rect":[-3,1.219,3,3],"y":0.6,"steps":["south"]}],"partitions""#).replace(r#"{"id":"living""#, r#"{"id":"yard","name":"","type":"deck","c":"A","rect":[-3,1.219,3,9],"outdoor":true},{"id":"living""#); check(&Design::parse(&h).unwrap(), &lib()) }; let at = |x: f32, y: f32, z: f32, on: &str| put("sofa_200", x, y, z, on);
+        let (yard, ground) = (r#","on":"yard""#, r#","on":"ground""#); let bad = |v: &[String]| ["sunk", "in the air", "across two levels", "in the steps"].iter().filter(|s| has(v, s)).map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(bad(&at(0.0, 0.0, 2.1, yard)), ["sunk"], "the middle of the yard lies beside the deck, so its floor is the ground"); assert!(bad(&at(0.0, 0.6, 2.1, yard)).is_empty()); assert_eq!(bad(&at(0.0, 0.6, 3.0, yard)), ["across two levels"]); assert_eq!(bad(&at(0.0, 0.6, 6.0, yard)), ["in the air"]);
+        assert_eq!(bad(&at(0.0, 0.0, 2.1, ground)), ["sunk"]); assert_eq!(bad(&at(0.0, 0.0, 3.9, ground)), ["in the steps"]); assert!(bad(&at(0.0, 0.0, 6.0, ground)).is_empty());
+        assert!(has(&put("picture_x", 0.0, 1.75, 1.23, yard), "hangs 1.15 m above the deck") && !has(&put("picture_x", 0.0, 2.35, 1.23, yard), "above the deck"));
+    }
     #[test] fn survives_nonsense() { for (a, b) in [("\"size\":40", "\"size\":7"), ("\"c\":\"A\"", "\"c\":\"Z\""), ("[-2,-1.219,6.096,1.219]", "[9,9,-9,-9]"), ("\"to\":[-2,1.219]", "\"to\":[3,1.219]"), ("0.2,1.0", "9,-9"), ("\"x\":-6.096", "\"x\":1e30"), ("\"head\":2.15", "\"head\":-4")] { check(&Design::parse(&HOME.replace("ITEMS", r#"{"m":"nope","p":[0,0,0]},{"m":"bed_queen","p":[0,0,99],"s":[0,-1,0],"on":"moon"}"#).replace(a, b)).unwrap(), &lib()); } }
 }
