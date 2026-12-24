@@ -10,6 +10,13 @@ export function glassMaterial(name: string, window: boolean): THREE.MeshPhysical
   m.defines = { ...m.defines, AIR_PREMULTIPLIED: '' }; m.userData = { glass: true, pane: window, through: frost ? 0.9 : undefined, noWeather: true }; return m; // ior 1.8 stands for the two panes of double glazing
 }
 
+/** Drops left on a shower screen; they melt into the glass with distance. */
+export const drops = (s: THREE.WebGLProgramParametersWithUniforms) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+  { vec2 q = vec2( vWp.x + vWp.z, vWp.y ), dn = vec2( 0.0 ); float far = length( fwidth( q ) );
+    for ( int k = 0; k < 2; k ++ ) { float f = k == 0 ? 62.0 : 118.0; vec2 g = q * f, id = floor( g ), h = fract( sin( vec2( dot( id, vec2( 127.1, 311.7 ) ), dot( id, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); float clump = 0.5 + 0.5 * sin( id.x * 0.11 * float( 2 - k ) + sin( id.y * 0.07 ) * 3.0 );
+      if ( h.x > 0.62 + 0.3 * clump ) { vec2 c = fract( g ) - 0.5 - ( h.yx - 0.5 ) * 0.4; c.y *= 0.8; float r = 0.10 + 0.2 * h.y, d = length( c ) / r; if ( d < 1.0 ) dn += c / r * smoothstep( 1.0, 0.75, d ) * smoothstep( 0.7, 0.25, far * f ); } }
+    vec3 up = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; normal = normalize( normal + normalize( cross( up, normal ) + 1e-4 ) * dn.x * 1.1 + up * dn.y * 1.1 ); diffuseColor.a = min( diffuseColor.a + dot( dn, dn ) * 0.10, 1.0 ); }`); };
+
 /** What is seen through the openings from inside is dimmed, like the second exposure in an architectural photograph. `keep` is the share let through. It fades out as the camera leaves the house. */
 export class Veil {
   mesh: THREE.Mesh; keep = { value: 1 };

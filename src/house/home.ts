@@ -12,7 +12,7 @@ import { poolMaterial } from '../world/water';
 import { flames, flicker, smoke, sparks, type FireLevel } from './fire';
 import { batch, shadowMesh, type Piece } from './batch';
 import { Glow, area, kelvin, LUX } from './glow';
-import { glassMaterial, Veil } from './glass';
+import { drops, glassMaterial, Veil } from './glass';
 import { Mirrors } from './mirror';
 import type { HomeInfo, ItemInfo } from './types';
 import type { SkyLight } from '../world/sky';
@@ -72,9 +72,16 @@ export class Home {
     for (const p of this.info.parts) {
       const g = new THREE.BufferGeometry(); this.disposables.push(g); for (const [k, a] of Object.entries(attr)) g.setAttribute(k, a); const ix = idx.slice(p.i, p.i + p.ni); for (let i = 0; i < ix.length; i++) ix[i] += p.v; g.setIndex(new THREE.BufferAttribute(ix, 1));
       const box = new THREE.Box3(), q = new THREE.Vector3(); for (let i = p.v; i < p.v + p.nv; i++) box.expandByPoint(q.set(v[i * 10], v[i * 10 + 1], v[i * 10 + 2])); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-      const glass = p.mat.startsWith('glass'); const m = new THREE.Mesh(g, this.material(p.mat, p.tint, p.light, p.room, p.cat === 'window' && !glass)); m.name = `${p.cat}:${p.mat}`; m.userData = { cat: p.cat, room: p.room }; m.castShadow = !glass; m.receiveShadow = !glass; if (glass) m.renderOrder = 5;
+      const glass = p.mat.startsWith('glass'); const two = p.mover >= 0 && p.light === 2 && !glass ? this.twoSides(p, g, v, box) : null; const m = new THREE.Mesh(g, this.material(p.mat, p.tint, p.light, two?.near ?? p.room, p.cat === 'window' && !glass)); m.name = `${p.cat}:${p.mat}`; m.userData = { cat: p.cat, room: p.room }; m.castShadow = !glass; m.receiveShadow = !glass; if (glass) m.renderOrder = 5;
       if (p.mover >= 0) { const mv = this.info.movers[p.mover]; if (mv.kind === 'hinge') m.position.set(-mv.origin[0], -mv.origin[1], -mv.origin[2]); this.movers[p.mover].node.add(m); } else { this.group.add(m); if (!glass) this.walls.push(m); }
+      if (two) { const b = m.clone(); b.geometry = two.g; b.material = this.material(p.mat, p.tint, 2, two.far, false); b.userData = { cat: p.cat, room: two.far }; m.parent!.add(b); this.disposables.push(two.g); }
     } this.poseMovers();
+  }
+  /** A door between two rooms: the faces on one side become a part of their own, so that each side is lit by the room it looks into. */
+  private twoSides(p: HomeInfo['parts'][0], g: THREE.BufferGeometry, v: Float32Array, box: THREE.Box3) {
+    const s = box.getSize(new THREE.Vector3()), k = s.x < s.z ? 0 : 2, c = new THREE.Vector3(...this.info.movers[p.mover].center); const at = (d: number) => { const q = c.clone(); q.setComponent(k, q.getComponent(k) + d); return this.roomAt(q); }; const far = at(0.35), near = at(-0.35); if (far < 0 || near < 0 || far === near) return null;
+    const ix = g.index!.array as Uint32Array, a: number[] = [], b: number[] = []; for (let i = 0; i < ix.length; i += 3) (v[ix[i] * 10 + 3 + k] > 0.5 ? b : a).push(ix[i], ix[i + 1], ix[i + 2]); if (!a.length || !b.length) return null; g.setIndex(new THREE.BufferAttribute(new Uint32Array(a), 1));
+    const f = new THREE.BufferGeometry(); for (const n in g.attributes) f.setAttribute(n, g.attributes[n]); f.setIndex(new THREE.BufferAttribute(new Uint32Array(b), 1)); f.boundingBox = g.boundingBox; f.boundingSphere = g.boundingSphere; return { g: f, near, far };
   }
   private place(it: ItemInfo, index: number, model: THREE.Object3D, meta: any) {
     const o = model.clone(true); applyLibrary(o, it.tint); const holder = new THREE.Group(); holder.name = it.m; holder.add(o); holder.updateMatrixWorld(true); // still at the origin: the meshes' world matrices are relative to the holder
@@ -87,7 +94,7 @@ export class Home {
         if (nm.startsWith('water_')) { n.renderOrder = 4; n.castShadow = false; const w = poolMaterial({ kind: nm.includes('tub') || it.m.includes('tub') ? 'tub' : 'bath', outdoor: !room || room.outdoor, mode, room }); if (room && !room.outdoor) { room.mats.add(w); w.envMap = room.env; } this.disposables.push(w); return w; }
         const key = `item ${nm}`; let g = this.bases.get(key) as THREE.MeshPhysicalMaterial | undefined; if (!g && (g = glassMaterial(nm, false))) this.bases.set(key, g);
         if (g?.userData.mirror) { const use = { value: 0 }; const mm = lit(g, mode, room, { extra: this.mirrors.shader(use), key: `mirror#${this.mirrors.list.length}` }); this.mirrors.add(n, W.clone(), use); return mm; }
-        if (g) { n.castShadow = false; n.renderOrder = 6; return lit(g, mode, room); }
+        if (g) { n.castShadow = false; n.renderOrder = 6; return lit(g, mode, room, /^shower/.test(it.m) && nm === 'glass_clear' ? { extra: drops, key: 'drops' } : {}); }
         if (cloth && /linen|cotton|sheer|voile|curtain/.test(nm)) { still = false; const sheer = /sheer/.test(it.m); if (sheer) n.castShadow = false; return lit(m, mode, room, { through: sheer ? 0.9 : 0.35, key: 'sway', extra: this.sway }); }
         return lit(m, mode, room, nm === 'firebox' ? { darken: 0.35 } : {});
       };

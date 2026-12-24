@@ -95,9 +95,9 @@ const maps = /* glsl */`
   if ( material.roughness < 0.8 ) for ( int i = 0; i < SPOTS; i ++ ) { // lamps as glowing balls (nearest point of the ball to the mirror ray)
     vec3 I = uSpotI[ i ]; if ( I.x <= 0.0 ) continue; if ( i < int( uFireN ) ) I *= uFlicker;
     vec3 L = ( viewMatrix * vec4( uSpotP[ i ].xyz, 1.0 ) ).xyz - geometryPosition; float d2 = max( dot( L, L ), 0.01 ); float NoL0 = dot( geometryNormal, L ); if ( NoL0 <= 0.0 ) continue;
-    if ( uSpotD[ i ].w > -1.5 ) { float a = dot( normalize( vWp - uSpotP[ i ].xyz ), uSpotD[ i ].xyz ); I *= smoothstep( uSpotD[ i ].w, mix( uSpotD[ i ].w, 1.0, 0.3 ), a ) + 0.012; }
+    if ( uSpotD[ i ].w > -1.5 ) { float a = dot( normalize( vWp - uSpotP[ i ].xyz ), uSpotD[ i ].xyz ); I *= smoothstep( uSpotD[ i ].w, mix( uSpotD[ i ].w, 1.0, 0.3 ), a ); }
     float rad = abs( uSpotP[ i ].w ); if ( uSpotP[ i ].w < 0.0 ) I *= smoothstep( 0.12, 0.4, material.roughness ); /* shades and flames are in the room's reflection picture already */ vec3 R = reflect( - geometryViewDir, geometryNormal ); vec3 c = dot( L, R ) * R - L; vec3 l = normalize( L + c * saturate( rad / max( length( c ), 1e-4 ) ) );
-    float al = pow2( max( material.roughness, 0.045 ) ), al2 = saturate( al + rad * 0.5 / sqrt( d2 ) ); vec3 E = I / d2 * saturate( dot( geometryNormal, l ) ) * min( specOcc, 1.0 );
+    I *= mix( min( 1.0, 0.69 * rad * rad / max( lumOf( I ), 1e-6 ) ), 1.0, smoothstep( 0.08, 0.3, material.roughness ) ); /* a mirror image of a lamp is no brighter than the lamp looks (glow.ts) */ float al = pow2( max( material.roughness, 0.045 ) ), al2 = saturate( al + rad * 0.5 / sqrt( d2 ) ); vec3 E = I / d2 * saturate( dot( geometryNormal, l ) ) * min( specOcc, 1.0 );
     reflectedLight.directSpecular += E * BRDF_GGX( l, geometryViewDir, geometryNormal, material ) * pow2( al / al2 );
     #ifdef USE_CLEARCOAT
       float ac = pow2( max( material.clearcoatRoughness, 0.045 ) ); clearcoatSpecularDirect += E * BRDF_GGX_Clearcoat( l, geometryViewDir, geometryClearcoatNormal, material ) * pow2( ac / saturate( ac + rad * 0.5 / sqrt( d2 ) ) );
