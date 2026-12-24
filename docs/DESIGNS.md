@@ -39,5 +39,15 @@ One JSON file per home in `designs/`. The exact schema, with a comment on every 
 - **containers**: behind closed cargo doors (`doors` without `doors_open`) the finished wall stands 0.20 m inside the box, not 0.10, clear of the door frame. `skirt` closes the gap to the ground (a texture set or `slats`); `clad` takes `boards`: `vertical`, `horizontal` or `flat`.
 - **palette.skirting**: `board`, `shadow` or `none`.
 
+## Cost
+`cost` is a rough range for a finished home in thousands of US dollars (2026), built by a contractor on a prepared, level site. It is an order of magnitude for comparing homes, not a quote. The small homes were estimated from quantities in the file, low to high, in thousands:
+- container delivered: 4.5 to 6 (20 ft), 7 to 9 (40 ft), one-trip high cube; foundations, crane and connections 8 to 14, plus 3 to 5 for each further container
+- cutting and steel frames: 0.45 to 0.8 per metre of opening; insulation, linings, floors, inside walls: 1.05 to 1.55 per m2 of floor (13.1 m2 in a 20 ft, 26.8 m2 in a 40 ft)
+- windows and glass doors: 0.8 to 1.25 per m2; deck: 0.22 to 0.38 per m2
+- kitchen with appliances 5 to 8 (compact), 9 to 15 (full), 15 to 26 (island); bathroom 6 to 18; laundry 1.5 to 2.5; stove and flue 3.5 to 6, stone fireplace 10 to 16
+- electricity, water, heat pump 11 to 17 (20 ft) up to 20 to 30 (two 40 ft); solar with battery and water tank 14 to 22; pergola, cladding, roof, glazed link as extras
+- contingency 10 to 15 % on the sum
+Not included: land, permits and design, driveway, well or septic, furniture.
+
 ## What makes a home (every design)
 Kitchen, bathroom, bedroom (a bed that is always a bed or a good murphy bed), living space, laundry (even if it is a combined machine in a cupboard), a **fireplace or stove**, windows that frame something, an entrance with somewhere for coats and shoes, storage, lamps for the evening, an outdoor place to sit. Furnished as if people live there: books, plants, a throw, pans, towels, art, not a showroom.

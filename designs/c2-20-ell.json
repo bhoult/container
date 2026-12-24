@@ -1,7 +1,7 @@
 {
  "id": "c2-20-ell", "name": "The Ell", "tagline": "Two 20 ft containers around a sheltered deck",
  "description": "One container for the day, one for the night, set at a right angle and joined by a small glass hall where you come in and leave your boots. The deck between them is out of the wind and out of sight, and the living room, the hall and the bedroom all open onto it. One of you can sleep while the other cooks, and two short boxes fit a plot that a long one would not.",
- "sleeps": 2, "order": 30, "cost": [120, 180],
+ "sleeps": 2, "order": 30, "cost": [140, 230],
  "palette": { "shell": "#b5802f", "trim": "#1f2021", "wall": {"set":"plaster","tint":"#f4f0e7"}, "floor": {"set":"floor_terrazzo"}, "ceiling": {"set":"plywood_birch"},
    "item_tints": { "k_": {"a":"#3d5a73","b":"#f2efe8","c":"#1f2021"}, "laundry_": {"a":"#3d5a73","c":"#1f2021"}, "sofa_": {"a":"#c9c5bb","b":"#3d5a73","c":"#c08a35"}, "bed_": {"a":"#e8e6df","b":"#f5f3ec","c":"#3d5a73"}, "wardrobe_": {"a":"#e9e5da"}, "towel": {"c":"#3d5a73"}, "vanity_": {"a":"#3d5a73"}, "sofa_out": {"b":"#e6e2d8","c":"#3d5a73"}, "lounge_chair_out": {"b":"#e6e2d8"} } },
  "containers": [ {"id":"A","size":20,"x":-3.6,"z":-5.0,"y":0.45,"dir":"x","doors":"west"}, {"id":"B","size":20,"x":-3.6,"z":-1.1,"y":0.45,"dir":"z"} ],
@@ -39,10 +39,10 @@
   {"m":"laundry_cabinet_70","p":[-3.15,0,-2.662],"r":180},
   {"m":"coat_hooks","p":[-2.46,0.80,-1.20],"r":180,"on":"entry","s":[0.7,1,1]},{"m":"boots","p":[-2.62,0,-1.38],"r":180,"on":"entry"},{"m":"pendant_b","p":[-2.05,0,-1.85],"on":"entry"},{"m":"rug_runner_70x240","p":[-1.70,0,0.25],"s":[0.8,1,0.95]},
   {"m":"table_foldown_90","p":[-0.70,0.30,-2.662],"r":180},{"m":"dining_chair_b","p":[-0.70,0,-3.32]},{"m":"dining_chair_b","p":[-0.02,0,-3.02],"r":-90},{"m":"pendant_a","p":[-0.70,0,-2.98]},
-  {"m":"sofa_160","p":[1.95,0,-3.95],"r":-90},{"m":"rug_160x230","p":[0.80,0,-3.70],"s":[0.95,1,0.85]},{"m":"coffee_table_b","p":[1.20,0,-3.70],"r":90},{"m":"books_stack_b","p":[1.2,0.38,-3.9]},{"m":"floor_lamp_a","p":[2.08,0,-2.93],"r":180},{"m":"plant_mid_b","p":[1.50,0,-4.72]},
-  {"m":"hearth_plate_90","p":[0.45,0,-4.44]},{"m":"stove_small","p":[0.45,0,-4.35]},{"m":"log_basket","p":[-0.02,0,-4.66]},
-  {"m":"plant_mid_b","p":[-1.40,0,-0.85]},{"m":"art_a","p":[-2.11,1.15,-0.25],"r":90},{"m":"ceiling_disc","p":[-1.70,0,0.2]},
-  {"m":"shower_120x80","p":[-2.89,0,-1.0]},{"m":"toilet_wall","p":[-3.5,0,0.22],"r":90},{"m":"vanity_90","p":[-3.5,0.17,1.02],"r":90},{"m":"mirror_rect_90","p":[-3.5,1.10,1.02],"r":90},{"m":"towel_rail","p":[-2.6,0.4,1.512],"r":180},{"m":"bath_mat","p":[-2.70,0,0.14],"s":[0.9,1,1]},{"m":"toilet_roll","p":[-2.2,0.72,0.10],"r":-90},{"m":"ceiling_disc","p":[-2.8,0,0.5]},
+  {"m":"sofa_160","p":[1.95,0,-3.95],"r":-90},{"m":"rug_160x230","p":[0.80,0,-3.70],"s":[0.95,1,0.85]},{"m":"coffee_table_b","p":[1.20,0,-3.55],"r":90,"s":[0.8,1,1]},{"m":"books_stack_b","p":[1.2,0.38,-3.7]},{"m":"floor_lamp_a","p":[2.08,0,-2.93],"r":180},
+  {"m":"hearth_plate_90","p":[0.45,0,-4.44]},{"m":"stove_small","p":[0.45,0,-4.35]},{"m":"log_basket","p":[1.27,0,-4.66]},
+  {"m":"plant_hanging","p":[-1.42,0,-1.86],"on":"entry"},{"m":"art_a","p":[-2.11,1.15,-0.25],"r":90},{"m":"ceiling_disc","p":[-1.70,0,0.2]},
+  {"m":"shower_120x80","p":[-2.89,0,-1.0]},{"m":"toilet_wall","p":[-3.5,0,0.22],"r":90},{"m":"vanity_90","p":[-3.5,0,1.02],"r":90},{"m":"mirror_rect_90","p":[-3.5,1.10,1.02],"r":90},{"m":"towel_rail","p":[-2.6,0.4,1.512],"r":180},{"m":"bath_mat","p":[-2.70,0,0.14],"s":[0.9,1,1]},{"m":"toilet_roll","p":[-2.2,0.72,0.10],"r":-90},{"m":"ceiling_disc","p":[-2.8,0,0.5]},
   {"m":"bed_platform_queen","p":[-2.43,0,4.05],"r":90},{"m":"wardrobe_100","p":[-2.99,0,1.602]},{"m":"sconce_b","p":[-3.5,1.25,3.42],"r":90},{"m":"sconce_b","p":[-3.5,1.25,4.68],"r":90},{"m":"art_d","p":[-3.5,1.35,4.05],"r":90},{"m":"mirror_arch","p":[-2.29,0.85,1.602],"s":[0.6,1,1]},{"m":"ceiling_disc","p":[-2.4,0,2.6]},
   {"m":"sofa_out_200","p":[-0.62,0,0.25],"r":90},{"m":"coffee_table_out","p":[0.35,0,0.25],"r":90},{"m":"lounge_chair_out","p":[1.45,0,0.45],"r":-80},{"m":"dining_set_out_2","p":[2.0,0,-1.35]},{"m":"pots_group","p":[2.75,0,3.1]},{"m":"planter_long_120","p":[-0.3,0,3.15]},{"m":"doormat","p":[0.98,0,-2.25]},{"m":"string_pole","p":[2.95,0,2.0]},{"m":"string_lights_4m","p":[1.0,2.45,0.0],"r":-45},{"m":"lantern_out","p":[1.7,0,3.2]},{"m":"bbq","p":[2.80,0,0.6],"r":-90},
   {"m":"firepit","p":[4.6,0,5.6],"on":"ground"},{"m":"firepit_seats","p":[4.6,0,5.6],"on":"ground"},{"m":"heat_pump","p":[-2.8,0,-5.4],"r":180,"on":"ground"},{"m":"steps_2","p":[-2.95,0,-1.85],"r":-90,"on":"ground"}
