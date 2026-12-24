@@ -1,24 +1,87 @@
-// A photographic sky: background, image-based light (with the ground's colour in its lower half), the sun, and the six-part summary the light solver needs.
+// What the sky gives: the visible dome (two photographic skies blended, clouds that drift, a sun), the environment map for reflections and outdoor light,
+// and the six-part summary the house's light solver needs. Images and their decoding: sky-decode.ts. Timing and choice: atmosphere.ts.
 import * as THREE from 'three';
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { asset } from '../engine-assets';
+import type { Sky } from './sky-decode';
+import { HAZE_PARS, LOW_H, LOW_W, hazeUniforms } from './haze';
 /** The light outside, as the house light solver wants it. sky: radiance of zenith, north, east, south, west, ground. */
 export interface SkyLight { sky: THREE.Color[]; sunDir: THREE.Vector3; sun: THREE.Color; lamps: number; fire: number }
-export interface SkyMeta { name: string; sun: { dir: [number, number, number]; elevation_deg: number; azimuth_deg: number; color: [number, number, number]; lux_rel: number }; exposure_hint?: number; bg_scale?: number }
-export interface SkyData { meta: SkyMeta; w: number; h: number; px: Float32Array }
-const cache = new Map<string, Promise<SkyData>>();
-export function loadSky(name: string): Promise<SkyData> {
-  let p = cache.get(name); if (p) return p; p = (async () => { const [meta, t] = await Promise.all([fetch(asset(`sky/${name}/meta.json`)).then(r => r.json()), new HDRLoader().setDataType(THREE.FloatType).loadAsync(asset(`sky/${name}/env.hdr`))]); return { meta, w: t.image.width, h: t.image.height, px: t.image.data as unknown as Float32Array }; })(); cache.set(name, p); return p;
+
+/** Bearing of a direction, radians clockwise from north (-Z). */
+export const bearing = (x: number, z: number) => Math.atan2(x, -z);
+export const fromBearing = (az: number, el: number, out = new THREE.Vector3()) => out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+/** Turn (about Y) that brings a sky's own sun to a bearing. */
+export const turnTo = (s: Sky, az: number) => bearing(s.meta.sun.dir[0], s.meta.sun.dir[2]) - az;
+
+// ---------------------------------------------------------------- small copies on the CPU
+const lows = new Map<string, Float32Array>();
+/** The upper half of a sky as 64 x 16 mean colours, row 0 at the horizon, in the sky's own bearing. */
+export function lowSky(s: Sky): Float32Array {
+  let a = lows.get(s.meta.name); if (a) return a; a = new Float32Array(LOW_W * LOW_H * 3); const { data, width: w, height: h } = s.env.image as unknown as { data: Uint16Array | Float32Array; width: number; height: number }; const ch = data.length / (w * h), half = data instanceof Uint16Array; const bx = w / LOW_W, by = h / 2 / LOW_H, f = THREE.DataUtils.fromHalfFloat;
+  for (let y = 0; y < h / 2; y++) for (let x = 0; x < w; x++) { const o = ((LOW_H - 1 - Math.floor(y / by)) * LOW_W + Math.floor(x / bx)) * 3, i = (y * w + x) * ch; for (let c = 0; c < 3; c++) a[o + c] += (half ? f(data[i + c]) : data[i + c]) / (bx * by); } for (let i = 0; i < a.length; i++) a[i] *= s.meta.bg_scale; lows.set(s.meta.name, a); return a;
 }
-/** Direction of pixel (x, y) of an equirectangular image in three's convention, row 0 at the top. */
-export function pixelDir(x: number, y: number, w: number, h: number, out = new THREE.Vector3()) { const v = 1 - (y + 0.5) / h, u = (x + 0.5) / w; const phi = (u - 0.5) * 2 * Math.PI, th = (v - 0.5) * Math.PI; return out.set(Math.cos(th) * Math.cos(phi), Math.sin(th), Math.cos(th) * Math.sin(phi)); }
-const weights = (d: THREE.Vector3) => { if (d.y < 0) return [0, 0, 0, 0, 0, 1]; let t = Math.min(1, Math.max(0, (d.y - 0.15) / 0.7)); t = t * t * (3 - 2 * t); const h = Math.max(1e-9, d.x * d.x + d.z * d.z), x2 = d.x * d.x / h * (1 - t), z2 = d.z * d.z / h * (1 - t); return [t, d.z < 0 ? z2 : 0, d.x > 0 ? x2 : 0, d.z >= 0 ? z2 : 0, d.x <= 0 ? x2 : 0, 0]; };
-/** Turn the sky so that its sun stands at `azimuth` (degrees clockwise from north, -Z), give the ground its colour, and work out the summary. */
-export function dressSky(s: SkyData, azimuth: number, ground: THREE.Color, horizon = new THREE.Color(1, 1, 1)) {
-  const { w, h, px } = s; const src = new THREE.Vector3(...s.meta.sun.dir); const a0 = Math.atan2(src.z, src.x), el = Math.asin(src.y), az = azimuth * Math.PI / 180; const want = new THREE.Vector3(Math.sin(az), 0, -Math.cos(az)); const a1 = Math.atan2(want.z, want.x); const shift = Math.round((a1 - a0) / (2 * Math.PI) * w); const sunDir = new THREE.Vector3(Math.cos(el) * Math.cos(a1), Math.sin(el), Math.cos(el) * Math.sin(a1));
-  const sun = new THREE.Color(...s.meta.sun.color).multiplyScalar(s.meta.sun.lux_rel); const out = new Float32Array(w * h * 4); const sums = Array.from({ length: 6 }, () => [0, 0, 0, 0]); const d = new THREE.Vector3(); const up = [0, 0, 0]; const ch = s.px.length / (w * h);
-  for (let y = 0; y < h / 2; y++) { const sa = Math.cos((0.5 - (y + 0.5) / h) * Math.PI) * (Math.PI / h) * (2 * Math.PI / w); for (let x = 0; x < w; x++) { const i = (y * w + ((x - shift) % w + w) % w) * ch, o = (y * w + x) * 4; pixelDir(x, y, w, h, d); const g = 1 - Math.min(1, d.y / 0.25); const c = [px[i] * (1 + (horizon.r - 1) * g), px[i + 1] * (1 + (horizon.g - 1) * g), px[i + 2] * (1 + (horizon.b - 1) * g)]; out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 1; const k = weights(d); for (let j = 0; j < 5; j++) if (k[j] > 0) { const q = sums[j], m = k[j] * sa; q[0] += c[0] * m; q[1] += c[1] * m; q[2] += c[2] * m; q[3] += m; } for (let j = 0; j < 3; j++) up[j] += px[i + j] * d.y * sa; } }
-  const sky = sums.map(q => new THREE.Color(q[0] / (q[3] || 1), q[1] / (q[3] || 1), q[2] / (q[3] || 1))); const e = new THREE.Color(up[0], up[1], up[2]).add(sun.clone().multiplyScalar(Math.max(0, sunDir.y))); const gl = ground.clone().multiply(e).multiplyScalar(1 / Math.PI); sky[5] = gl;
-  for (let y = h / 2; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; out[o] = gl.r; out[o + 1] = gl.g; out[o + 2] = gl.b; out[o + 3] = 1; }
-  const tex = new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.FloatType); tex.mapping = THREE.EquirectangularReflectionMapping; tex.colorSpace = THREE.LinearSRGBColorSpace; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.wrapS = THREE.RepeatWrapping; tex.flipY = true; tex.needsUpdate = true; return { tex, sky, sun, sunDir, ground: gl, shift: shift / w };
+/** Colour of a small sky, turned by `rot`, at column x (0..64) and row y. */
+export function lowAt(a: Float32Array, rot: number, x: number, y: number, out: number[]) { let u = x + rot / (2 * Math.PI) * LOW_W; u = ((u % LOW_W) + LOW_W) % LOW_W; const i = Math.floor(u), f = u - i, o = (y * LOW_W + i) * 3, p = (y * LOW_W + (i + 1) % LOW_W) * 3; for (let c = 0; c < 3; c++) out[c] = a[o + c] * (1 - f) + a[p + c] * f; return out; }
+/** How far up the surroundings (trees, hills) cover the sky, and in what colour: 0 above, 1 at the horizon. Shared with the shader below. */
+const cover = (y: number, tint: THREE.Color) => { const top = 0.3 + 0.35 * (1 - Math.min(1, tint.r * 0.21 + tint.g * 0.72 + tint.b * 0.07)); const t = Math.min(1, Math.max(0, y / top)); return 1 - t * t * (3 - 2 * t); };
+const weights = (x: number, y: number, z: number) => { let t = Math.min(1, Math.max(0, (y - 0.15) / 0.7)); t = t * t * (3 - 2 * t); const h = Math.max(1e-9, x * x + z * z), x2 = x * x / h * (1 - t), z2 = z * z / h * (1 - t); return [t, z < 0 ? z2 : 0, x > 0 ? x2 : 0, z >= 0 ? z2 : 0, x <= 0 ? x2 : 0]; };
+/** Mean radiance of zenith, four sides and ground under a sky turned by `rot`, with the horizon's tint and the ground lit by sky and sun. */
+export function summarise(s: Sky, rot: number, ground: THREE.Color, tint: THREE.Color, sun: THREE.Color, sunY: number): THREE.Color[] {
+  const a = lowSky(s), sums = Array.from({ length: 5 }, () => [0, 0, 0, 0]), up = [0, 0, 0], c = [0, 0, 0];
+  for (let y = 0; y < LOW_H; y++) { const el = (y + 0.5) / LOW_H * Math.PI / 2, sy = Math.sin(el), cy = Math.cos(el), sa = cy * (Math.PI / 2 / LOW_H) * (2 * Math.PI / LOW_W), g = cover(sy, tint), t = [1 + (tint.r - 1) * g, 1 + (tint.g - 1) * g, 1 + (tint.b - 1) * g]; for (let x = 0; x < LOW_W; x++) { const ph = ((x + 0.5) / LOW_W - 0.5) * 2 * Math.PI; lowAt(a, rot, x, y, c); const k = weights(Math.cos(ph) * cy, sy, Math.sin(ph) * cy); for (let j = 0; j < 3; j++) { c[j] *= t[j]; up[j] += c[j] * sy * sa; } for (let q = 0; q < 5; q++) if (k[q] > 0) { const m = k[q] * sa, S = sums[q]; S[0] += c[0] * m; S[1] += c[1] * m; S[2] += c[2] * m; S[3] += m; } } }
+  const out = sums.map(q => new THREE.Color(q[0] / (q[3] || 1), q[1] / (q[3] || 1), q[2] / (q[3] || 1))); const e = new THREE.Color(up[0], up[1], up[2]).add(sun.clone().multiplyScalar(Math.max(0, sunY))); out.push(e.multiply(ground).multiplyScalar(1 / Math.PI)); return out;
+}
+
+// ---------------------------------------------------------------- the dome
+const SKY = /* glsl */`
+vec2 skyUV( vec3 d, float rot ) { float c = cos( rot ), s = sin( rot ); d = vec3( c * d.x - s * d.z, d.y, s * d.x + c * d.z ); return vec2( atan( d.z, d.x ) * 0.15915494 + 0.5, asin( clamp( d.y, - 1.0, 1.0 ) ) * 0.31830989 + 0.5 ); }
+/** The smooth part, through a cubic B-spline: no steps in clear gradients. */
+vec3 skyBase( sampler2D env, vec2 uv ) { vec2 n = vec2( textureSize( env, 0 ) ), x = uv * n - 0.5, i = floor( x ), t = x - i, t2 = t * t, t3 = t2 * t;
+  vec2 w0 = ( 1.0 - t ) * ( 1.0 - t ) * ( 1.0 - t ) / 6.0, w1 = ( 3.0 * t3 - 6.0 * t2 + 4.0 ) / 6.0, w3 = t3 / 6.0, w2 = 1.0 - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, a = ( i - 0.5 + w1 / g0 ) / n, b = ( i + 1.5 + w3 / g1 ) / n;
+  return g0.y * ( g0.x * textureLod( env, a, 0.0 ).rgb + g1.x * textureLod( env, vec2( b.x, a.y ), 0.0 ).rgb ) + g1.y * ( g0.x * textureLod( env, vec2( a.x, b.y ), 0.0 ).rgb + g1.x * textureLod( env, b, 0.0 ).rgb ); }
+vec3 skyFine( sampler2D bg, vec3 d, float rot ) { vec2 uv = skyUV( d, rot ); return textureLod( bg, vec2( uv.x, max( uv.y * 2.0 - 1.0, 0.0006 ) ), 0.0 ).rgb; }
+/** p: turn, range of the fine part, scale, 1 = the clouds drift. sun: where this sky's own sun stands in the world. */
+vec3 skyAt( sampler2D env, sampler2D bg, vec4 p, vec3 d, vec3 sun, float time ) {
+  d.y = max( d.y, 0.0 ); vec3 c = skyBase( env, skyUV( d, p.x ) ), f;
+  if ( p.w > 0.5 ) { // clouds move along a plane overhead; two copies half a period apart take turns, so that nothing ever jumps
+    const float T = 48.0; vec2 wind = vec2( 0.0013, 0.0006 ) * T * ( 1.0 - smoothstep( 0.93, 0.995, dot( d, sun ) ) ); float h = d.y + 0.07, a = fract( time / T ), b = fract( time / T + 0.5 ), w = 1.0 - abs( 2.0 * a - 1.0 ); vec2 q = d.xz / h;
+    f = mix( skyFine( bg, normalize( vec3( ( q + wind * ( b - 0.5 ) ) * h, d.y ).xzy ), p.x ), skyFine( bg, normalize( vec3( ( q + wind * ( a - 0.5 ) ) * h, d.y ).xzy ), p.x ), w );
+  } else f = skyFine( bg, d, p.x );
+  return c * exp2( ( f * 255.0 - 128.0 ) * ( p.y / 127.0 ) ) * p.z; }
+`;
+type U = Record<string, { value: any }>;
+const slot = () => ({ env: null as THREE.Texture | null, bg: null as THREE.Texture | null, p: new THREE.Vector4(0, 1, 1, 1), sun: new THREE.Vector3(0, 1, 0) });
+export class Dome extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  a = slot(); b = slot(); u: U;
+  constructor() {
+    const a = slot(), b = slot(); const u: U = { envA: { value: null }, bgA: { value: null }, envB: { value: null }, bgB: { value: null }, pA: { value: a.p }, pB: { value: b.p }, sA: { value: a.sun }, sB: { value: b.sun }, k: { value: 1 }, time: { value: 0 }, disc: { value: new THREE.Color(0, 0, 0) }, discDir: { value: new THREE.Vector3(0, 1, 0) }, ...hazeUniforms };
+    super(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({ name: 'sky', uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 ); gl_Position = vec4( p.xy, p.w * 0.9999999, p.w ); }',
+      fragmentShader: /* glsl */`varying vec3 vDir; uniform sampler2D envA, bgA, envB, bgB; uniform vec4 pA, pB; uniform vec3 sA, sB, disc, discDir; uniform float k, time; ${HAZE_PARS} ${SKY}
+        void main() { vec3 d = normalize( vDir ), c = vec3( 0.0 ); if ( k < 1.0 ) c += ( 1.0 - k ) * skyAt( envA, bgA, pA, d, sA, time ); if ( k > 0.0 ) c += k * skyAt( envB, bgB, pB, d, sB, time );
+          float s = dot( d, discDir ), w = max( fwidth( s ), 1e-7 ); c += disc * smoothstep( 0.999989 - w, 0.999989 + w, s ) * step( 0.0, d.y ); float m = mistThrough( d, 3e4, cameraPosition ); gl_FragColor = vec4( c * m + mistColour( d, hazeSky( d ) ) * ( 1.0 - m ), 1.0 ); }` }));
+    this.a = a; this.b = b; this.u = u; this.frustumCulled = false; this.renderOrder = 50; this.name = 'sky'; this.castShadow = this.receiveShadow = false; this.raycast = () => {};
+  }
+  put(which: 'a' | 'b', s: Sky) { const t = this[which], K = which.toUpperCase(); t.env = s.env; t.bg = s.bg; t.p.y = s.meta.bg_range; t.p.z = s.meta.bg_scale; t.p.w = /night/.test(s.meta.name) ? 0 : 1; this.u['env' + K].value = s.env; this.u['bg' + K].value = s.bg; }
+}
+
+// ---------------------------------------------------------------- the environment map
+/** Builds environment maps from skies and blends two of them cheaply, face by face and level by level. */
+export class EnvMaker {
+  private pm: THREE.PMREMGenerator; private flat = new THREE.WebGLRenderTarget(1024, 512, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping }); private q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private sc = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private dress = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { env: { value: null }, bg: { value: null }, p: { value: new THREE.Vector4() }, sun: { value: new THREE.Vector3() }, tint: { value: new THREE.Color() }, ground: { value: new THREE.Color() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D env, bg; uniform vec4 p; uniform vec3 sun, tint, ground; ${SKY}
+      void main() { float ph = ( vUv.x - 0.5 ) * 6.2831853, th = ( vUv.y - 0.5 ) * 3.14159265; vec3 d = vec3( cos( th ) * cos( ph ), sin( th ), cos( th ) * sin( ph ) ); vec3 u = vec3( d.x, abs( d.y ), d.z ); vec3 c = skyAt( env, bg, vec4( p.xyz, 0.0 ), u, sun, 0.0 ), s = skyBase( env, skyUV( u, p.x ) ) * p.z; c = mix( c, min( c, s * 1.15 ), smoothstep( 0.985, 0.998, dot( d, sun ) ) ); // the sun itself is a light, not part of the map
+        float top = 0.3 + 0.35 * ( 1.0 - min( 1.0, dot( tint, vec3( 0.21, 0.72, 0.07 ) ) ) ); c *= mix( vec3( 1.0 ), tint, 1.0 - smoothstep( 0.0, top, u.y ) ); gl_FragColor = vec4( mix( ground, c, smoothstep( - 0.02, 0.02, d.y ) ), 1.0 ); }` });
+  private mix = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { a: { value: null }, b: { value: null }, k: { value: 0 }, face: { value: 0 }, lod: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: /* glsl */`varying vec2 vUv; uniform samplerCube a, b; uniform float k, lod; uniform int face; void main() { float s = vUv.x, t = vUv.y; vec3 d = face == 0 ? vec3( 1.0, - t, - s ) : face == 1 ? vec3( - 1.0, - t, s ) : face == 2 ? vec3( s, 1.0, t ) : face == 3 ? vec3( s, - 1.0, - t ) : face == 4 ? vec3( s, - t, 1.0 ) : vec3( - s, - t, - 1.0 ); gl_FragColor = mix( textureLod( a, d, lod ), textureLod( b, d, lod ), k ); }` });
+  constructor(private r: THREE.WebGLRenderer) { this.pm = new THREE.PMREMGenerator(r); this.flat.texture.mapping = THREE.EquirectangularReflectionMapping; this.q.frustumCulled = false; this.sc.add(this.q); }
+  private draw(m: THREE.Material) { this.q.material = m; this.r.render(this.sc, this.cam); }
+  /** A sky turned by `rot` as an environment map, with the ground's light in its lower half. */
+  make(s: Sky, rot: number, sun: THREE.Vector3, tint: THREE.Color, ground: THREE.Color, into: THREE.WebGLCubeRenderTarget | null): THREE.WebGLCubeRenderTarget {
+    const u = this.dress.uniforms; u.env.value = s.env; u.bg.value = s.bg; u.p.value.set(rot, s.meta.bg_range, s.meta.bg_scale, 0); u.sun.value.copy(sun); u.tint.value.copy(tint); u.ground.value.copy(ground); const old = this.r.getRenderTarget(); this.r.setRenderTarget(this.flat); this.draw(this.dress); this.r.setRenderTarget(old);
+    return this.pm.fromEquirectangular(this.flat.texture, into as any) as unknown as THREE.WebGLCubeRenderTarget;
+  }
+  /** into = a * (1 - k) + b * k */
+  blend(a: THREE.Texture, b: THREE.Texture, k: number, into: THREE.WebGLCubeRenderTarget) {
+    const u = this.mix.uniforms, r = this.r, old = r.getRenderTarget(), n = into.texture.mipmaps.length; u.a.value = a; u.b.value = b; u.k.value = k; for (let l = 0; l < n; l++) { const s = into.width >> l; into.viewport.set(0, 0, s, s); u.lod.value = l; for (let f = 0; f < 6; f++) { u.face.value = f; r.setRenderTarget(into, f, l); this.draw(this.mix); } } into.viewport.set(0, 0, into.width, into.height); r.setRenderTarget(old);
+  }
 }
