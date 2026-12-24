@@ -36,7 +36,11 @@ export class App {
   private release() { if (!this.holding) return; this.holding = false; if (this.resized) { this.resized = false; this.resize(); } }
   resize() { if (this.holding) { this.resized = true; return; } /* a new size would empty the canvas */ const w = innerWidth, h = innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.quality.resize(w, h, this.post); }
   /** Change any part of the state. Resolves when everything it needs has loaded. `snap` skips all crossfades and settles light and exposure (tests, thumbnails). */
-  set(change: Partial<State> & Pin = {}, snap: Snap = false): Promise<void> { this.warmup?.stop(); const run = this.busy.then(() => this.apply(change, snap)).finally(() => this.release()); this.busy = run.catch(e => { console.error(e); }); return run; }
+  set(change: Partial<State> & Pin = {}, snap: Snap = false): Promise<void> {
+    this.warmup?.stop(); const w = this.waiting; if (w && !snap && !change.eye) { Object.assign(w.change, change); return w.run; } // quick clicks: what has not begun yet goes straight to the last wish
+    const job = { change: { ...change }, run: null as unknown as Promise<void> }; job.run = this.busy.then(() => { if (this.waiting === job) this.waiting = null; return this.apply(job.change, snap); }).finally(() => this.release()); this.waiting = snap || change.eye ? null : job; this.busy = job.run.catch(e => { console.error(e); }); return job.run;
+  }
+  private waiting: { change: Partial<State> & Pin; run: Promise<void> } | null = null;
   /** This will probably be opened next: it is loaded quietly while the gallery shows. */
   expect(w: Wish) { this.warmup?.expect(w); }
   warmup: Warmup | null = null; private early: { w: Wish; home: Promise<Home>; world: Promise<WorldLike> | null } | null = null; /** The home in the scene has never been shown and is not settled. */ private raw = false; /** The shaders of a whole home and place are there. */ private ripe = false;
