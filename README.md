@@ -31,10 +31,10 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 | Drag | Look around |
 | W A S D | Move |
 | Q E | Down and up, when flying |
-| Double-click | Walk to that spot |
+| Double-click | Walk to that spot; in orbit: the whole home again |
 | Shift | Move faster |
 | G | Hold to pass through walls |
-| 1 2 3 4 | Tour, walk, orbit, fly |
+| 1 2 3 4 | Tour, walk, orbit, fly (3 again: the whole home) |
 | V | Photo or wireframe |
 | M | Floor plan |
 | P | Place and weather |
@@ -63,7 +63,7 @@ The homes follow real container sizes, and stairs, doors and passages were check
 | Gallery and controls | `src/ui` |
 | Making models and textures (Blender, Python) | `assets-src`, `tools` |
 
-After changing a home, `npm start` calculates its light again; that takes from ten seconds to a few minutes. `cargo run --release -p bake -- --check` tells whether the plan holds together.
+After changing a home, `npm start` calculates its light again; that takes from half a minute to about five minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
 
 `public/assets` (models, textures, light, gallery pictures, about 300 MB) is not in git. Keep a copy of that folder: making everything again takes hours and needs Blender 5.3.
 

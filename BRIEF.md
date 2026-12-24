@@ -81,7 +81,7 @@ Need something from another area? Message its owner (`SendMessage`, addresses in
 - **Work in your own worktree**: `tools/wt.sh <name>` prints its path (`~/programming/container-wt/<name>`, branch `wt/<name>`). Assets are shared with the main checkout by links; baked light and thumbnails are your own copies. Never edit files in the main checkout.
 - **Land often** (`tools/land.sh`, after committing): it rebases on main, type-checks, runs the Rust tests and a smoke test, and fast-forwards main. Small, working steps; the first within your first hour, so others can build on it. To pick up others' work: `git rebase main`.
 - `tools/shot.sh` first brings wasm and baked light up to date in your worktree (`tools/prep.sh`), then takes pictures: `tools/shot.sh --states my.json --out shots/x --size 1280x720 [--fps]`. `tools/sheet.mjs` joins pictures into one contact sheet: **look at sheets, not single pictures**, at 1600 px wide at most.
-- Set `DESIGNS="id1 id2"` to bake only those; `BAKE_SPP=512` for cleaner light when judging.
+- Set `DESIGNS="id1 id2"` to bake only those; `BAKE_SPP=160` is quicker and grainier (512 is what is shipped).
 - Frame budget at 1920x1080 on this machine (RTX 5080): the whole frame under 7 ms at `high`, so that ordinary computers manage with lower settings. Measure with `--fps`.
 - Nothing may print errors or warnings in the console in normal use.
 - `index.html` shows no interface to the screenshot tool (it checks `navigator.webdriver`); add `?ui` to get it, and drive it with `tools/ui-session.mjs`.

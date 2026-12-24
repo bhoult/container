@@ -7,4 +7,4 @@ tools/shared.sh bake "Cargo.toml Cargo.lock crates/core/Cargo.toml crates/bake/C
 [ "${1:-}" = "--no-index" ] || node tools/index-assets.mjs >/dev/null
 if [ -f tools/design-index.mjs ]; then node tools/design-index.mjs >/dev/null; fi  # designs/index.json for the gallery (generated, not in git)
 case "${DESIGNS:-all}" in none) exit 0;; all) DESIGNS="";; esac
-BAKE_THREADS=${BAKE_THREADS:-4} tools/run.sh cpu 4G target/release/bake --spp "${BAKE_SPP:-160}" $DESIGNS | grep -v "up to date" || true
+BAKE_THREADS=${BAKE_THREADS:-4} tools/run.sh cpu 4G target/release/bake --spp "${BAKE_SPP:-512}" $DESIGNS | grep -v "up to date" || true
