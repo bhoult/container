@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Mode, State } from '../state';
+import type { Chapter } from '../camera/director';
 import { streamSharp } from '../engine/stream';
 import { $, calm, h, icon, kept, radios, svg } from './dom';
 import { axo } from './axo';
@@ -54,7 +55,7 @@ export class Viewer {
 
   /** The tour's stops as chapters. */
   private chapters() {
-    const st = this.dir.stops; if (st === this.stops && this.seg.length === st.length) return; this.stops = st; const inside = st.map((s, i) => ({ ...s, len: (st[i + 1]?.t ?? 1) - s.t })); this.seg = inside.map(s => h('li', { style: `--w:${Math.max(0.04, s.len).toFixed(3)}` }, h('button', { type: 'button', onclick: () => { if (this.ui.app.state.mode === 'tour') { this.dir.seek(s.t); if (!calm()) this.dir.play(); } else if (s.room) this.dir.goRoom(s.room); else { void this.ui.app.set({ mode: 'tour' }).then(() => this.dir.seek(s.t)); } this.sync(); } }, h('i'), h('span', null, s.label)))); this.bar.replaceChildren(...this.seg); this.bar.classList.toggle('empty', !st.length); this.now = -1; this.ends();
+    const st = this.dir.stops; if (st === this.stops && this.seg.length === st.length) return; this.stops = st; const inside = st.map((s, i) => ({ ...s, len: (st[i + 1]?.t ?? 1) - s.t, back: !!(s as Chapter).again })); /* a walk back through a room that has its chapter elsewhere is a short mark without a name */ this.seg = inside.map(s => h('li', { style: `--w:${Math.max(0.04, s.len).toFixed(3)}`, ...(s.back ? { class: 'again' } : {}) }, h('button', { type: 'button', ...(s.back ? { title: s.label, 'aria-label': `${s.label}, on the way`, tabindex: '-1' } : {}), onclick: () => { if (this.ui.app.state.mode === 'tour') { this.dir.seek(s.t); if (!calm()) this.dir.play(); } else if (s.room) this.dir.goRoom(s.room); else { void this.ui.app.set({ mode: 'tour' }).then(() => this.dir.seek(s.t)); } this.sync(); } }, h('i'), h('span', null, s.back ? '\u00a0' : s.label)))); this.bar.replaceChildren(...this.seg); this.bar.classList.toggle('empty', !st.length); this.now = -1; this.ends();
   }
   /** Many rooms: the row of chapters fades where it goes on. */
   private ends() { const b = this.bar, x = b.scrollLeft; b.classList.toggle('before', x > 4); b.classList.toggle('after', x < b.scrollWidth - b.clientWidth - 4); }
@@ -68,7 +69,7 @@ export class Viewer {
   private wasPlaying = false; private lastY = 0;
   /** The room the camera is in. */
   private here(): string | null { const c = this.ui.app.camera.position; return this.ui.app.home?.info.rooms.find(r => c.x > r.lo[0] && c.x < r.hi[0] && c.z > r.lo[2] && c.z < r.hi[2] && c.y > r.lo[1] && c.y < r.lo[1] + 2.6)?.id ?? null; }
-  private drawYou() { const s = $<SVGSVGElement>('svg', this.plan.box); if (!s) return; this.you = svg('<svg><g class="you"><path d="M0 0L-13 -30A33 33 0 0 1 13 -30z"/><circle r="4.500"/></g></svg>').firstChild as SVGGElement; s.append(this.you); this.place(true); }
+  private drawYou() { const s = $<SVGSVGElement>('svg', this.plan.box); if (!s) return; s.querySelector('.you')?.remove(); this.you = svg('<svg><g class="you"><path d="M0 0L-13 -30A33 33 0 0 1 13 -30z"/><circle r="4.500"/></g></svg>').firstChild as SVGGElement; s.append(this.you); this.place(true); }
   /** Where the camera is on the plan, and which way it looks. */
   private place(force = false) {
     const P = this.plan.plan, c = this.ui.app.camera; if (!P || !this.you || (this.inset.hidden && !force)) return; const L = this.plan.L; if (L.length > 1 && Math.abs(c.position.y - this.lastY) > 0.15) { this.lastY = c.position.y; let li = 0; L.forEach((l, i) => { if (c.position.y > l.y + 0.6) li = i; }); this.plan.go(li); }
