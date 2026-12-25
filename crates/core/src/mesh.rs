@@ -49,7 +49,7 @@ impl Builder {
     /// A flat panel lying in a chart: draws its cells and adds them to the light-baking scene.
     pub fn panel(&mut self, k: &Key, chart: Chart, albedo: Vec3, swap_uv: bool) -> usize {
         let id = self.charts.len(); let mut chart = chart; chart.albedo = albedo; let cells = chart.cells.clone(); self.charts.push(chart.clone());
-        for c in &cells { let p = [chart.at(c[0], c[1]), chart.at(c[2], c[1]), chart.at(c[2], c[3]), chart.at(c[0], c[3])]; let world = |q: Vec3| { let a = q.dot(chart.u.abs()); let b = q.dot(chart.v.abs()); if swap_uv { Vec2::new(b, a) } else { Vec2::new(a, b) } }; self.quad(k, p, p.map(world), Some(id)); self.occ_quad(p, albedo, id as i32); }
+        for c in &cells { let p = [chart.at(c[0], c[1]), chart.at(c[2], c[1]), chart.at(c[2], c[3]), chart.at(c[0], c[3])]; let up = |d: Vec3| if d.max_element() >= -d.min_element() { d } else { -d }; let world = |q: Vec3| { let a = q.dot(up(chart.u)); let b = q.dot(up(chart.v)); if swap_uv { Vec2::new(b, a) } else { Vec2::new(a, b) } }; self.quad(k, p, p.map(world), Some(id)); self.occ_quad(p, albedo, id as i32); }
         id
     }
     pub fn occ_quad(&mut self, p: [Vec3; 4], albedo: Vec3, chart: i32) { self.occ.push(Occ { p: [p[0], p[1], p[2]], albedo, chart, kind: 0 }); self.occ.push(Occ { p: [p[0], p[2], p[3]], albedo, chart, kind: 0 }); }
