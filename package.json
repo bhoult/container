@@ -2,6 +2,7 @@
   "name": "container",
   "private": true,
   "version": "0.1.0",
+  "license": "GPL-3.0-only",
   "type": "module",
   "description": "Walk through shipping-container homes in real time, in the browser.",
   "scripts": {

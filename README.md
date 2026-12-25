@@ -72,7 +72,7 @@ The homes follow real container sizes, and stairs, doors and passages were check
 
 After changing a home, `npm start` calculates its light again; that takes from one to about ten minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
 
-`public/assets` (models, textures, light, gallery pictures, about 500 MB) is not in git but in the release `assets-1` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
+`public/assets` (models, textures, light, gallery pictures, about 500 MB) is not in git but in the release `assets-2` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
 
 Building needs Linux with systemd, Node 24, Rust 1.90 with the `wasm32-unknown-unknown` target, and wasm-bindgen 0.2.130 in `~/.local/opt/wasm-bindgen`.
 
@@ -87,3 +87,7 @@ This brings wasm, baked light and gallery data up to date, builds `dist-web/` an
 Every file has its version in its address, so browsers may keep files for a month: a second visit downloads only what has changed. A page that stands open while a new version is published notices it at the next home and loads itself again.
 
 Sources of the downloaded models and textures: `docs/CREDITS.md`.
+
+## Licence
+
+GPL-3.0, see `LICENSE`. The models, surfaces and skies from Poly Haven and ambientCG are CC0, and the libraries and the typeface keep their own licences: all are listed in `docs/CREDITS.md`. The homes are ideas to look at, not building plans: no engineer has checked them.

@@ -132,3 +132,4 @@ Everything else (the homes, most of the furniture, trees, grass, rocks, landscap
 - postprocessing, Zlib
 - N8AO, CC0
 - wasm-bindgen, glam, serde, rayon, flate2, MIT or Apache 2.0
+- Basis Universal transcoder (public/lib/basis, as it comes with three.js), Copyright Binomial LLC, Apache 2.0
