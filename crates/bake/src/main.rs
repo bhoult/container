@@ -1,6 +1,6 @@
 //! Bake the light of designs: `bake [--spp 512] [--force] [design-id...]` (all designs when none is named).
 //! `bake --check [design-id or path.json...]` bakes nothing and prints what is wrong with the designs instead (crates/core/src/check.rs).
-//! `bake --tour-check [--trace] [design-id or path.json...]` finds moments in the automatic tours where something close fills much of the picture (closeups.rs).
+//! `bake --tour-check [--trace] [--near metres] [design-id or path.json...]` finds moments in the automatic tours where something close fills much of the picture (closeups.rs).
 //! Reads designs/*.json and public/assets, writes public/assets/bake/<id>.gib.gz.
 mod closeups;
 use container_core::{gi::{self, PROBE, TEXEL}, house, spec::Design};

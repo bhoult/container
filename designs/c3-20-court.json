@@ -55,6 +55,6 @@
   {"rect":[-3.029,-0.591,-2.0,3.029],"y":0.6,"boards":"z","steps":["south"]},
   {"rect":[2.0,-0.591,3.029,3.029],"y":0.6,"boards":"z","steps":["south"]} ],
  "roofs": [ {"type":"canopy","rect":[-3.0,-0.6,3.0,0.45],"y":3.2,"set":"steel_black","soffit":"cedar_clad"} ],
- "tour": {"inside": [{"room":"studio","eye":[3.9,1.6,0.5],"look":[4.6,1.0,2.7]}]},
+ "tour": {"inside": [{"room":"studio","eye":[3.5,1.6,0.3],"look":[4.6,1.3,2.7]}]},
  "hero": {"eye":[-4.2,3.2,12.2],"look":[0.5,1.3,0.4],"fov":42}
 }

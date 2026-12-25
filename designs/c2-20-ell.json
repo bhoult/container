@@ -48,6 +48,5 @@
   {"m":"firepit","p":[4.6,0,5.6],"on":"ground"},{"m":"firepit_seats","p":[4.6,0,5.6],"on":"ground"},{"m":"heat_pump","p":[-2.8,0,-5.4],"r":180,"on":"ground"},{"m":"steps_2","p":[-2.95,0,-1.85],"r":-90,"on":"ground"}
  ],
  "decks": [ {"rect":[-1.16,-2.56,3.2,3.6],"y":0.60,"steps":["south"]} ],
- "tour": {"inside": [{"room":"bath","eye":[-2.5,1.6,1.1],"look":[-3.4,1.0,0.6]}]},
  "hero": {"eye":[8.8,2.4,9.4],"look":[-0.8,1.6,-1.0],"fov":42}
 }
