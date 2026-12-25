@@ -9,5 +9,6 @@ pub mod nav;
 pub mod outside;
 pub mod shell;
 pub mod spec;
+pub mod tall;
 #[cfg(target_arch = "wasm32")]
 mod wasm;

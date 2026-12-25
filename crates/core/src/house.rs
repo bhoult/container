@@ -35,7 +35,7 @@ pub struct Lamp { pub p: [f32; 3], pub dir: [f32; 3], pub lm: f32, pub k: f32, p
 #[derive(Serialize, Clone, Debug)]
 pub struct RoomInfo { pub id: String, pub name: String, pub kind: String, pub outdoor: bool, pub lo: [f32; 3], pub hi: [f32; 3], pub grid: [u32; 3] } // the light volume's grid spans lo..hi, inset by 6 cm
 #[derive(Serialize, Clone, Debug)]
-pub struct Pane { pub a: [f32; 3], pub b: [f32; 3], pub n: [f32; 3], pub room: i32, pub kind: String, pub entry: bool } // a pane or doorway in an outside wall: opposite corners, outward normal
+pub struct Pane { pub a: [f32; 3], pub b: [f32; 3], pub n: [f32; 3], pub room: i32, pub kind: String, pub entry: bool, #[serde(skip_serializing_if = "Option::is_none")] pub top: Option<[f32; 2]> } // top: heights of a sloping upper edge at a and at b; a pane or doorway in an outside wall: opposite corners, outward normal
 
 pub struct House { pub design: Design, pub lib: Library, pub b: Builder, pub atlas: (u32, u32), pub rooms: Vec<RoomInfo>, pub items: Vec<Placed>, pub lamps: Vec<Lamp>, pub panes: Vec<Pane>, pub ground: usize, pub lo: Vec3, pub hi: Vec3 }
 
@@ -80,7 +80,7 @@ pub fn part_t(p: &Partition) -> f32 { p.t.unwrap_or(PART_T) }
 pub fn item_floor(d: &Design, it: &Item) -> f32 { match it.on.as_deref() { Some("ground") => 0.0, Some(id) => d.rooms.iter().find(|r| r.id == id).map_or(0.0, |r| d.room_floor(r)), None => d.rooms.iter().filter(|r| !r.outdoor).chain(d.rooms.iter().filter(|r| r.outdoor)).find(|r| it.p[0] >= r.rect[0] && it.p[0] <= r.rect[2] && it.p[2] >= r.rect[1] && it.p[2] <= r.rect[3]).map_or_else(|| d.decks.iter().find(|k| it.p[0] >= k.rect[0] && it.p[0] <= k.rect[2] && it.p[2] >= k.rect[1] && it.p[2] <= k.rect[3] && !k.on_roof).map_or(0.0, |k| k.y), |r| d.room_floor(r)) } }/// The room an item belongs to and the height of its origin.
 pub fn item_spot(d: &Design, lib: &Library, it: &Item) -> (Option<usize>, f32) {
     let floor = item_floor(d, it); let anchor = lib.models.get(&it.m).map_or("floor", |i| i.anchor.as_str()); let ground = it.on.as_deref() == Some("ground"); let mut room = if ground { None } else { match &it.on { Some(id) => d.rooms.iter().position(|r| &r.id == id), None => d.room_at(it.p[0], floor + 1.0, it.p[2]) } }; if room.is_none() && !ground { room = d.rooms.iter().position(|r| !r.outdoor && it.p[0] >= r.rect[0] - 0.02 && it.p[0] <= r.rect[2] + 0.02 && it.p[2] >= r.rect[1] - 0.02 && it.p[2] <= r.rect[3] + 0.02 && (d.room_floor(r) - floor).abs() < 0.1); }
-    (room, if anchor == "ceiling" && it.p[1] == 0.0 { room.map_or(floor + 2.5, |r| if d.rooms[r].outdoor { floor + 2.5 } else { d.room_ceil(&d.rooms[r]) }) } else { floor + it.p[1] })
+    (room, if anchor == "ceiling" && it.p[1] == 0.0 { room.map_or(floor + 2.5, |r| if d.rooms[r].outdoor { floor + 2.5 } else { d.container(&d.rooms[r].c).map_or(floor + 2.5, |c| d.ceil_at(c, it.p[0], it.p[2])) }) } else { floor + it.p[1] })
 }
 
 /// The generator at work. `outer` and `tops`: the lightmap charts of the containers' outside walls and roofs, from which small things on them take their light.
