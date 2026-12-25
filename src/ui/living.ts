@@ -4,7 +4,7 @@ import { clear, ftin, rectArea, type Design, type DRoom, type Side } from './sum
 
 /** What is good about it, and what one would mind after a month. */
 export const LIVING: Record<string, [string, string]> = {
-  'c1-20-hatch': ['With the flap up and the glass folded away, the room and the deck are one, and the fire hangs where bed and sofa both see it. Shower and washing machine have a room of their own.', 'The bed comes down every night and goes up every morning, and while it is down there is no floor left. The sofa is the only seat indoors, and the big flap needs a calm day.'],
+  'c1-20-hatch': ['With the glass folded away, the room and the deck are one, and the fire hangs where bed and sofa both see it. Shower and washing machine have a room of their own.', 'The bed comes down every night and goes up every morning, and while it is down there is no floor left. The sofa is the only seat indoors, and in bad weather the deck is lost to you.'],
   'c1-20-nook': ['The window seat over the whole width is the best place in any of the small homes, and hooks and boots are right at the door.', 'The bed fills the back from wall to wall, so one of you climbs over the other. There is nowhere to hang washing. It is a cabin for weekends more than a home for two.'],
   'c1-20-perch': ['A table for two sits under a window that swings up like a hatch, and the deck is a second living room.', 'You get into bed from its lower half only, since the rest stands in an alcove. Coat hooks and washing machine share the bathroom.'],
   'c1-40-gallery': ['A covered porch that stays dry, three windows to the south, and a quiet bedroom with its own hall.', 'The kitchen is short, with the washing machine under the worktop. One wardrobe has to do for two people.'],
