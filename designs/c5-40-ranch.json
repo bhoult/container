@@ -44,7 +44,7 @@
   {"c": "S", "side": "north", "type": "door", "span": [3.25, 4.1], "head": 2.08, "style": "pocket"},
   {"c": "M", "side": "west", "type": "open", "span": [-1.08, -0.24], "head": 2.1},
   {"c": "M", "side": "east", "type": "open", "span": [0.24, 1.08], "head": 2.1},
-  {"c": "N", "side": "east", "type": "door", "span": [-3.42, -2.58], "head": 2.08, "style": "panel"} ],
+  {"c": "N", "side": "east", "type": "door", "span": [-3.42, -2.58], "head": 2.08, "style": "pocket"} ],
  "partitions": [
   {"c": "N", "from": [-3.65, -3.657], "to": [-3.65, -1.219], "openings": [{"type": "pocket", "span": [-2.4, -1.5], "hinge": "a"}]},
   {"c": "M", "from": [-3.65, -1.219], "to": [-3.65, 1.219], "openings": [{"type": "open", "span": [-1.08, -0.24], "head": 2.1}]},
