@@ -53,7 +53,7 @@ export class Director implements DirectorLike {
   goRoom(id: string) { void this.travel({ room: id }, 'walk'); }
   setMode(m: Mode) {
     if (m === 'tour') { this.play(); return; } if (m === 'gallery') { this.playing = false; return; } this.halt(); const was = this.who; if (was !== 'free') this.take(m); else this.free = m; const c = this.now;
-    if (m === 'walk') { if (!this.footing()) { const m = this.bulk().mid; void this.travel({ spot: [c.x, Math.max(c.y - EYE, 0), c.z], reach: 60, yaw: Math.atan2(c.x - m.x, c.z - m.z), pitch: -0.03 }, 'walk'); } /* down to the ground, looking at the home */ } else if (m === 'orbit') { if (was === 'free') { this.asked++; this.grab(); this.fovWas(); } this.whole(); }
+    if (m === 'walk') { if (!this.footing()) this.descend(); } else if (m === 'orbit') { if (was === 'free') { this.asked++; this.grab(); this.fovWas(); } this.whole(); }
   }
 
   // ---- planning
@@ -121,6 +121,12 @@ export class Director implements DirectorLike {
   private ring(c: Pose) { const N = 6, S = 5 * D, q = { ...c }, f = new THREE.Vector3(), w: number[] = []; for (let i = -2 * N; i <= 2 * N; i++) { q.yaw = c.yaw + i * S; w.push(this.wall(this.ahead(q, f))); } let t = 0; for (let i = 0; i <= 2 * N; i++) t += Math.max(...w.slice(i, i + 2 * N + 1)); return t / (2 * N + 1); }
   /** The distance from the centre to just outside the wall on one side. */
   private wall(f: THREE.Vector3) { let t = 0; for (const r of this.home!.info.rooms) { if (r.outdoor) continue; let a = 0, b = 1e9; for (const k of [0, 1, 2]) { const o = this.pivot.getComponent(k), d = -f.getComponent(k), m = k === 1 ? 0.6 : 0.2, l = r.lo[k] - m, h = r.hi[k] + m; /* floor and roof are thick */ if (Math.abs(d) < 1e-6) { if (o < l || o > h) { a = 1; b = 0; } continue; } const u = (l - o) / d, v = (h - o) / d; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); } if (b > a) t = Math.max(t, b); } return t + 0.9; }
+  /** From the air down to the ground outside the home, looking at it. Until then the camera hovers: nobody falls. */
+  private descend() {
+    const c = this.now, { lo, hi, mid } = this.bulk(); let dx = c.x - mid.x, dz = c.z - mid.z; const l = Math.hypot(dx, dz); if (l < 0.5) { dx = -Math.sin(-c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
+    const edge = Math.min((hi.x - lo.x) / 2 / Math.max(1e-3, Math.abs(dx)), (hi.z - lo.z) / 2 / Math.max(1e-3, Math.abs(dz))); const far = Math.min(Math.max(l, edge + 5), edge + 12); const x = mid.x + dx * far, z = mid.z + dz * far;
+    this.free = 'fly'; void this.travel({ spot: [x, this.low(x, z), z], reach: 14, yaw: Math.atan2(dx, dz), pitch: -0.03 }, 'walk', 1.8).then(() => { if (this.who === 'free' && this.free === 'fly' && this.ctx.state.mode === 'walk') this.tell('fly'); }); // no way down: it goes on flying
+  }
   private ahead(p: Pose, v = new THREE.Vector3()) { const c = Math.cos(p.pitch); return v.set(-Math.sin(p.yaw) * c, Math.sin(p.pitch), -Math.cos(p.yaw) * c); }
   /** Fly from here to a room, a spot on the floor or a pose, then go on as `then`. */
   private async travel(to: { room?: string; spot?: number[]; reach?: number; to?: Pose; yaw?: number; pitch?: number }, then: 'tour' | Free, hurry = 1) {
@@ -140,7 +146,7 @@ export class Director implements DirectorLike {
   private advance(dt: number) {
     const w = this.controls.read(dt), c = this.now; if (this.ctx.state.mode === 'gallery' && this.who === 'free') this.who = 'tour';
     const st = this.ctx.state, opening = st.mode !== 'gallery' && !!st.design && st.design !== this.home?.design.id; if (st.mode === 'gallery') this.early = document.body.dataset.view === 'home' ? w.kind || this.early : null; /* clicked, and not begun yet */ else if (opening) { if (w.kind) this.early = w.kind; w.kind = ''; } else if (this.early) { w.kind ||= this.early; this.early = null; } // dragged while the next home was on its way: it counts for that home
-    if (this.who !== 'free' && w.kind && this.home && this.ctx.state.mode !== 'gallery') { this.grab(); const on = this.footing() && this.stand > 1.2 && this.stand < 1.95; const i = this.home.info, close = c.x > i.lo[0] - 1.5 && c.x < i.hi[0] + 1.5 && c.z > i.lo[2] - 1.5 && c.z < i.hi[2] + 1.5; const m: Free = on && (close || w.kind === 'key') ? 'walk' : w.kind === 'key' ? 'fly' : 'orbit'; if (!on && this.who === 'trip' && this.trip?.then === 'walk') this.trip.t += dt * 2; /* on the way down to walk: it hurries and walks from there */ else { this.take(m); this.tell(m); } }
+    if (this.who !== 'free' && w.kind && this.home && this.ctx.state.mode !== 'gallery') { this.grab(); const on = this.footing() && this.stand > 1.2 && this.stand < 1.95; const i = this.home.info, close = c.x > i.lo[0] - 1.5 && c.x < i.hi[0] + 1.5 && c.z > i.lo[2] - 1.5 && c.z < i.hi[2] + 1.5; const m: Free = on && (close || w.kind === 'key') ? 'walk' : w.kind === 'key' ? 'fly' : 'orbit'; if (w.kind === 'key' && (!on || c.pitch < -0.3) && this.who === 'trip' && this.trip?.then === 'walk') this.trip.t += dt * 2; /* on the way down to walk: a key hurries it, and walks once it has landed and looked up; a drag takes the camera there and then */ else { this.take(m); this.tell(m); } }
     let relax = 1;
     if (this.who === 'tour') {
       if (this.tour) { const a = this.time; if (this.playing && this.linger > 0) this.linger -= dt; this.rate += ((this.playing && this.linger <= 0 ? 1 : 0) - this.rate) * (1 - Math.exp(-dt * 3)); if (this.playing && this.linger <= 0 || this.rate > 0.004) this.time += dt * this.rate * this.speed; else this.rate = 0; if (this.time >= this.duration) this.time %= this.duration; if (this.time < 0) this.time = 0; this.tour.at(this.time, c); this.float(Math.min(this.time, this.duration - this.time)); this.pass(a); relax = smooth(Math.min(this.time, this.duration - this.time) / 5); }
