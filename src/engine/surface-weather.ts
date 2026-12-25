@@ -45,7 +45,8 @@ vec2 rainRings( vec2 p, float t ) { return wxRing( p, t, 0.17, 0.0 ) + wxRing( p
 `;
 
 /** How a surface takes weather, by the name of its texture set: x soaks and darkens, y beads and runs (paint, metal), z stands in puddles, w how much snow holds on it. */
-function habit(name: string): THREE.Vector4 {
+const habits = new Map<string, THREE.Vector4>(); const habit = (name: string) => { let v = habits.get(name); if (!v) habits.set(name, v = habitOf(name)); return v; };
+function habitOf(name: string): THREE.Vector4 {
   const n = name.replace(/^lib_/, '');
   if (/^(glass|mirror|emit|screen|fire|water)/.test(n)) return new THREE.Vector4(0, 0, 0, 0);
   if (/^(leaf_|grass_blade|stem|bark|flower|ph_potted)/.test(n)) return new THREE.Vector4(0.1, 0.3, 0, 0.45); // frost and a dusting, no sheet
@@ -101,7 +102,7 @@ if ( wxGloss > 0.0 ) { vec3 r = normalize( ( vec4( reflect( - geometryViewDir, g
 export const falling = { uRain: { value: 0 } };
 /** Add weather to a patched physical shader. `mode` is the light mode of lighting.ts; the ground (4) looks after itself. */
 export function applySurface(s: THREE.WebGLProgramParametersWithUniforms, mode: number, m: THREE.Material) {
-  if (mode === 0 || mode === 4 || m.transparent || m.userData.noWeather) return; Object.assign(s.uniforms, shelter, falling, around, melt, { uTime: lighting.shared.time, uWet: lighting.shared.wet, uSnow: lighting.shared.snow, uHabit: { value: habit(m.name) } });
+  if (mode === 0 || mode === 4 || m.transparent || m.userData.noWeather) return; Object.assign(s.uniforms, shelter, falling, around, melt, { uTime: lighting.shared.time, uWet: lighting.shared.wet, uSnow: lighting.shared.snow, uHabit: { get value() { return habit(m.name); } } /* a surface can become another one: finishes.ts */ });
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime, uWet, uSnow, uRain; uniform vec4 uHabit; uniform vec2 uAround;\n${WX_NOISE}${SHELTER_GLSL}${MELT_GLSL}`).replace('#include <emissivemap_fragment>', `${BODY}\n#include <emissivemap_fragment>`).replace('#include <lights_fragment_end>', `${MIRROR}\n#include <lights_fragment_end>`);
 }
 lighting.surface.key = 'wx'; lighting.surface.apply = applySurface;

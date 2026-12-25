@@ -15,10 +15,11 @@ export const HOURS: Hour[] = ['morning', 'noon', 'golden', 'dusk', 'night'];
 export interface State {
   design: string | null; biome: Biome; season: Season; weather: Weather; hour: Hour;
   lamps: 'auto' | 'on' | 'off'; fire: 'auto' | 'on' | 'off'; wire: boolean; quality: Quality | 'auto'; mode: Mode;
+  /** Colours and materials other than the design's, like "steel-rust,floor-walnut" (house/finishes.ts); '' is as designed. It belongs to the home: another design starts with '' unless it is given along with it. */ finish: string;
 }
 /** Only for tests and thumbnails: pin the camera. Coordinates are world metres. */
 export interface Pin { eye?: [number, number, number]; look?: [number, number, number]; fov?: number }
-export const DEFAULTS: State = { design: null, biome: 'forest', season: 'summer', weather: 'sun', hour: 'morning', lamps: 'auto', fire: 'auto', wire: false, quality: 'auto', mode: 'gallery' };
+export const DEFAULTS: State = { design: null, biome: 'forest', season: 'summer', weather: 'sun', hour: 'morning', lamps: 'auto', fire: 'auto', wire: false, quality: 'auto', mode: 'gallery', finish: '' };
 
 /** What every module gets to work with. */
 export interface Ctx {

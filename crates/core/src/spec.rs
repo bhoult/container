@@ -258,7 +258,7 @@ impl Design {
     /// The roof straight over a point of a container, clear of its top.
     pub fn roof_over(&self, c: &Container, x: f32, z: f32) -> Option<&Roof> { let h = |r: &Roof| crate::outside::roof_h(r, x, z); self.roofs.iter().filter(|r| x > r.rect[0] && x < r.rect[2] && z > r.rect[1] && z < r.rect[3] && h(r) > c.y + H - 0.1).min_by(|a, b| h(a).total_cmp(&h(b))) }
     /// Height of the ceiling over a point: the container's own flat one, or for a tall glazed room the underside of the roof.
-    pub fn ceil_at(&self, c: &Container, x: f32, z: f32) -> f32 { if c.tall { self.roof_over(c, x, z).map_or(c.ceil(), |r| crate::outside::roof_h(r, x, z) - 0.010) } else { c.ceil() } }
+    pub fn ceil_at(&self, c: &Container, x: f32, z: f32) -> f32 { if c.tall { self.roof_over(c, x, z).map_or(c.ceil(), |r| crate::outside::roof_h(r, x, z) - crate::outside::roof_sag(r) - 0.010) } else { c.ceil() } }
     /// The room that holds a point (height in world metres), rooms indoors first.
     pub fn room_at(&self, x: f32, y: f32, z: f32) -> Option<usize> {
         let hit = |r: &Room| { let f = self.room_floor(r); x >= r.rect[0] && x <= r.rect[2] && z >= r.rect[1] && z <= r.rect[3] && y > f - 0.3 && y < self.container(&r.c).filter(|c| c.tall && !r.outdoor).map_or(f + 2.7, |c| self.ceil_at(c, x, z)) };
