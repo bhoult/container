@@ -22,7 +22,8 @@ for (const f of files(join(OUT, 'assets')).filter(f => f.endsWith('.ktx2'))) {
 }
 
 await sharp('public/assets/thumbs/c4-40-family-l.webp').resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 84 }).toFile(join(OUT, 'share.jpg'));
-const title = 'container: homes built from shipping containers', text = 'Walk through 18 homes made of one to five shipping containers, in real time, in a forest, by a creek or in the desert, in summer and winter.';
+const count = files(join(OUT, 'designs')).filter(f => /\/c\d[^/]*\.json$/.test(f)).length;
+const title = 'container: homes built from shipping containers', text = `Walk through ${count} homes made of one to five shipping containers, in real time, in a forest, by a creek or in the desert, in summer and winter.`;
 const page = join(OUT, 'index.html'), html = readFileSync(page, 'utf8'), tags = [`<meta name="description" content="${text}">`, `<link rel="canonical" href="${SITE}">`, ...Object.entries({ type: 'website', url: SITE, title, description: text, image: `${SITE}share.jpg`, 'image:width': 1200, 'image:height': 630 }).map(([k, v]) => `<meta property="og:${k}" content="${v}">`), '<meta name="twitter:card" content="summary_large_image">'].join('');
 if (!html.includes('</head>')) throw new Error('no </head> in index.html'); versions.build = hash(html + tags + JSON.stringify(versions) + files(join(OUT, 'designs')).sort().map(sum), 12);
 writeFileSync(page, html.replace('</head>', () => `${tags}<script type="application/json" id="versions">${JSON.stringify(versions)}</script></head>`)); writeFileSync(join(OUT, 'build.txt'), versions.build + '\n');
