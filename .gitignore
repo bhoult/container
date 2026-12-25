@@ -1,6 +1,8 @@
 node_modules
 target
 dist
+dist-web
+.wrangler
 .vite
 shots
 assets-src/cache

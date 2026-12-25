@@ -3,10 +3,12 @@
 // it is shown, the rest follows, nearest first, so that the next rooms are ready before the camera gets there. A size that arrives while its texture is on the screen is faded in.
 // All sizes together stay within a memory budget; what has not been drawn for some time goes back to its first size when room is needed.
 // A server that knows no ranges sends the whole file: then everything is there at once.
+// The published site (tools/web.mjs) has every size as a file of its own instead, because Cloudflare's static hosting knows no ranges: <file>.head is the first piece, <file>.0 the largest size.
 import * as THREE from 'three';
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
 const HEAD = 88 * 1024, HEAD_SMALL = 56 * 1024; // first piece: colour (reaches 512 pixels), normals and the rest (256)
+const PIECES = import.meta.env.VITE_PIECES === '1';
 const FADE = 0.8; // seconds
 interface Info { w: number; h: number; levels: number; scheme: number; /** level 0 is this level of the file */ first: number; off: number[]; len: number[]; global: number; meta: number }
 interface Part { url: string; meta: Uint8Array; i: Info; /** compressed sizes that are here, by level */ data: Map<number, Uint8Array>; /** smallest number in `data` */ have: number; fmt: number }
@@ -52,7 +54,7 @@ const PLAIN = new Set([0x8dbd, 0x9272, 0x9270]), HALF = new Set([0x83f0, 0x83f1,
 interface Opened { p: Part; tex: THREE.CompressedTexture }
 /** First piece of a file. null: a kind of file that this path does not know (use the ordinary loader). */
 async function open(url: string, fine: boolean): Promise<Opened | null> {
-  let { b, part } = await bytes(url, 0, opt.all ? undefined : fine ? HEAD : HEAD_SMALL); let i = info(b); if (!i) return null; if (part && (i.off[i.levels - 1] + i.len[i.levels - 1] > b.length || i.levels < 3)) { b = (await bytes(url, 0)).b; part = false; }
+  let { b, part } = await (PIECES && !opt.all ? bytes(`${url}.head`, 0) : bytes(url, 0, opt.all ? undefined : fine ? HEAD : HEAD_SMALL)); let i = info(b); if (!i) return null; if (PIECES) part = i.off[0] + i.len[0] > b.length; if (part && (i.off[i.levels - 1] + i.len[i.levels - 1] > b.length || i.levels < 3)) { b = (await bytes(url, 0)).b; part = false; }
   let n = 0; while (Math.max(i.w, i.h) >> n > opt.max && n < i.levels - 1) n++; if (n) i = trim(i, n); const p: Part = { url, meta: b.slice(0, i.meta), i, data: new Map(), have: i.levels, fmt: 0 }; keep(p, b, 0); if (p.have === i.levels) return null;
   const tex = await parse(pack(p, p.have)), f = tex.format as number; p.fmt = tex.colorSpace === THREE.SRGBColorSpace ? SRGB[f] : SRGB[f] || PLAIN.has(f) ? f : 0; return p.fmt && tex.isCompressedTexture ? { p, tex } : null;
 }
@@ -124,7 +126,8 @@ function choose(parallel: number, ahead: boolean) {
 }
 async function raise(it: Item, to: number) {
   it.busy = true; running++; try {
-    const got = await Promise.all(it.parts.map(async p => { if (!p) return null; if (p.have > to) { const a = p.i.off[p.have - 1]; const r = await bytes(p.url, a, p.i.off[to] + p.i.len[to], it.want < it.level ? 'auto' : 'low'); keep(p, r.b, r.part ? a : 0); if (p.have > to) throw new Error('short'); } return (await parse(pack(p, to))).mipmaps as THREE.CompressedTextureMipmap[]; }));
+    const got = await Promise.all(it.parts.map(async p => { if (!p) return null; if (PIECES && p.have > to) { const need = Array.from({ length: p.have - to }, (_, k) => to + k); const r = await Promise.all(need.map(l => bytes(`${p.url}.${p.i.first + l}`, 0, undefined, it.want < it.level ? 'auto' : 'low'))); need.forEach((l, k) => { if (r[k].b.length !== p.i.len[l]) throw new Error('short'); p.data.set(l, r[k].b); }); p.have = to; }
+      else if (p.have > to) { const a = p.i.off[p.have - 1]; const r = await bytes(p.url, a, p.i.off[to] + p.i.len[to], it.want < it.level ? 'auto' : 'low'); keep(p, r.b, r.part ? a : 0); if (p.have > to) throw new Error('short'); } return (await parse(pack(p, to))).mipmaps as THREE.CompressedTextureMipmap[]; }));
     await new Promise<void>((ok, no) => { let id: WebGLTexture; const step = (b: number, f: () => void) => { const g = () => { try { f(); } catch (e) { no(e); } }; if (driven) uploads.push({ f: g, b }); else g(); }; const n = ref(it).i.levels - to;
       step(1e5, () => { id = storage(it, to); for (let l = n - 1; l >= Math.min(2, n - 1); l--) got.forEach((m, z) => m && put(it, id, l, z, m[l])); }); for (let l = Math.min(1, n - 2); l >= 0; l--) got.forEach((m, z) => { if (m) step((m[l].data as Uint8Array).byteLength, () => put(it, id, l, z, m[l])); });
       step(0, () => { const old = it.id, up = it.level - to; it.id = id; it.level = to; it.set = ''; it.fade = 0; if (up > 0 && it.used >= clock - 0.5 && !hurry) { it.fade = it.want0 = up; fading.add(it); } else fading.delete(it); params(it); gl.deleteTexture(old); ok(); }); });

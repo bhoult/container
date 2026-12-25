@@ -1,0 +1,13 @@
+// container.hoult.co: the program, served by a Worker with static assets only (Cloudflare's free
+// static hosting, no code, so no daily limit). Build first, then deploy:
+//   node tools/web.mjs && npx wrangler deploy
+{
+  "name": "container",
+  "account_id": "de21b4e4603c0403fcebe34faf48752e",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./dist-web", "not_found_handling": "none" },
+  // Wrangler creates the DNS record for the custom domain itself; the *.hoult.co wildcard is left alone.
+  "routes": [{ "pattern": "container.hoult.co", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
