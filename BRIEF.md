@@ -75,7 +75,7 @@ After adding any asset run `node tools/index-assets.mjs`.
 | **wire and speed** | `src/engine/wireframe.ts`, `quality.ts` |
 | **designs** (three authors) | `designs/*.json` (each their own), `docs/DESIGNS.md` additions |
 
-Need something from another area? Message its owner (`SendMessage`, addresses in `docs/ROSTER.md`), or list it under needs; do not edit their files. If you find a bug in someone's area, tell them precisely (file, line, cause).
+Need something from another area? Message its owner, or list it under needs; do not edit their files. If you find a bug in someone's area, tell them precisely (file, line, cause).
 
 ## Working together
 - **Work in your own worktree**: `tools/wt.sh <name>` prints its path (`~/programming/container-wt/<name>`, branch `wt/<name>`). Assets are shared with the main checkout by links; baked light and thumbnails are your own copies. Never edit files in the main checkout.
