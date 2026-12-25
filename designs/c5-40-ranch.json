@@ -151,7 +151,7 @@
   {"m": "books_row_60", "p": [-1.36, 0.82, 2.12], "r": 90, "on": "living"},
   {"m": "cushion_a", "p": [-0.85, 0.45, 2.95], "r": 80, "on": "living"},
   {"m": "cushion_c", "p": [-0.85, 0.45, 1.45], "r": 100, "on": "living"},
-  {"m": "throw_draped", "p": [-0.5, 0.45, 2.1], "r": 90, "on": "living"},
+  {"m": "throw_folded", "p": [-0.45, 0.45, 2.2], "r": 90, "on": "living"},
   {"m": "cabinet_low_120", "p": [-3.395, 0, 0.85], "r": 90, "on": "living"},
   {"m": "record_player", "p": [-3.4, 0.76, 1.1], "r": 90, "on": "living"},
   {"m": "table_lamp_b", "p": [-3.4, 0.76, 0.45], "on": "living"},
