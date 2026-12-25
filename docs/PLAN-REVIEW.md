@@ -101,7 +101,7 @@ A slider to a roof deck or a balcony is a door to the outside, but not a way to 
 
 ### The Courtyard, `c3-20-court`, 416 sq ft
 **Works:** every room looks at the fire garden; the studio is a real guest room with a door. Bath and laundry beside it.
-**After a month:** from bed to bath you walk through the kitchen, the living room, and the laundry hall: three rooms and 30 ft, past guests at the table. The bedroom door opens beside the fridge, so the kitchen's noise and smell are the bedroom's. Hooks hang in the laundry hall across the room from the front door. The kitchen's worktop is an L with one short free piece. A floor lamp stands 7 in from the stove.
+**After a month:** from bed to bath you walk through the kitchen, the living room, and the laundry hall: three rooms and 30 ft, past guests at the table. The bedroom door opens beside the fridge, so the kitchen's noise and smell are the bedroom's. The kitchen's worktop is an L with one short free piece. A floor lamp stands 7 in from the stove.
 
 ### The Zigzag, `c3-40-20-zigzag`, 563 sq ft
 **Works:** the clearest plan of the middle sizes. Entrance with laundry, bench and hooks; bedroom and its bath at one end, office with daybed and a second shower at the other. Light on two sides of each room.
@@ -152,3 +152,22 @@ A slider to a roof deck or a balcony is a door to the outside, but not a way to 
 6. **Double:** a second bedroom of 70 sq ft and a hall one can walk through with a basket.
 
 For all others the first purchase should be the same two things: front doors with a 36 in leaf, and bedroom windows that open.
+
+## What was changed
+
+Six homes, one commit each, so that each can be taken or left. Names, containers and decks stay. The light and the pictures of these six have to be made again. Pictures: `docs/plan-review/<id>-before.png` and `-after.png` (blue in the Retreat's: roofs).
+
+| Home | Change | Before | After | What it costs |
+|---|---|---|---|---|
+| Gallery | A hall along the closed north side to the bedroom; bathroom beside it; table and stove on the north wall, kitchen and sofa under the south windows; hinged glass door; hooks indoors | bedroom through the bathroom; 65 sq ft; toilet 12 in; stove 16 in from a chair; slider only | own hall, 36 in; 70 sq ft; toilet 15 in; stove 31 in from the table; hinged door | The kitchen is 1.2 m plus a washing machine under the worktop, not 1.8 m; no television in the bedroom |
+| Courtyard | Bedroom and studio change places | bed to bath through three rooms, 30 ft | bed to bath 8 ft, through the hall | The guest or worker in the studio now passes the kitchen, or uses the glass door to the garden |
+| Perch | A table for two under a big window that swings up like a hatch; hinged glass door with a canopy; stove in a corner of tile | no table indoors; slider only; toilet 13 in from the wall | table and bench for two; 34 in door; toilet 15 in | The south side no longer slides open over 2.5 m |
+| Bridge | The room under the bridge becomes the guests' entrance, with bench and hooks beside the laundry, and gets a door to their hall | guests come in from the open deck; halls 33 and 35 in | dry way in; halls 36 in; an escape window upstairs | The laundry is no longer a closed room; the low cupboard stays |
+| Retreat | Thin roofs over the gap between kitchen and bedroom and between guests and living room; a glass door from the bedroom to the bathing deck | 1.26 m of open sky on the way to breakfast; 40 ft from bed to laundry and shower | roofed from door to door; 25 ft | A little less sky between the houses |
+| Double | Inside walls moved by 4 to 14 in | second bedroom 61 sq ft; hall 31 in; toilet 14 in | 70 sq ft; 36 in; 15 in; a 2 m wardrobe in the main bedroom | The laundry is 1.32 m wide, not 1.46; the living room loses 6 in |
+
+In five of the six the front door is now wide enough for a 36 in leaf (about 34 in clear). In the Bridge it stays at 31.9 in, because a wider leaf would hit the spiral stair.
+
+**Not solved, on purpose:** the bed of the Perch still fills its alcove; one gets in from the lower half of its open side. A way of 2 ft beside it would cost the sofa. The Nook, the Lookout, the Dogtrot and the Hamlet are argued for above.
+
+**Next, if there is another round:** the third bedrooms of the Family House and the Courtyard House and the two small ones of the Ridge House need 4 to 23 in more length each; the Longhouse needs 5 in more hall; and every unstyled bedroom window should become `casement`.
