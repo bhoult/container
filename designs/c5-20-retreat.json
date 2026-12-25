@@ -42,7 +42,7 @@
   {"c":"G","from":[-8.6,1.42],"to":[-6.162,1.42],"openings":[{"type":"pocket","span":[-7.002,-6.282],"hinge":"a"}]},
   {"c":"M","from":[2.2,-3.9],"to":[4.638,-3.9],"openings":[{"type":"pocket","span":[2.31,3.015],"hinge":"b"}]},
   {"c":"S","from":[6.3,-6.3],"to":[8.738,-6.3]},
-  {"c":"S","from":[6.3,-4.35],"to":[8.738,-4.35],"openings":[{"type":"glass","span":[6.65,7.37],"swing":-1,"hinge":"a"}]}
+  {"c":"S","from":[6.3,-4.35],"to":[8.738,-4.35],"openings":[{"type":"glass","span":[6.65,7.37],"swing":-1,"hinge":"b"}]}
  ],
  "rooms": [
   {"id":"bath2","name":"Guest shower room","type":"bath","c":"G","rect":[-8.6,-0.2,-6.162,1.42],"floor":{"set":"floor_slate"},"wall":{"set":"tile_zellige","tint":"#e6dfcf"}},

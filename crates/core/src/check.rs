@@ -329,9 +329,9 @@ mod tests {
         assert!(has(&at("sofa_200", "0.2,0,0.3", 0), "the front door swings through sofa_200"));
     }
     #[test] fn finds_doors_that_swing_through_each_other() {
-        // the front door opens inwards from x = -0.35 to 0.6; a second partition close to it has a door that opens towards it, or slides
+        // the front door opens inwards from x = -0.35 to 0.6; a second partition close to it has a door hung near the same wall that opens towards it, or slides
         let at = |x: f32, door: &str| { let h = HOME.replace("ITEMS", "").replace(r#"{"type":"door","span":[0.2,1.0]}]}"#, &format!(r#"{{"type":"door","span":[0.2,1.0]}}]}},{{"c":"A","from":[{x},-1.219],"to":[{x},1.219],"openings":[{door}]}}"#)); has(&check(&Design::parse(&h).unwrap(), &lib()), "swing through each other") };
-        assert!(at(1.0, r#"{"type":"door","span":[0.2,1.0],"swing":-1}"#)); assert!(!at(1.0, r#"{"type":"pocket","span":[0.2,1.0]}"#)); assert!(!at(1.0, r#"{"type":"door","span":[0.2,1.0],"swing":1}"#)); assert!(!at(4.0, r#"{"type":"door","span":[0.2,1.0],"swing":-1}"#));
+        assert!(at(1.0, r#"{"type":"door","span":[0.2,1.0],"hinge":"b","swing":-1}"#)); assert!(!at(1.0, r#"{"type":"pocket","span":[0.2,1.0]}"#)); assert!(!at(1.0, r#"{"type":"door","span":[0.2,1.0],"hinge":"b","swing":1}"#)); assert!(!at(4.0, r#"{"type":"door","span":[0.2,1.0],"hinge":"b","swing":-1}"#));
     }
     #[test] fn finds_a_bed_cut_off_in_its_room() { let bed = r#"{"m":"bed_queen","p":[-4.9,0,-0.15],"r":90}"#; assert!(!has(&run(bed), "bed_queen at (-4.90, -0.15) in room bed"), "free"); assert!(has(&run(&format!(r#"{bed},{{"m":"sofa_200","p":[-3.1,0,0],"r":90}}"#)), "bed_queen at (-4.90, -0.15) in room bed"), "a sofa across the room");
         let wall = |z: f32| { let h = HOME.replace(r#"{"type":"door","span":[0.2,1.0]}]}"#, &format!(r#"{{"type":"door","span":[0.2,1.0]}}]}},{{"c":"A","from":[-3.0,-1.219],"to":[-3.0,{z}]}}"#)).replace("ITEMS", bed); has(&check(&Design::parse(&h).unwrap(), &lib()), "in room bed is only") }; assert!(!wall(0.3) && wall(0.75), "a head wall that leaves too little room to walk round its end"); }
