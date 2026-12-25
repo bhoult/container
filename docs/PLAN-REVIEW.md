@@ -53,9 +53,9 @@ Numbers in **bold** miss the rule. Toilet: smaller side / front, in inches. Door
 | Double `c2-40-wide` | 70 (61) | casements | 36 (31) | 15 / 22 (14 / 27) | 33.9 (31.9) | none | in stone / 10 |
 | Courtyard `c3-20-court` | 80 (studio 79) | sliders, casement | none (34) | 16 / 22 (18 / 62) | 33.9 (30) | none | 5 / 36 (8 / 7) |
 | Zigzag `c3-40-20-zigzag` | 82 | sliders | 36 (34) | 16 / 22 | 33.9 (30) | none | 5 / 39 (6 / 15) |
-| Bridge `c3-40-bridge` | 116 | guest slider; upstairs casement, 33 x 42, sill 37 (fixed) | 36 (33 guest, 35 upstairs) | 16 / 22 (17) | 33.9 (31.9) | **spiral only** | 5 / 36 (8 / 17) |
+| Bridge `c3-40-bridge` | 116 | guest slider; upstairs casement, 33 x 42, sill 37 (fixed) | 36 (33 guest, 35 upstairs) | 15 / 22 (17) | 33.9 (31.9) | **spiral only** | 5 / 36 (8 / 17) |
 | Family Tee `c3-40-tee` | 85 | main slider; both children's rooms casements, 29 x 62 and 29 x 42 (fixed) | 36 (34) | 15 / 22 (13 / 25) | 33.9 (31.9) | none | in stone / 7 |
-| Hamlet `c4-20-hamlet` | 103 | guest door; bedroom house casement to the square, 26 x 42, sill 37 (fixed) | 41 | 15 / 33 (13) | 33.9 (30) | none | 14 / 36 (28) |
+| Hamlet `c4-20-hamlet` | 106 (guest house 103) | guest door; bedroom house casement to the square, 26 x 42, sill 37 (fixed) | 41 | 15 / 33 (13) | 33.9 (30) | none | 14 / 36 (28) |
 | Family House `c4-40-family` | 70 (66) | main: slider to a balcony; children's rooms casements, 22 x 48 and 38 x 46 (fixed) | 40 | 15 / 24 (9) | 33.9 (31.9) | straight, ok | in stone / 2 |
 | Ridge House `c4-mixed-ridge` | 70, 70 (56, 66) | main slider; second and guest casements, 22 x 42 and 26 x 44 (fixed) | 36 | 15 / 23 (13) | 33.9 (31.9) | spiral, to the lookout only | 8 / 42, the television 17 (8 / 16) |
 | Retreat `c5-20-retreat` | 101 | doors, sliders | none | 15 / 32 | 33.9 (31) | none | 6 / 36 (11 / 23) |
@@ -192,15 +192,16 @@ Six homes, one commit each, so that each can be taken or left. Names, containers
 
 ### Second round
 
-Seventeen homes, again one commit each; the Double needed nothing. Containers, decks, names and roofs stay. Outside, these things can be seen: front doors 2 to 4 in wider, a sash frame in some bedroom windows, the stove pipes of seven homes 8 to 12 in further into their corners (the Ell's 3 in), three bathroom windows moved along their wall (at the back of the Longhouse, upstairs in the Cantilever House, on the outer side of the Courtyard House), and the east end of the Ridge House (a small high window instead of a large one, one wider window to the north instead of two, a higher one beside the front door).
+Seventeen homes, again one commit each (Gallery, Ell, Bridge, Tee and Cantilever House have a second one for the shower); the Double needed nothing. Containers, decks, names and roofs stay. Outside, these things can be seen: front doors 2 to 4 in wider, a sash frame in some bedroom windows, the stove pipes of seven homes 8 to 12 in further into their corners (the Ell's 3 in), four bathroom windows moved along their wall (at the back of the Longhouse, on the outer sides of the Tee and the Courtyard House, and by 4 in at the front of the Gallery), and the east end of the Ridge House (a small high window instead of a large one, one wider window to the north instead of two, a higher one beside the front door).
 
 | What | Done |
 |---|---|
-| Escape windows | A casement in 16 bedrooms and alcoves of 10 homes. Only the Perch needed another window: its sheet of glass at the foot of the bed is now a pair of casements down to 4 in above the floor. |
-| Front doors | 1.00 m openings everywhere, the Nook 0.96 m. The Bridge's moved 5 in north, where a 36 in leaf passes the spiral stair. |
+| Escape windows | A casement in 16 bedrooms and alcoves of 10 homes. Two of them are new windows: the sheet of glass at the foot of the Perch's bed became a pair of casements down to 4 in above the floor, and the guest room of the Ridge House got one wide window to the north. |
+| Front doors | 1.00 m openings, the Nook 0.96 m. The Bridge's moved 5 in north, where a 36 in leaf passes the spiral stair. |
 | Bedrooms | Family House third 66 to 70 sq ft; Courtyard House third 68 to 70; Ridge House second 66 to 70 and guest 56 to 70. For the last one the corridor and the shower room behind it gave way to a shower room at the end of the house, reached through the guest bedroom. |
 | Halls | Longhouse, Ell, Dogtrot, Zigzag, Tee, Cantilever House and Courtyard House 31 to 34, now 36 in. |
 | Toilets | 15 in to each side in the Longhouse, Ell, Tee (both), Hamlet (both), Family House, Ridge House (both) and Cantilever House. |
+| Showers | The sliding half of the 1.20 m shower opened behind the toilet or the basin in the Ell, the Bridge (upstairs) and the family bathroom of the Tee, and after the changes also in the Gallery and the family bathroom of the Cantilever House. In four of them the bathroom is now the other way round, door included; in the Bridge a 90 cm basin replaces the 120 cm one. One steps in freely in all homes. |
 | Stoves | Furniture 36 in away in the Longhouse, Lookout, Dogtrot, Courtyard, Zigzag, Bridge, Hamlet and Retreat. In all but the Hamlet the stove itself also moved, 8 to 12 in towards its corner or its wall: beside a stove in the middle of a 7 ft 4 in room there are not 36 in for a chair. |
 
 **What it costs:** the Longhouse has a sofa for two instead of three; the Ell has no coffee table; the Ridge House's guest shower can only be reached through the guest bedroom, and its guests look north and south, no longer east; the bathrooms beside the wider halls have 22 in in front of the toilet, where they had 25 to 27; the stoves that moved now stand 5 to 6 in from tile, brick or steel (before 6 to 11), so the stove must be listed for that distance or the wall built as a shield with an air gap.
@@ -212,8 +213,9 @@ Seventeen homes, again one commit each; the Double needed nothing. Containers, d
 - **Gallery:** the sofa is 33 in from the stove. The room is 88 in wide, and the stove would have to stand 2 in from its wall to win the rest.
 - **Ell:** the kitchen ends 17 in from the stove. Between kitchen and sofa there are 6 ft; 36 in on both sides and the stove itself need 7 ft 7 in. The other way is the stove in the corner by the glass doors, which would move them.
 - **Ridge House:** the television is 17 in from the stove, and the wardrobe of the second bedroom 15 in, but behind an 8 in wall.
+- **Dogtrot:** the outside door of the bedroom wing stays at 30 in clear, since a wider leaf would not fit its hall. The front door in the living wing is wide enough.
 - **Bridge and Cantilever House:** the only stair is a spiral.
 - **Fireplaces** (Double, Tee, Family House, Cantilever House, Courtyard House): furniture stands near them as before. They are built in stone, hang free or are closed behind glass, and their makers' distances decide.
 - **Perch and Nook, for the checker:** it accepts both beds with a note. In the Perch one gets in over about half a metre of the bed's open side; the window at its foot is a way out, not a way in.
 
-**Looked at in 3D** before the new light was made: all 18 from outside, and one to three of the changed places inside each of the 17. The layouts read as drawn and nothing stands in a wall or a doorway in those views. How the rooms look in their own light still has to be judged after the light is made.
+**Looked at in 3D** before the new light was made: all 18 from outside, and one to three of the changed places inside each of the 17. The layouts read as drawn and nothing stands in a wall or a doorway in those views. The checker does not test on which side a shower opens; that was measured separately. How the rooms look in their own light still has to be judged after the light is made.
