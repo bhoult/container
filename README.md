@@ -13,7 +13,7 @@ npm install
 npm start
 ```
 
-Then open http://localhost:4180. The first start fetches the models and textures (about 400 MB) if they are not there and builds the program, later ones build only when something has changed. It runs on this computer only; nothing is sent anywhere.
+Then open http://localhost:4180. The first start fetches the models and textures (about 500 MB) if they are not there and builds the program, later ones build only when something has changed. It runs on this computer only; nothing is sent anywhere.
 
 - `npm start -- --lan` also lets phones, tablets and televisions on the home network open it. The address is printed.
 - `npm start -- --no-build` starts at once with the last build.
@@ -72,7 +72,7 @@ The homes follow real container sizes, and stairs, doors and passages were check
 
 After changing a home, `npm start` calculates its light again; that takes from one to about ten minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
 
-`public/assets` (models, textures, light, gallery pictures, about 400 MB) is not in git but in the release `assets-1` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
+`public/assets` (models, textures, light, gallery pictures, about 500 MB) is not in git but in the release `assets-1` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
 
 Building needs Linux with systemd, Node 24, Rust 1.90 with the `wasm32-unknown-unknown` target, and wasm-bindgen 0.2.130 in `~/.local/opt/wasm-bindgen`.
 

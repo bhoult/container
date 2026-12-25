@@ -1,5 +1,5 @@
 {
- "id": "c2-40-wide", "name": "The Double", "tagline": "Two 40 ft side by side, one room nearly 5 m wide",
+ "id": "c2-40-wide", "name": "The Double", "tagline": "Two 40 ft side by side, one room nearly 16 ft wide",
  "description": "Take out the wall between two containers and the narrowness is gone: a kitchen island, a dining table and a sofa in front of a stone fireplace all fit in one room of 32 square metres. The quiet half holds two full bedrooms, a bathroom and a laundry room off one hall, and coats and boots have their own bench at the front door. This is the one that feels like a house, and it has room for guests or a child.",
  "sleeps": 4, "order": 31, "cost": [205, 335],
  "palette": { "shell": "#27323d", "trim": "#17191b", "wall": {"set":"plaster","tint":"#ede8dd"}, "floor": {"set":"floor_oak"}, "ceiling": {"set":"plaster","tint":"#f5f2ea"},
