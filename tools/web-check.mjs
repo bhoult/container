@@ -1,9 +1,10 @@
 // Visits the program at an address the way a person's browser does and counts what is downloaded. Fails on errors, missing files and requests for pieces of files.
-//   tools/run.sh chrome 6G node tools/web-check.mjs --url https://container.hoult.co/ [--designs a,b] [--shots shots/web] [--size 1440x900] [--stay 12] [--ranges]
+//   tools/run.sh chrome 6G node tools/web-check.mjs --url https://container.hoult.co/ [--designs a,b] [--shots shots/web] [--size 1440x900] [--stay 12] [--ranges] [--at 104.21.9.67]
+// --at: the address to use for the host, while this network still remembers an older one
 import puppeteer from 'puppeteer-core'; import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const a = {}, av = process.argv.slice(2); for (let i = 0; i < av.length; i++) if (av[i].startsWith('--')) a[av[i].slice(2)] = av[i + 1] && !av[i + 1].startsWith('--') ? av[++i] : true;
 const [width, height] = String(a.size || '1440x900').split('x').map(Number), prof = mkdtempSync(join(tmpdir(), 'container-chrome-')), wait = ms => new Promise(r => setTimeout(r, ms));
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, userDataDir: prof, protocolTimeout: 300000, args: ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist', '--mute-audio', '--disable-audio-output', '--no-first-run', '--hide-scrollbars'] });
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, userDataDir: prof, protocolTimeout: 300000, args: ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist', '--mute-audio', '--disable-audio-output', '--no-first-run', '--hide-scrollbars', ...(a.at ? [`--host-resolver-rules=MAP ${new URL(a.url).hostname} ${a.at}`] : [])] });
 const bad = []; let n = 0, bytes = 0, ranges = 0, cached = 0;
 try {
   const page = await browser.newPage(), cdp = await page.createCDPSession(); await cdp.send('Browser.setDownloadBehavior', { behavior: 'deny' }).catch(() => {}); await cdp.send('Network.enable'); await page.setViewport({ width, height });

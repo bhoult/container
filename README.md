@@ -1,16 +1,19 @@
 # container
 
-Walk through homes built from shipping containers, in the browser, in real time.
+Walk through homes built from shipping containers, in the browser, in real time: **https://container.hoult.co**
+
+![The Family House, four 40 ft containers in a pine forest](docs/container.jpg)
 
 There are 18 homes made of one to five containers, 20 ft and 40 ft. Pick one from the gallery and the picture turns into a flight around and through it. Every home is furnished, with a kitchen, a bathroom, places to sleep, a laundry, and heating by stove or fireplace where the plan has one.
 
-## Start
+## Start it on your own computer
 
 ```
+npm install
 npm start
 ```
 
-Then open http://localhost:4180. The first start builds the program, later ones only when something has changed. It runs on this computer only; nothing is sent anywhere.
+Then open http://localhost:4180. The first start fetches the models and textures (about 400 MB) if they are not there and builds the program, later ones build only when something has changed. It runs on this computer only; nothing is sent anywhere.
 
 - `npm start -- --lan` also lets phones, tablets and televisions on the home network open it. The address is printed.
 - `npm start -- --no-build` starts at once with the last build.
@@ -65,8 +68,16 @@ The homes follow real container sizes, and stairs, doors and passages were check
 
 After changing a home, `npm start` calculates its light again; that takes from half a minute to about five minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
 
-`public/assets` (models, textures, light, gallery pictures, about 400 MB) is not in git. Keep a copy of that folder: making everything again takes hours and needs Blender 5.3.
+`public/assets` (models, textures, light, gallery pictures, about 400 MB) is not in git but in the release `assets-1` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
 
 Building needs Linux with systemd, Node 24, Rust 1.90 with the `wasm32-unknown-unknown` target, and wasm-bindgen 0.2.130 in `~/.local/opt/wasm-bindgen`.
+
+## Publishing
+
+```
+node tools/web.mjs && npx wrangler deploy
+```
+
+This builds `dist-web/` and sends it to container.hoult.co, a Cloudflare Worker with static files only (`wrangler.jsonc`). `tools/web-check.mjs` then visits the site like a person and reports errors, missing files and how much is downloaded: about 20 MB for the gallery, 100 to 135 MB more for the first home, usually 3 to 20 MB for each one after that.
 
 Sources of the downloaded models and textures: `docs/CREDITS.md`.
