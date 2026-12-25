@@ -58,7 +58,7 @@ impl Gen<'_> {
     fn door_leaf(&mut self, m: &Mats, f: &Frame, a: [f32; 2], y: [f32; 2], d: [f32; 2], style: &str) {
         let m = m.at((d[0] + d[1]) / 2.0); let has = |w: &str| style.contains(w); let w = 0.105; let inn = [d[0] + 0.012, d[1] - 0.012]; let (x0, x1) = (a[0] + w, a[1] - w);
         if has("plank") { let n = ((a[1] - a[0]) / 0.125).round().max(3.0); let w = (a[1] - a[0]) / n; for i in 0..n as usize { let x = a[0] + w * i as f32; for (k, dd, c) in [(&m.o, [d[0], m.split], m.chart), (&m.i, [m.split, d[1]], None)] { let (lo, hi) = f.cuboid(x + 0.0015, x + w - 0.0015, y[0], y[1], dd[0], dd[1]); self.b.block_m(k, &Mat4::IDENTITY, lo, hi, 0.003, Uv { along: Some(1), off: Vec2::new(i as f32 * 0.43, i as f32 * 0.31), row: None }, c, None); } } return; }
-        if has("flush") || has("steel") { self.bar(&m, f, a, y, d, 0.003); return; }
+        if (has("flush") || has("steel")) && !has("half") { self.bar(&m, f, a, y, d, 0.003); return; } // "half steel": painted, with glass in its upper half
         if has("half") { let mid = y[0] + 0.98; self.ring(&m, f, a, y, [w, w, 0.20, w], d, 0.003); self.bar(&m, f, [x0, x1], [mid, mid + 0.12], d, 0.003); self.bar(&m, f, [x0 - 0.005, x1 + 0.005], [y[0] + 0.195, mid + 0.005], inn, 0.0); let gy = [mid + 0.12, y[1] - w]; self.pane(&m, f, [x0, x1], gy, m.split, false); let x = (x0 + x1) / 2.0; self.bar(&m, f, [x - 0.011, x + 0.011], gy, [d[0] + 0.006, d[1] - 0.006], 0.003); return; }
         let mid = y[0] + 0.92; self.ring(&m, f, a, y, [w, w, 0.19, w], d, 0.003); self.bar(&m, f, [x0, x1], [mid, mid + 0.12], d, 0.003); for yy in [[y[0] + 0.185, mid + 0.005], [mid + 0.115, y[1] - w + 0.005]] { self.bar(&m, f, [x0 - 0.005, x1 + 0.005], yy, inn, 0.0); }
     }

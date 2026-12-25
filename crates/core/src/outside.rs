@@ -42,7 +42,7 @@ impl Gen<'_> {
     }
     /// A steel member between two points: "box" or "i".
     pub fn member(&mut self, a: Vec3, b: Vec3, size: f32, shape: &str, k: &Key, chart: Option<usize>, al: Vec3) {
-        let d = b - a; let len = d.length(); if len < 0.02 { return; } let z = d / len; let x = if z.y.abs() > 0.95 { Vec3::X } else { Vec3::Y.cross(z).normalize() }; let y = z.cross(x); let m = Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), a.extend(1.0)); let s = size / 2.0; let uv = Uv { along: Some(2), ..Default::default() };
+        let d = b - a; let len = d.length(); if len < 0.02 { return; } let z = d / len; let x = if z.y.abs() > 0.95 { (Vec3::X - z * z.x).normalize() } else { Vec3::Y.cross(z).normalize() }; let y = z.cross(x); let m = Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), a.extend(1.0)); let s = size / 2.0; let uv = Uv { along: Some(2), ..Default::default() };
         if shape == "i" { let t = (size * 0.06).max(0.007); for (lo, hi) in [([-s * 0.62, -s, 0.0], [s * 0.62, -s + t * 1.4, len]), ([-s * 0.62, s - t * 1.4, 0.0], [s * 0.62, s, len]), ([-t / 2.0, -s + t * 1.4, 0.0], [t / 2.0, s - t * 1.4, len])] { self.b.block_m(k, &m, lo.into(), hi.into(), 0.002, uv, chart, Some(al)); } } else { self.b.block_m(k, &m, Vec3::new(-s, -s, 0.0), Vec3::new(s, s, len), 0.008, uv, chart, Some(al)); }
     }
     pub fn steel(&mut self) {
