@@ -23,6 +23,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 ## What you can do
 
 - **Homes**: filter by number and size of containers, compare homes side by side, mark the ones either of you likes.
+- **On paper**: "Print the plans" under About this home gives a page of facts and every floor at a true scale (or a PDF, from the browser's print dialog).
 - **Place**: pine forest, mountain creek, desert, meadow, lake.
 - **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.
 - **Photo or wireframe**: `V` switches. The wireframe shows structure, windows, furniture, lamps and plants in their own colours.

@@ -7,10 +7,11 @@ import { streamSharp } from '../engine/stream';
 import { $, calm, h, icon, kept, radios, svg } from './dom';
 import { axo } from './axo';
 import { Tape } from './tape';
+import { printSheet } from './sheet';
 import { hearts, PlanView } from './facts';
 import { settingPicker, settingText, type Picker } from './setting';
 import { outside, roomSize } from './compare';
-import { bedsText, COST_NOTE, costText, ft2, ftin, m2, makeup, rectArea, type Design, type Summary } from './summary';
+import { bedsText, clear, COST_NOTE, costText, ft2, ftin, m2, makeup, rectArea, type Design, type Summary } from './summary';
 
 const MODES: [Mode, string, string][] = [['tour', 'Tour', 'Follow the tour'], ['walk', 'Walk', 'Walk around at eye height'], ['orbit', 'Orbit', 'Turn around the home from outside'], ['fly', 'Fly', 'Fly anywhere']]; const SPEEDS = [0.5, 1, 1.5, 2];
 const INKS: [string, string][] = [['Structure', '#d3e8ff'], ['Windows and doors', '#ffc877'], ['Furniture', '#ff9d86'], ['Lamps', '#ffe9a8'], ['Plants', '#7fdca4'], ['Land', '#4d7fae'], ['Water', '#45c8ea']]; // as in src/engine/wireframe.ts
@@ -96,13 +97,14 @@ export class Viewer {
 
   /** The page about the home, beside the view. */
   private fill(s: Summary, d: Design) {
-    const rooms = d.rooms.filter(r => !r.outdoor), out = d.rooms.filter(r => r.outdoor); const li = (r: Design['rooms'][number]) => h('li', null, h('button', { type: 'button', class: 'text', onclick: () => { this.see(); this.dir.goRoom(r.id); } }, r.name), h('span', null, roomSize(r)), h('span', null, ft2(rectArea(r.rect))));
+    const rooms = d.rooms.filter(r => !r.outdoor), out = d.rooms.filter(r => r.outdoor); const li = (r: Design['rooms'][number]) => h('li', null, h('button', { type: 'button', class: 'text', onclick: () => { this.see(); this.dir.goRoom(r.id); } }, r.name), h('span', null, roomSize(d, r)), h('span', null, ft2(rectArea(clear(d, r)))));
     const act = (n: string, label: string, f: (e: Event) => void) => h('button', { type: 'button', class: 'text', onclick: f }, icon(n), label);
     this.about.replaceChildren(h('div', { class: 'intro' }, h('h3', null, s.name), h('p', null, s.description)), h('figure', { class: 'drawing', role: 'img', 'aria-label': makeup(s) }, svg(axo(s, Math.min(1, 15 / (s.size[0] * 0.88 + s.size[1] * 0.48)), 'rem'))),
       h('dl', { class: 'facts2' }, ([['Built from', makeup(s)], ['Floor area', `${ft2(s.area)}, ${m2(s.area)}`], ['Bedrooms', `${bedsText(s)}${s.sleeps ? `, sleeps ${s.sleeps}` : ''}`], ['Bathrooms', String(s.baths)], ['Outside', `${outside(s)}, ${ftin(s.size[2])} high`], ...(s.outdoor ? [['Decks', `${ft2(s.outdoor)}, ${m2(s.outdoor)}`]] : []), ['Rough cost', costText(s.cost)]] as [string, string][]).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])), ...(s.cost ? [h('p', { class: 'note' }, COST_NOTE)] : []),
-      h('h3', null, 'Rooms'), h('ul', { class: 'rooms' }, rooms.map(li)), ...(out.length ? [h('h3', null, 'Outdoors'), h('ul', { class: 'rooms' }, out.map(li))] : []), h('div', { class: 'acts' }, act('save', 'Save a picture', () => void this.save()), act('link', 'Copy a link', e => void this.copy(e.currentTarget as HTMLElement)), act('full', 'Full screen', () => this.full()), act('back', 'Previous home', () => this.ui.step(-1)), act('next', 'Next home', () => this.ui.step(1)), act('keys', 'Keys', () => this.panel('help')))); this.about.scrollTop = 0;
+      h('h3', null, 'Rooms, measured between the walls'), h('ul', { class: 'rooms' }, rooms.map(li)), ...(out.length ? [h('h3', null, 'Outdoors'), h('ul', { class: 'rooms' }, out.map(li))] : []), h('div', { class: 'acts' }, act('save', 'Save a picture', () => void this.save()), act('print', 'Print the plans', e => void this.print(s, e.currentTarget as HTMLElement)), act('link', 'Copy a link', e => void this.copy(e.currentTarget as HTMLElement)), act('full', 'Full screen', () => this.full()), act('back', 'Previous home', () => this.ui.step(-1)), act('next', 'Next home', () => this.ui.step(1)), act('keys', 'Keys', () => this.panel('help')))); this.about.scrollTop = 0;
   }
   private say(b: HTMLElement, t: string) { const n = b.lastChild!; const was = n.textContent; n.textContent = t; setTimeout(() => { n.textContent = was; }, 2200); }
+  private async print(s: Summary, b: HTMLElement) { try { await printSheet(this.ui, s); } catch (e) { console.warn(e); this.say(b, 'That did not work'); } }
   private async copy(b: HTMLElement) { const l = this.ui.link(); try { await navigator.clipboard.writeText(l); } catch { const t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = l; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } this.say(b, 'Link copied'); }
   /** The view as a PNG, 4K on its long side where the screen is smaller. */
   async save() { const b = await this.shoot(); if (!b) return; const a = h('a', { href: URL.createObjectURL(b), download: `${(this.s?.name ?? 'container').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${this.ui.app.state.biome}-${this.ui.app.state.hour}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); this.flash(); }
