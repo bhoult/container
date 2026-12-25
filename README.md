@@ -40,6 +40,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 | 1 2 3 4 | Tour, walk, orbit, fly (3 again: the whole home) |
 | V | Photo or wireframe |
 | M | Floor plan |
+| T | Tape measure: a tap shows the way to the opposite wall or the ceiling, a second one the way between two points |
 | P | Place and weather |
 | L | Lamps on or off |
 | I | About this home |
