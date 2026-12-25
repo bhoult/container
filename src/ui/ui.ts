@@ -12,13 +12,14 @@ import { plate } from './facts';
 import { isDark } from './setting';
 import type { Models } from './plan';
 import { ready, type Cam, type Design, type Setting, type Summary } from './summary';
+import { takePicks } from './picks';
 import { Viewer } from './viewer';
 
-type What = 'likes' | 'compare' | 'pick' | 'open'; const KEYS: (keyof Setting)[] = ['biome', 'season', 'weather', 'hour'];
+type What = 'likes' | 'notes' | 'compare' | 'pick' | 'open'; const KEYS: (keyof Setting)[] = ['biome', 'season', 'weather', 'hour'];
 export interface OpenOpts { from?: Element | null; push?: boolean; setting?: Partial<Setting>; mode?: Mode; wire?: boolean; at?: Cam | null; /** go on at this part of the tour, 0 to 1 */ tour?: number; /** and stand still there */ still?: boolean }
 
 export class Ui {
-  list: Summary[] = []; stage = new Stage(); gallery!: Gallery; compare!: Compare; viewer!: Viewer; pick: Setting | null = null; current: Summary | null = null; modelsNow: Models | null = null; names = kept<[string, string]>('names', ['', '']); private liked = kept<Record<string, [boolean, boolean]>>('likes', {}); private subs = new Map<What, Set<() => void>>(); private files = new Map<string, Promise<Design>>(); private modelsP?: Promise<Models>; quiet = false; turn = 0; private fetched = new Set<string>();
+  list: Summary[] = []; stage = new Stage(); gallery!: Gallery; compare!: Compare; viewer!: Viewer; pick: Setting | null = null; current: Summary | null = null; modelsNow: Models | null = null; names = kept<[string, string]>('names', ['', '']); private liked = kept<Record<string, [boolean, boolean]>>('likes', {}); private noted = kept<Record<string, [string, string]>>('notes', {}); private subs = new Map<What, Set<() => void>>(); private files = new Map<string, Promise<Design>>(); private modelsP?: Promise<Models>; quiet = false; turn = 0; private fetched = new Set<string>();
   constructor(public app: App) {}
   on(w: What, f: () => void) { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }
   emit(w: What) { this.subs.get(w)?.forEach(f => f()); }
@@ -27,6 +28,14 @@ export class Ui {
   models(): Promise<Models> { return this.modelsP ??= fetch(asset('models/index.json')).then(r => r.ok ? r.json() : {}).then((m: Models) => this.modelsNow = m); }
   likes(id: string): [boolean, boolean] { return this.liked.get()[id] ?? [false, false]; }
   like(id: string, i: number) { const l = [...this.likes(id)] as [boolean, boolean]; l[i] = !l[i]; this.liked.set({ ...this.liked.get(), [id]: l }); this.emit('likes'); }
+  /** What each of the two has written about a home. */
+  notes(id: string): [string, string] { return this.noted.get()[id] ?? ['', '']; }
+  note(id: string, i: number, text: string) { const n = [...this.notes(id)] as [string, string]; n[i] = text.trim(); this.noted.set({ ...this.noted.get(), [id]: n }); this.emit('notes'); }
+  /** All that one of the two likes and has noted, to send and to take back. */
+  half(i: number) { const notes: Record<string, string> = {}; for (const s of this.list) if (this.notes(s.id)[i]) notes[s.id] = this.notes(s.id)[i]; return { likes: this.list.filter(s => this.likes(s.id)[i]).map(s => s.id), notes }; }
+  setHalf(i: number, o: { likes: string[]; notes: Record<string, string> }) { const l = { ...this.liked.get() }, n = { ...this.noted.get() }; for (const { id } of this.list) { const a = [...this.likes(id)] as [boolean, boolean], b = [...this.notes(id)] as [string, string]; a[i] = o.likes.includes(id); b[i] = o.notes[id] ?? ''; l[id] = a; n[id] = b; } this.liked.set(l); this.noted.set(n); this.emit('likes'); this.emit('notes'); }
+  /** The address brought somebody's picks: put them in, show the favourites, and leave a clean address behind. */
+  private picks() { const r = takePicks(this, location.hash); if (!r) return; history.replaceState(null, '', location.pathname + location.search); this.gallery.favourites(r); }
   who(i: number) { return this.names.get()[i] || (i ? 'Your partner' : 'You'); }
 
   /** The setting to begin from in a picker when nothing has been chosen. */
@@ -90,7 +99,7 @@ export class Ui {
 
   async start() {
     document.body.dataset.view = 'gallery'; this.app.paused = true; const r = this.read(); if (!r.id && Object.keys(r.set).length) this.pick = { ...this.nowSetting(), ...r.set }; this.list = await index(); this.compare = new Compare(this); this.viewer = new Viewer(this); this.gallery = new Gallery(this); this.compare.show(); this.paper(true); addEventListener('popstate', () => this.pop()); addEventListener('pointermove', (e: PointerEvent) => { if (e.movementX || e.movementY) this.quiet = false; }, true); addEventListener('keydown', () => { this.quiet = false; }, true);
-    addEventListener('pagehide', () => this.leave()); addEventListener('vite:preloadError', () => void this.renew(true));
+    this.picks(); addEventListener('hashchange', () => this.picks()); addEventListener('pagehide', () => this.leave()); addEventListener('vite:preloadError', () => void this.renew(true));
     if (r.id && this.find(r.id)) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, at: r.at, ...(r.at ? {} : this.where(r.id, r.mode)) }); else if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i)));
   }
 }
