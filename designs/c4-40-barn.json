@@ -19,7 +19,7 @@
   {"c": "W1", "side": "east", "type": "door", "span": [2.86, 3.76], "head": 2.1, "style": "plank"},
   {"c": "W1", "side": "east", "type": "door", "span": [-2.55, -1.65], "head": 2.1, "style": "plank"},
   {"c": "W1", "side": "east", "type": "door", "span": [4.87, 5.87], "head": 2.12, "style": "half"},
-  {"c": "E1", "side": "west", "type": "open", "span": [3.36, 4.5], "head": 2.25},
+  {"c": "E1", "side": "west", "type": "door", "span": [3.86, 4.66], "head": 2.1, "style": "pocket"},
   {"c": "E1", "side": "west", "type": "glass", "span": [4.87, 5.87], "head": 2.12, "panes": 1},
   {"c": "E1", "side": "west", "type": "door", "span": [1.42, 2.32], "head": 2.1, "style": "plank"},
   {"c": "E1", "side": "west", "type": "door", "span": [-3.1, -2.2], "head": 2.1, "style": "pocket"},
