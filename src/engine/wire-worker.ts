@@ -2,7 +2,7 @@
 // draw it: both face normals (outlines), how far the next line is on either side (density), how sharp the fold is, and the size of the loose piece it belongs to.
 // An edge is 12 numbers of 16 bits (three texels of an RGBA16UI texture):   a.xyz n1 | b.xyz n2 | spacing1,spacing2  fold,size  windA (or kind)  windB
 export interface GeoJob { t: 'geo'; id: string; pos: Float32Array | Int16Array | Uint16Array | Int8Array | Uint8Array; stride: number; off: number; scale: number; n: number; index: Uint32Array | Uint16Array | null; veg: Uint8Array | null }
-export interface Placed { id: string; m: number[]; kind: number; fill: boolean }
+export interface Placed { id: string; m: number[]; kind: number; fill: boolean; /** place of the surface's colour in `uTint`; absent: that of its kind */ tone?: number }
 export interface BakeJob { t: 'bake'; token: number; key: string; parts: Placed[] }
 export interface BakeOut { token: number; key: string; edges: Uint16Array; n: number; lo: number[]; size: number[]; fill: Uint16Array; fillIndex: Uint32Array; ms: number }
 
@@ -55,7 +55,7 @@ function bake(j: BakeJob): BakeOut {
       const a = m.ea[i], b = m.eb[i]; edges[w] = q[a * 3]; edges[w + 1] = q[a * 3 + 1]; edges[w + 2] = q[a * 3 + 2]; edges[w + 3] = nrm(m.n1, i * 3); edges[w + 4] = q[b * 3]; edges[w + 5] = q[b * 3 + 1]; edges[w + 6] = q[b * 3 + 2]; edges[w + 7] = m.fold[i] === NONE ? edges[w + 3] : nrm(m.n2, i * 3);
       edges[w + 8] = log8(m.h[i * 2] * sc) | log8(m.h[i * 2 + 1] * sc) << 8; edges[w + 9] = m.fold[i] | log8(m.piece[i] * sc) << 8; edges[w + 10] = m.wind ? m.wind[a] : p.kind; edges[w + 11] = m.wind ? m.wind[b] : 0;
     }
-    if (p.fill) { const n = v.length / 3; for (let i = 0; i < n; i++) { fill[(fv + i) * 4] = q[i * 3]; fill[(fv + i) * 4 + 1] = q[i * 3 + 1]; fill[(fv + i) * 4 + 2] = q[i * 3 + 2]; fill[(fv + i) * 4 + 3] = p.kind; } for (let i = 0; i < m.tri.length; i++) fillIndex[fi++] = m.tri[i] + fv; fv += n; }
+    if (p.fill) { const n = v.length / 3; for (let i = 0; i < n; i++) { fill[(fv + i) * 4] = q[i * 3]; fill[(fv + i) * 4 + 1] = q[i * 3 + 1]; fill[(fv + i) * 4 + 2] = q[i * 3 + 2]; fill[(fv + i) * 4 + 3] = p.tone ?? p.kind; } for (let i = 0; i < m.tri.length; i++) fillIndex[fi++] = m.tri[i] + fv; fv += n; }
   });
   return { token: j.token, key: j.key, edges, n: ne, lo, size, fill, fillIndex, ms: performance.now() - t0 };
 }
