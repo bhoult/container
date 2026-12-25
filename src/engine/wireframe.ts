@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { Ctx, WireLike } from '../state';
 import type { Post } from './post';
 import { asset } from '../engine-assets';
+import { SLOTS, type Finishes } from '../house/finishes';
 import { holdQuality } from './quality';
 import { veg, VEG_WIND, type VegTag } from '../world/veg-material';
 import type { BakeOut, GeoJob, Placed } from './wire-worker';
@@ -14,6 +15,8 @@ import type { BakeOut, GeoJob, Placed } from './wire-worker';
 const KIND = { structure: 0, opening: 1, furniture: 2, plant: 3, land: 4, water: 5, lamp: 6, rock: 7 };
 const INK = ['#d3e8ff', '#ffc877', '#ff9d86', '#7fdca4', '#5b93c8', '#45c8ea', '#ffe9a8', '#8fa9c4']; // line colour by kind of thing
 const TINT = ['#22405f', '#4a4030', '#4a3140', '#1d4437', '#10243a', '#0d3a50', '#5c5230', '#223346']; // the same for surfaces, added faintly to the paper
+/** Things whose colour people can change (house/finishes.ts) have places of their own after those of the kinds: a chosen colour lies on them as a thin wash. */
+const SLOT = new Map(SLOTS.map((s, i) => [s.id as string, TINT.length + i])), TINTS = TINT.length + SLOTS.length, INDOORS = new Set(['fronts', 'top', 'linen', 'accent']);
 const BUILT = new Set(['container', 'stairs', 'foundation', 'structure', 'service', 'path']); // models that are part of the building
 const SECONDS = 0.85;
 
@@ -67,24 +70,24 @@ void main(){
   gl_FragColor = vec4(vC * a, a);
 }`;
 const fillV = /* glsl */`
-attribute vec4 fp; uniform vec3 uLo, uSz; uniform vec3 uTint[8]; varying vec3 vP; flat varying vec3 vT;
+attribute vec4 fp; uniform vec3 uLo, uSz; uniform vec4 uTint[${TINTS}]; varying vec3 vP; flat varying vec4 vT;
 void main(){ vec4 w = vec4(fp.xyz / 65535. * uSz + uLo, 1.);
   #ifdef USE_INSTANCING
     w = instanceMatrix * w;
   #endif
   w = modelMatrix * w; vP = w.xyz; vT = uTint[int(fp.w + .5)]; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const fillF = /* glsl */`
-uniform vec3 uCam, uPaper; varying vec3 vP; flat varying vec3 vT;
-void main(){ vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(uCam - vP); float f = abs(dot(n, v)); gl_FragColor = vec4(uPaper + vT * (.05 + .30 * f * f) * (.75 + .25 * n.y * n.y), 1.); }`;
+uniform vec3 uCam, uPaper; varying vec3 vP; flat varying vec4 vT;
+void main(){ vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(uCam - vP); float f = abs(dot(n, v)); gl_FragColor = vec4(uPaper + vT.rgb * (.05 + .30 * f * f) * (.75 + .25 * n.y * n.y), vT.a); }`; // a: 1, or 0.5 where people chose the colour
 const sheetF = /* glsl */`
 uniform sampler2D tF, tL, tZ; uniform float uP; uniform vec2 uRes; uniform vec3 uPaper, uSkyLow; uniform mat4 uInv; uniform float uLight, uFar; ${LIN}
 void main(){
   ivec2 q = ivec2(gl_FragCoord.xy); vec4 l = texelFetch(tL, q, 0); float z = texelFetch(tZ, q, 0).r; vec2 uv = gl_FragCoord.xy / uRes * 2. - 1.; vec4 r4 = uInv * vec4(uv, 1., 1.); vec3 r = normalize(r4.xyz / r4.w);
-  bool sky = z >= 1.; float dist = sky ? 1e4 : lin(z) * length(vec2(1.)); vec3 paper = sky ? mix(uSkyLow, uPaper, smoothstep(-.02, .35, r.y)) : mix(texelFetch(tF, q, 0).rgb, uSkyLow, smoothstep(30., 500., dist));
+  bool sky = z >= 1.; float dist = sky ? 1e4 : lin(z) * length(vec2(1.)); vec4 f = texelFetch(tF, q, 0); vec3 paper = sky ? mix(uSkyLow, uPaper, smoothstep(-.02, .35, r.y)) : mix(f.rgb, uSkyLow, smoothstep(30., 500., dist));
   paper *= 1. - .35 * smoothstep(.4, 1.7, dot(uv * vec2(.9, .8), uv)); float k = 1., glow = 0.;
   if (uP < 1.) { float far = 1. - exp(-dist * .8 / uFar); k = clamp((uP - far * .5) / .5, 0., 1.); glow = k > 0. ? exp(-pow((k - .3) / .16, 2.)) : 0.; }
   float ink = smoothstep(.02, .4, k), sheet = smoothstep(.3, .95, k); float a = min(1., l.a * ink * (1. + glow)); vec3 c = min(l.rgb * ink * (1. + 1.2 * glow), 1.); c = paper * sheet * (1. - a) + c; // l.rgb is already multiplied by its strength
-  if (uLight > 0.) { vec3 lp = mix(vec3(.945, .93, .89), vec3(.80, .83, .84), clamp((sky ? .25 * smoothstep(.3, -.02, r.y) : .12 + 2.2 * dot(paper - uPaper, vec3(.4))), 0., 1.)); lp *= 1. - .10 * smoothstep(.4, 1.7, dot(uv * vec2(.9, .8), uv)); // drawn with coloured ink on light paper
+  if (uLight > 0.) { vec3 lp = mix(vec3(.945, .93, .89), vec3(.80, .83, .84), clamp((sky ? .25 * smoothstep(.3, -.02, r.y) : .12 + 2.2 * dot(paper - uPaper, vec3(.4))), 0., 1.)); if (!sky && f.a < .75) lp = vec3(.945, .93, .89) * (.45 + .55 * clamp((f.rgb - uPaper) / .3, 0., 1.)); lp *= 1. - .10 * smoothstep(.4, 1.7, dot(uv * vec2(.9, .8), uv)); // drawn with coloured ink on light paper
     vec3 ik = l.a > 0. ? l.rgb / l.a : vec3(0.); ik = pow(ik, vec3(2.6)) * .42; float la = min(1., pow(l.a, .8)) * ink; c = lp * sheet * (1. - la) + ik * la; a = la; }
   gl_FragColor = vec4(c + vec3(.10, .22, .34) * glow * .35 * (1. - a) * (1. - uLight), max(sheet, a));
 }`;
@@ -99,7 +102,7 @@ const ONE = new THREE.Matrix4();
 export class Wire implements WireLike {
   on = false; /** 0 photo, 1 lines */ phase = 0; edges = 0; buildMs = 0; busy = false;
   private lineScene = new THREE.Scene(); private fillScene = new THREE.Scene(); private drawn: Drawn[] = []; private worker?: Worker; private waiting = new Map<string, (o: BakeOut) => void>(); private token = 0; private a?: THREE.WebGLRenderTarget; private b?: THREE.WebGLRenderTarget; private offFor = 0; private sent = new Set<string>(); private job: Promise<void> = Promise.resolve(); private wanted = false; private models: Record<string, { category?: string }> = {}; private size = new THREE.Vector2();
-  private u = { uRes: { value: new THREE.Vector2(1, 1) }, uPx: { value: 1 }, uNear: { value: 0.05 }, uCam: { value: new THREE.Vector3() }, uZ: { value: new THREE.Vector2(0.05, 6000) }, uInk: { value: INK.map(srgb) }, uTint: { value: TINT.map(srgb) }, uPaper: { value: srgb('#0a1524') }, uSkyLow: { value: srgb('#12263c') }, tZ: { value: null as THREE.Texture | null }, tF: { value: null as THREE.Texture | null }, tL: { value: null as THREE.Texture | null }, uP: { value: 1 }, uLight: { value: 0 }, uFar: { value: 10 }, uInv: { value: new THREE.Matrix4() } };
+  private u = { uRes: { value: new THREE.Vector2(1, 1) }, uPx: { value: 1 }, uNear: { value: 0.05 }, uCam: { value: new THREE.Vector3() }, uZ: { value: new THREE.Vector2(0.05, 6000) }, uInk: { value: INK.map(srgb) }, uTint: { value: tints(null) }, uPaper: { value: srgb('#0a1524') }, uSkyLow: { value: srgb('#12263c') }, tZ: { value: null as THREE.Texture | null }, tF: { value: null as THREE.Texture | null }, tL: { value: null as THREE.Texture | null }, uP: { value: 1 }, uLight: { value: 0 }, uFar: { value: 10 }, uInv: { value: new THREE.Matrix4() } };
   private sheet: THREE.Mesh; private sheetScene = new THREE.Scene(); private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private lineProto: THREE.ShaderMaterial; private vegProto: THREE.ShaderMaterial; private fillProto: THREE.ShaderMaterial;
   constructor(private ctx: Ctx, private post: Post) {
     const max = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, toneMapped: false } as const;
@@ -118,14 +121,14 @@ export class Wire implements WireLike {
 
   // ---- gathering
   private gather(): { chunks: Chunk[]; geos: Map<string, THREE.Mesh> } {
-    const chunks = new Map<string, Chunk>(), geos = new Map<string, THREE.Mesh>(); const home = this.ctx.home(), world = this.ctx.world(); const put = (key: string, init: Partial<Chunk>, m: THREE.Mesh, mat: THREE.Matrix4, kind: number, fill: boolean, geo = m.geometry) => { let c = chunks.get(key); if (!c) chunks.set(key, c = { key, kind: -1, parts: [], ...init }); if (geo === m.geometry) geos.set(geo.uuid, m); c.parts.push({ id: geo.uuid, m: mat.toArray(), kind, fill }); };
+    const chunks = new Map<string, Chunk>(), geos = new Map<string, THREE.Mesh>(); const home = this.ctx.home(), world = this.ctx.world(); const put = (key: string, init: Partial<Chunk>, m: THREE.Mesh, mat: THREE.Matrix4, kind: number, fill: boolean, geo = m.geometry, tone?: number) => { let c = chunks.get(key); if (!c) chunks.set(key, c = { key, kind: -1, parts: [], ...init }); if (geo === m.geometry) geos.set(geo.uuid, m); c.parts.push({ id: geo.uuid, m: mat.toArray(), kind, fill, tone }); };
     const names = (m: THREE.Mesh) => (Array.isArray(m.material) ? m.material[0] : m.material); const clear = (mt: THREE.Material) => mt.transparent || /^(glass|water|fire|curtain_sheer)/.test(mt.name.replace(/^lib_/, ''));
     if (home) {
       home.group.updateMatrixWorld(true); const inv = new THREE.Matrix4(); const walk = (o: THREE.Object3D, mover: THREE.Object3D | null, item: any) => {
         if (o.userData.wire === false || !o.visible) return; if (/^mover_/.test(o.name)) { mover = o; inv.copy(o.matrixWorld).invert(); } if (o.userData.item) item = o.userData.item;
         if (o instanceof THREE.Mesh && !(o as any).isInstancedMesh && o.geometry.attributes.position && !/^(flames|sparks|smoke)$/.test(names(o).name)) {
           const mt = names(o), cat = String(o.userData.cat ?? ''); const kind = /^emit/.test(mt.name) ? KIND.lamp : item ? (/^(plant|cactus)|green_wall/.test(item.m) ? KIND.plant : BUILT.has(this.models[item.m]?.category ?? '') ? KIND.structure : KIND.furniture) : /window|door|glass|opening|frame/.test(cat) || clear(mt) ? KIND.opening : KIND.structure; const room = o.userData.room ?? item?.room ?? -1;
-          const key = mover ? `m:${mover.uuid}` : `r:${room}`; put(key, { anchor: mover ?? undefined }, o, mover ? inv.clone().multiply(o.matrixWorld) : o.matrixWorld, kind, !clear(mt));
+          const key = mover ? `m:${mover.uuid}` : `r:${room}`; put(key, { anchor: mover ?? undefined }, o, mover ? inv.clone().multiply(o.matrixWorld) : o.matrixWorld, kind, !clear(mt), o.geometry, SLOT.get(mt.userData.slot));
         } for (const c of o.children) walk(c, mover, item);
       }; walk(home.group, null, null);
     }
@@ -172,7 +175,7 @@ export class Wire implements WireLike {
     if (!this.on) await idle(); for (const m of list) { const im = m as THREE.InstancedMesh; m.frustumCulled = false; if (im.isInstancedMesh) im.count = 1; this.warmScene.clear(); this.warmScene.add(m); const was = r.getRenderTarget(); r.setRenderTarget(this.tiny); r.render(this.warmScene, camera); r.setRenderTarget(was); this.warmScene.clear(); m.frustumCulled = !im.isInstancedMesh; }
     this.lineScene.add(d.lines); if (d.fill) this.fillScene.add(d.fill); this.sheetCold = 2;
   }
-  private warmScene = new THREE.Scene(); private tiny = new THREE.WebGLRenderTarget(4, 4); private compiled = false; private sheetCold = 0;
+  private worn: Finishes | null = null; private wornAt?: number; private warmScene = new THREE.Scene(); private tiny = new THREE.WebGLRenderTarget(4, 4); private compiled = false; private sheetCold = 0;
   private drop(d: Drawn) { this.lineScene.remove(d.lines); d.lines.geometry.dispose(); if (d.fill) { this.fillScene.remove(d.fill); d.fill.geometry.dispose(); } d.mat.forEach(m => m.dispose()); d.tex.dispose(); }
 
   // ---- drawing
@@ -186,13 +189,15 @@ export class Wire implements WireLike {
   }
   render(dt: number): boolean {
     if (this.phase === 0) { if (!this.sheetCold || this.busy) return false; this.sheetCold--; } // twice after loading: a full pass that leaves the picture as it is
-    const { renderer: r, camera } = this.ctx; const u = this.u; if (this.phase < 1) this.post.render(dt); const s = this.targets(); const css = innerHeight || s.y; const dens = s.y / css; u.uRes.value.copy(s); u.uPx.value = dens * Math.max(1, Math.min(1.5, css / 1080)); u.uNear.value = camera.near; u.uZ.value.set(camera.near, camera.far); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
+    const { renderer: r, camera } = this.ctx; const u = this.u, worn = this.ctx.home()?.finishes ?? null; if (worn !== this.worn || worn?.version !== this.wornAt) { this.worn = worn; this.wornAt = worn?.version; u.uTint.value = tints(worn); } if (this.phase < 1) this.post.render(dt); const s = this.targets(); const css = innerHeight || s.y; const dens = s.y / css; u.uRes.value.copy(s); u.uPx.value = dens * Math.max(1, Math.min(1.5, css / 1080)); u.uNear.value = camera.near; u.uZ.value.set(camera.near, camera.far); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
     u.tZ.value = this.a!.depthTexture; u.tF.value = this.a!.texture; u.tL.value = this.b!.texture; const x = this.phase; u.uP.value = x >= 1 ? 1 : 1 - (1 - x) ** 1.6; if (x < 1) { const i = this.ctx.home()?.info; u.uFar.value = i ? Math.max(4, Math.min(45, u.uCam.value.distanceTo(new THREE.Vector3((i.lo[0] + i.hi[0]) / 2, 1.5, (i.lo[2] + i.hi[2]) / 2)))) : 10; } u.uInv.value.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse);
     for (const d of this.drawn) { const src = d.chunk.source; if (src) { (d.lines as THREE.InstancedMesh).count = src.count; d.lines.visible = src.count > 0; if (d.fill) { (d.fill as THREE.InstancedMesh).count = src.count; d.fill.visible = src.count > 0; } } }
     const auto = r.autoClear, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(); r.autoClear = true; r.setClearColor(0, 0); r.setRenderTarget(this.a!); r.render(this.fillScene, camera); r.setRenderTarget(this.b!); r.render(this.lineScene, camera); r.autoClear = false; r.setRenderTarget(null); r.render(this.sheetScene, this.flat); r.autoClear = auto; r.setClearColor(cc, ca); return true;
   }
 }
 function srgb(h: string) { const c = new THREE.Color(); c.setStyle(h, THREE.LinearSRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b); } // the numbers as written: these passes write screen values themselves
+/** The colours of the surfaces: by kind, then by slot. The fourth number is 1, or 0.5 where people chose the colour. */
+function tints(f: Finishes | null) { const kind = TINT.map(t => { const v = srgb(t); return new THREE.Vector4(v.x, v.y, v.z, 1); }); return [...kind, ...SLOTS.map(s => { const c = f?.wash(s.id); return c ? new THREE.Vector4(c.r, c.g, c.b, 0.5) : kind[INDOORS.has(s.id) ? KIND.furniture : KIND.structure].clone(); })]; }
 function freeArray(this: any) { this.array = null; }
 /** Copy what the worker needs from a geometry: positions (only the range its triangles use), index, and for plants how much each point moves in the wind. */
 function geometryJob(id: string, g: THREE.BufferGeometry): GeoJob | null {

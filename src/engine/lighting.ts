@@ -4,7 +4,7 @@
 // Reflections inside a room come from that room's own probe, corrected for the room's box. Direct sun stays three's shadow-mapped light.
 import * as THREE from 'three';
 
-export interface RoomLight { lo: THREE.Vector3; hi: THREE.Vector3; probePos: THREE.Vector3; /** the space that reflections are corrected for: the room, or all rooms that are one open space */ boxLo: THREE.Vector3; boxHi: THREE.Vector3; /** these rooms, the first of them carries the picture */ peers: RoomLight[]; vol: { value: THREE.Data3DTexture | null }[]; volLo: THREE.Vector3; volSize: THREE.Vector3; volGrid: THREE.Vector3; env: THREE.Texture | null; /** mean irradiance in the room now, and when its reflection picture was taken */ probeLum: { value: number }; probeAt: { value: number }; mats: Set<THREE.MeshPhysicalMaterial>; outdoor: boolean;
+export interface RoomLight { lo: THREE.Vector3; hi: THREE.Vector3; probePos: THREE.Vector3; /** the space that reflections are corrected for: the room, or all rooms that are one open space */ boxLo: THREE.Vector3; boxHi: THREE.Vector3; /** these rooms, the first of them carries the picture */ peers: RoomLight[]; vol: { value: THREE.Data3DTexture | null }[]; volLo: THREE.Vector3; volSize: THREE.Vector3; volGrid: THREE.Vector3; env: THREE.Texture | null; /** mean irradiance in the room now, and when its reflection picture was taken */ probeLum: { value: number }; /** the same before `bounce` */ probeRaw: { value: number }; /** what other colours than the design's do to the light in the room (house/finishes.ts) */ bounce: { value: THREE.Color }; probeAt: { value: number }; mats: Set<THREE.MeshPhysicalMaterial>; outdoor: boolean;
   /** how bright the lamps of this room are, 0 to 1 */ lamp: { value: number };
   /** the room's nearest lamps and fires, for highlights on glossy things (their diffuse light is baked): position and radius, direction and cone cosine (or -2), intensity */ spotP: { value: THREE.Vector4[] }; spotD: { value: THREE.Vector4[] }; spotI: { value: THREE.Vector3[] }; fireN: { value: number } }
 /** Highlights per room. The first `fireN` of them are fires and flicker. */
@@ -26,7 +26,7 @@ varying vec3 vWp; varying vec2 vLm; varying vec3 vWn;
 #if LIGHT_MODE == 1
 varying float vGroove;
 #endif
-uniform sampler2D uLm, uLmFire; uniform float uFlicker, uProbeLum, uProbeAt;
+uniform sampler2D uLm, uLmFire; uniform float uFlicker, uProbeLum, uProbeAt; uniform vec3 uBounce;
 uniform highp sampler3D uVolR, uVolG, uVolB; uniform vec3 uVolLo, uVolSize, uVolGrid, uBoxLo, uBoxHi, uProbePos;
 #if LIGHT_MODE == 0 || LIGHT_MODE == 2
 uniform vec4 uSpotP[ SPOTS ], uSpotD[ SPOTS ]; uniform vec3 uSpotI[ SPOTS ]; uniform float uFireN;
@@ -59,7 +59,7 @@ const maps = /* glsl */`
     #ifdef USE_NORMALMAP
       vec3 gN = normalize( vWn ); if ( ! gl_FrontFacing ) gN = - gN; ambientE *= clamp( ( volumeLight( vWp, wN ) + 1e-5 ) / ( volumeLight( vWp, gN ) + 1e-5 ), 0.55, 1.6 );
     #endif
-    specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
+    ambientE *= uBounce; specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
   #elif LIGHT_MODE == 1
     vec4 lmT = texture2D( uLm, vLm ); lmT *= vGroove; ambientE = SKY_E( geometryNormal ) * lmT.a + lmT.rgb; specOcc = lmT.a;
   #elif LIGHT_MODE == 4
@@ -73,7 +73,7 @@ const maps = /* glsl */`
         reflectedLight.directDiffuse += saturate( - dot( geometryNormal, directLight.direction ) ) * directLight.color * THROUGH * BRDF_Lambert( material.diffuseContribution );
       #endif
     #endif
-    specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
+    ambientE *= uBounce; specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
   #else
     ambientE = SKY_E( geometryNormal );
   #endif
@@ -147,6 +147,11 @@ export function lit(base: THREE.Material, mode: 0 | 1 | 2 | 3, room?: RoomLight,
 /** Textures of library materials arrive later; copies follow their original. */
 const late = new Map<THREE.MeshPhysicalMaterial, THREE.MeshPhysicalMaterial>();
 export function refreshMaterials() { for (const [m, b] of late) { let ch = false; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'] as const) if (m[k] !== b[k]) { m[k] = b[k]; ch = true; } if (ch) m.needsUpdate = true; } }
+/** Turn a copy that nobody else uses into another library material, in place. Its colour stays for the caller to change (finishes.ts fades it). True when it is another set of textures. The program stays, unless one of the two has no colour picture. */
+export function redress(m: THREE.MeshPhysicalMaterial, base: THREE.MeshPhysicalMaterial): boolean {
+  if (late.get(m) === base) return false; const other = m.name !== base.name; late.set(m, base); m.userData.base = base; m.name = base.name; m.roughness = base.roughness; m.metalness = base.metalness; if (base.normalScale) m.normalScale.copy(base.normalScale); if (base.sheen !== undefined) { m.sheen = base.sheen; m.sheenRoughness = base.sheenRoughness; m.clearcoat = base.clearcoat; m.clearcoatRoughness = base.clearcoatRoughness; } return other;
+}
+/** How many copies there are, for tools. */ export const copies = () => cache.size;
 /** Each home keeps a list of the copies it uses; a copy is freed when its last home goes. */
 export type Owner = Set<string>; const owners = new Set<Owner>(); let owner: Owner | null = null;
 /** Until the next call, copies made by `lit` belong to `o`. Call again after every await while loading. */
@@ -157,7 +162,7 @@ export function patch(m: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
   const through = mode === 2 ? m.userData.through as number | undefined : 0, pane = mode === 2 && !!m.userData.pane && !room?.outdoor;
   const wx = weather && surface.apply && !m.userData.noWeather;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uLm: shared.lm, uLmFire: shared.lmFire, uFlicker: shared.flicker, uTime: shared.time, uWet: shared.wet, uSnow: shared.snow, uProbeLum: room?.probeLum ?? { value: 1 }, uProbeAt: room?.probeAt ?? { value: 1 }, uVolR: room?.vol[0] ?? { value: blank() }, uVolG: room?.vol[1] ?? { value: blank() }, uVolB: room?.vol[2] ?? { value: blank() }, uVolLo: { value: room?.volLo ?? new THREE.Vector3() }, uVolSize: { value: room?.volSize ?? new THREE.Vector3(1, 1, 1) }, uVolGrid: { value: room?.volGrid ?? new THREE.Vector3(1, 1, 1) }, uBoxLo: { value: room?.boxLo ?? new THREE.Vector3() }, uBoxHi: { value: room?.boxHi ?? new THREE.Vector3() }, uProbePos: { value: room?.probePos ?? new THREE.Vector3() }, uSkyEnv: shared.sky, uSpotP: room?.spotP ?? none.P, uSpotD: room?.spotD ?? none.D, uSpotI: room?.spotI ?? none.I, uFireN: room?.fireN ?? { value: 0 } });
+    Object.assign(s.uniforms, { uLm: shared.lm, uLmFire: shared.lmFire, uFlicker: shared.flicker, uTime: shared.time, uWet: shared.wet, uSnow: shared.snow, uProbeLum: room?.probeLum ?? { value: 1 }, uProbeAt: room?.probeAt ?? { value: 1 }, uBounce: room?.bounce ?? { value: new THREE.Color(1, 1, 1) }, uVolR: room?.vol[0] ?? { value: blank() }, uVolG: room?.vol[1] ?? { value: blank() }, uVolB: room?.vol[2] ?? { value: blank() }, uVolLo: { value: room?.volLo ?? new THREE.Vector3() }, uVolSize: { value: room?.volSize ?? new THREE.Vector3(1, 1, 1) }, uVolGrid: { value: room?.volGrid ?? new THREE.Vector3(1, 1, 1) }, uBoxLo: { value: room?.boxLo ?? new THREE.Vector3() }, uBoxHi: { value: room?.boxHi ?? new THREE.Vector3() }, uProbePos: { value: room?.probePos ?? new THREE.Vector3() }, uSkyEnv: shared.sky, uSpotP: room?.spotP ?? none.P, uSpotD: room?.spotD ?? none.D, uSpotI: room?.spotI ?? none.I, uFireN: room?.fireN ?? { value: 0 } });
     const d = `#define LIGHT_MODE ${mode}\n#define SPOTS ${SPOTS}\n${room?.outdoor ? '#define ROOM_OPEN\n' : ''}${through ? `#define THROUGH ${through.toFixed(2)}\n` : ''}${pane ? '#define PANE\nuniform samplerCube uSkyEnv;\n' : ''}`;
     s.vertexShader = d + s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec2 vLm; varying vec3 vWn;\n#if LIGHT_MODE < 2\nattribute vec2 lmuv;\n#endif\n#if LIGHT_MODE == 1\nvarying float vGroove;\n#endif')
       .replace('#include <fog_vertex>', /* glsl */`#include <fog_vertex>

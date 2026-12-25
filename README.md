@@ -26,6 +26,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 - **On paper**: "Print the plans" under About this home gives a page of facts, questions for a builder, every floor and the four sides at a true scale (or a PDF, from the browser's print dialog).
 - **Place**: pine forest, mountain creek, desert, meadow, lake.
 - **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.
+- **Colours and materials**: repaint the steel outside, change cladding, walls, floors, kitchen and textiles while you walk through a home. Your choice is remembered for each home and travels in the link.
 - **Photo or wireframe**: `V` switches. The wireframe shows structure, windows, furniture, lamps and plants in their own colours.
 - **Camera**: take it at any moment by dragging or with `W A S D`. The tour waits, and `Space` goes on with it.
 
@@ -43,6 +44,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 | M | Floor plan |
 | T | Tape measure: a tap shows the way to the opposite wall or the ceiling, a second one the way between two points |
 | P | Place and weather |
+| C | Colours and materials |
 | L | Lamps on or off |
 | I | About this home |
 | K | Save a picture |
