@@ -1,7 +1,8 @@
 // Collect the per-asset sidecars into assets/textures/index.json, assets/models/index.json and assets/sky/index.json. Run after adding assets.
 // Several people run this at once on the same shared folders: files may vanish or be half written, then the entry of the last index is kept.
-import { readdirSync, readFileSync, writeFileSync, existsSync, statSync, renameSync } from 'node:fs'; import { join } from 'node:path';
-const A = 'public/assets'; const rd = p => JSON.parse(readFileSync(p, 'utf8')); const put = (f, o) => { const t = `${f}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(o, null, 1)); renameSync(t, f); };
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync, renameSync, lstatSync } from 'node:fs'; import { join } from 'node:path';
+const A = 'public/assets'; if (lstatSync(`${A}/models`, { throwIfNoEntry: false })?.isSymbolicLink()) { console.log('a worktree: the assets are the main checkout\'s own, left alone'); process.exit(); }
+ const rd = p => JSON.parse(readFileSync(p, 'utf8')); const put = (f, o) => { const t = `${f}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(o, null, 1)); renameSync(t, f); };
 const dirs = d => existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort() : [];
 const last = f => { try { return rd(f); } catch { return {}; } }; const old = { tex: last(`${A}/textures/index.json`), mod: last(`${A}/models/index.json`), sky: last(`${A}/sky/index.json`) };
 const one = (kind, into, n, make) => { try { const v = make(); if (v) into[n] = v; } catch (e) { if (old[kind][n]) into[n] = old[kind][n]; console.error(`${n}: ${e.code || e.message}${old[kind][n] ? ', kept as it was' : ', left out'}`); } };
