@@ -6,6 +6,7 @@ import type { Chapter } from '../camera/director';
 import { streamSharp } from '../engine/stream';
 import { $, calm, h, icon, kept, radios, svg } from './dom';
 import { axo } from './axo';
+import { LONGEST } from './picks';
 import { Tape } from './tape';
 import { printSheet } from './sheet';
 import { hearts, PlanView } from './facts';
@@ -101,7 +102,7 @@ export class Viewer {
     const act = (n: string, label: string, f: (e: Event) => void) => h('button', { type: 'button', class: 'text', onclick: f }, icon(n), label);
     this.about.replaceChildren(h('div', { class: 'intro' }, h('h3', null, s.name), h('p', null, s.description)), h('figure', { class: 'drawing', role: 'img', 'aria-label': makeup(s) }, svg(axo(s, Math.min(1, 15 / (s.size[0] * 0.88 + s.size[1] * 0.48)), 'rem'))),
       h('dl', { class: 'facts2' }, ([['Built from', makeup(s)], ['Floor area', `${ft2(s.area)}, ${m2(s.area)}`], ['Bedrooms', `${bedsText(s)}${s.sleeps ? `, sleeps ${s.sleeps}` : ''}`], ['Bathrooms', String(s.baths)], ['Outside', `${outside(s)}, ${ftin(s.size[2])} high`], ...(s.outdoor ? [['Decks', `${ft2(s.outdoor)}, ${m2(s.outdoor)}`]] : []), ['Rough cost', costText(s.cost)]] as [string, string][]).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])), ...(s.cost ? [h('p', { class: 'note' }, COST_NOTE)] : []),
-      h('h3', null, 'Rooms, measured between the walls'), h('ul', { class: 'rooms' }, rooms.map(li)), ...(out.length ? [h('h3', null, 'Outdoors'), h('ul', { class: 'rooms' }, out.map(li))] : []), h('div', { class: 'acts' }, act('save', 'Save a picture', () => void this.save()), act('print', 'Print the plans', e => void this.print(s, e.currentTarget as HTMLElement)), act('link', 'Copy a link', e => void this.copy(e.currentTarget as HTMLElement)), act('full', 'Full screen', () => this.full()), act('back', 'Previous home', () => this.ui.step(-1)), act('next', 'Next home', () => this.ui.step(1)), act('keys', 'Keys', () => this.panel('help')))); this.about.scrollTop = 0;
+      h('h3', null, 'Your notes'), h('div', { class: 'pads' }, [0, 1].map(i => h('label', { class: `pad h${i}` }, h('span', null, this.ui.who(i)), h('textarea', { rows: 2, maxlength: LONGEST, placeholder: i ? '' : 'What do you like here? What would you change?', oninput: (e: Event) => this.ui.note(s.id, i, (e.target as HTMLTextAreaElement).value) }, this.ui.notes(s.id)[i])))), h('h3', null, 'Rooms, measured between the walls'), h('ul', { class: 'rooms' }, rooms.map(li)), ...(out.length ? [h('h3', null, 'Outdoors'), h('ul', { class: 'rooms' }, out.map(li))] : []), h('div', { class: 'acts' }, act('save', 'Save a picture', () => void this.save()), act('print', 'Print the plans', e => void this.print(s, e.currentTarget as HTMLElement)), act('link', 'Copy a link', e => void this.copy(e.currentTarget as HTMLElement)), act('full', 'Full screen', () => this.full()), act('back', 'Previous home', () => this.ui.step(-1)), act('next', 'Next home', () => this.ui.step(1)), act('keys', 'Keys', () => this.panel('help')))); this.about.scrollTop = 0;
   }
   private say(b: HTMLElement, t: string) { const n = b.lastChild!; const was = n.textContent; n.textContent = t; setTimeout(() => { n.textContent = was; }, 2200); }
   private async print(s: Summary, b: HTMLElement) { try { await printSheet(this.ui, s); } catch (e) { console.warn(e); this.say(b, 'That did not work'); } }
