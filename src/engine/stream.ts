@@ -91,31 +91,13 @@ export async function streamArray(urls: (string | null)[], fine: boolean): Promi
 // ---- which size is needed
 const lists = new WeakMap<THREE.Material, { v: number; t: StreamTexture[] }>(); const eye = new THREE.Vector3(), inv = new THREE.Matrix4(), frustum = new THREE.Frustum();
 function texturesOf(m: THREE.Material) { let e = lists.get(m); if (!e || e.v !== m.version) { const s = m as THREE.MeshStandardMaterial; e = { v: m.version, t: [s.map, s.normalMap, s.roughnessMap].filter(t => t instanceof StreamTexture) as StreamTexture[] }; lists.set(m, e); } return e.t; }
-/** Boxes round the parts of a large mesh, about a metre each: all walls of one paint are a single mesh, and whoever stands in the home is inside its box. Six numbers each, in the mesh's own space. */
-const parts = new WeakMap<THREE.BufferGeometry, Float32Array>(), box = new THREE.Box3();
-function split(g: THREE.BufferGeometry, cell: number): Float32Array {
-  const old = parts.get(g); if (old) return old; const P = g.getAttribute('position'), ix = g.index, n = ix ? ix.count : P.count, map = new Map<number, number[]>(), lo = g.boundingBox!.min, v = [0, 0, 0];
-  for (let i = 0; i + 2 < n; i += 3) {
-    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let k = 0; k < 3; k++) { const j = ix ? ix.getX(i + k) : i + k; v[0] = P.getX(j); v[1] = P.getY(j); v[2] = P.getZ(j); if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < y0) y0 = v[1]; if (v[1] > y1) y1 = v[1]; if (v[2] < z0) z0 = v[2]; if (v[2] > z1) z1 = v[2]; }
-    /* thin and long triangles get boxes of their own direction, else two walls that meet in a corner would share one that fills the room */
-    const wide = (x1 - x0 > cell ? 1 : 0) + (y1 - y0 > cell ? 2 : 0) + (z1 - z0 > cell ? 4 : 0), c = (a: number, o: number) => Math.floor((a - o) / cell) & 255, key = (c((x0 + x1) / 2, lo.x) + 256 * (c((y0 + y1) / 2, lo.y) + 256 * c((z0 + z1) / 2, lo.z))) * 8 + wide, b = map.get(key);
-    if (!b) map.set(key, [x0, y0, z0, x1, y1, z1]); else { if (x0 < b[0]) b[0] = x0; if (y0 < b[1]) b[1] = y0; if (z0 < b[2]) b[2] = z0; if (x1 > b[3]) b[3] = x1; if (y1 > b[4]) b[4] = y1; if (z1 > b[5]) b[5] = z1; }
-  }
-  const out = new Float32Array([...map.values()].flat()); parts.set(g, out); return out;
-}
-/** Metres from `pos` to the nearest part of a mesh. */
-function distance(o: THREE.Mesh, pos: THREE.Vector3) {
-  const g = o.geometry as THREE.BufferGeometry; if (!g.boundingBox) g.computeBoundingBox(); const s = o.matrixWorld.getMaxScaleOnAxis(), e = eye.copy(pos).applyMatrix4(inv.copy(o.matrixWorld).invert()), d = g.boundingBox!.distanceToPoint(e) * s; if (d > 1 || box.copy(g.boundingBox!).getSize(inside).length() * s < 2.5) return d;
-  const b = split(g, 1 / s); let m = 1e18; for (let i = 0; i < b.length; i += 6) { const x = Math.max(b[i] - e.x, 0, e.x - b[i + 3]), y = Math.max(b[i + 1] - e.y, 0, e.y - b[i + 4]), z = Math.max(b[i + 2] - e.z, 0, e.z - b[i + 5]), q = x * x + y * y + z * z; if (q < m) m = q; } return Math.sqrt(m) * s;
-}
-const inside = new THREE.Vector3();
 /** For every texture: distance of the nearest thing that has it, and the level that this distance needs if it is on the screen now. `height`: of the picture in pixels. */
 function look(scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number, since: number, guess = false) {
   const f = height * camera.projectionMatrix.elements[5] / 2; /* pixels per metre at 1 m */ const pos = eye.setFromMatrixPosition(camera.matrixWorld).clone();
   if (guess) { frustum.setFromProjectionMatrix(inv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const it of all) if (it.layers) it.used = since; scene.traverseVisible(o => { if (!(o instanceof THREE.Mesh)) return; const ts = (Array.isArray(o.material) ? o.material : [o.material]).flatMap(texturesOf); if (ts.length && (!o.frustumCulled || frustum.intersectsObject(o))) for (const t of ts) t.item.used = since; }); }
   for (const it of all) { it.near = 1e3; const drawn = it.used >= since; if (it.layers) { it.near = 2; const at = (y: number) => Math.log2(ref(it).i.w / 2.5 * Math.max(1.2, y * 1.3) / f); it.want = drawn ? at(pos.y) : 99; it.soon = at(Math.min(pos.y, 1.6)); } else { const own = !/\/textures\//.test(it.url), l = /\/imp_/.test(it.url) ? 0 : 1; it.want = drawn && own ? l : 99; it.soon = own ? l : 99; } if (it.want < 99 && !it.layers) it.near = 5; }
   scene.traverseVisible(o => { if (!(o instanceof THREE.Mesh)) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; let d = -1; for (const m of ms) for (const t of texturesOf(m)) {
-    if (d < 0) d = o instanceof THREE.InstancedMesh ? 3 : Math.max(0.35, distance(o, pos));
+    if (d < 0) { const g = o.geometry as THREE.BufferGeometry; if (!g.boundingBox) g.computeBoundingBox(); d = o instanceof THREE.InstancedMesh ? 3 : Math.max(0.35, g.boundingBox!.distanceToPoint(eye.copy(pos).applyMatrix4(inv.copy(o.matrixWorld).invert())) * o.matrixWorld.getMaxScaleOnAxis()); }
     const it = t.item; if (!/\/textures\//.test(it.url)) continue; it.near = Math.min(it.near, d); const at = (d: number) => Math.log2(ref(it).i.w * Math.abs(t.repeat.x) * d / f) + (t.colorSpace === THREE.SRGBColorSpace ? 0 : 0.35); it.soon = Math.min(it.soon, at(Math.min(d, CLOSE))); if (it.used >= since) it.want = Math.min(it.want, at(d)); } });
 }
 /** the size that would do for where it is seen, whatever it has now */ const enough = (it: Item) => Math.max(0, Math.min(it.base, Math.floor(it.want + 0.3)));
