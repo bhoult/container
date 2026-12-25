@@ -29,7 +29,7 @@ fn verbose() -> bool { std::env::var("VERBOSE").is_ok() }
 struct Gate { a: Vec3, b: Vec3, n: Vec3 }
 impl Gate { fn hit(&self, o: Vec3, d: Vec3) -> Option<f32> { let k = d.dot(self.n); if k.abs() < 1e-6 { return None; } let t = (self.a - o).dot(self.n) / k; let p = o + d * t; let (lo, hi) = (self.a.min(self.b) - 0.004, self.a.max(self.b) + 0.004); let q = p.clamp(lo, hi) - p; (t > 0.0 && (q - self.n * q.dot(self.n)).length() < 1e-4).then_some(t) } }
 fn gates(d: &Design, h: &House) -> Vec<Gate> {
-    let mut g: Vec<Gate> = h.panes.iter().map(|p| Gate { a: p.a.into(), b: p.b.into(), n: p.n.into() }).collect();
+    let mut g: Vec<Gate> = h.panes.iter().map(|p| { let mut b = Vec3::from(p.b); if let Some(t) = p.top { b.y = t[0].max(t[1]); } Gate { a: p.a.into(), b, n: p.n.into() } }).collect(); // a sloping pane counts as high as its higher end
     for o in d.openings.iter().filter(|o| o.kind == OpeningKind::Open) { let Some(ci) = d.containers.iter().position(|c| c.id == o.c) else { continue }; let c = &d.containers[ci]; let f = Frame::of(c, o.side); let y = c.floor(); let free = cut1([o.span[0].min(o.span[1]), o.span[0].max(o.span[1])], &neighbours(d, ci, o.side).iter().filter(|n| !d.containers[n.0].open_air).map(|n| [n.1, n.2]).collect::<Vec<_>>()); for r in free { g.push(Gate { a: f.at(r[0], y - 0.02, 0.05), b: f.at(r[1], y + o.head, 0.05), n: f.n }); } } g
 }
 /// Points in every room, clear of walls and partitions.

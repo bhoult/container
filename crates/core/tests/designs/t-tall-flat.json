@@ -1,0 +1,156 @@
+{
+ "id": "t-tall-flat",
+ "name": "t-tall-flat",
+ "tagline": "t",
+ "description": "t",
+ "palette": {
+  "shell": "#555555"
+ },
+ "containers": [
+  {
+   "id": "A",
+   "size": 20,
+   "x": -4.438,
+   "z": -3.029,
+   "y": 0.45,
+   "dir": "z"
+  },
+  {
+   "id": "B",
+   "size": 20,
+   "x": 2.0,
+   "z": -3.029,
+   "y": 0.45,
+   "dir": "z"
+  }
+ ],
+ "links": [
+  {
+   "id": "L",
+   "x": -2.0,
+   "z": -2.5,
+   "y": 0.45,
+   "size": [
+    4.0,
+    5.0
+   ],
+   "tall": true
+  }
+ ],
+ "openings": [
+  {
+   "c": "L",
+   "side": "south",
+   "type": "slider",
+   "span": [
+    -1.6,
+    0.4
+   ],
+   "head": 2.3
+  },
+  {
+   "c": "L",
+   "side": "south",
+   "type": "door",
+   "span": [
+    0.6,
+    1.6
+   ],
+   "head": 2.3,
+   "style": "glass",
+   "entry": true
+  },
+  {
+   "c": "L",
+   "side": "north",
+   "type": "glass",
+   "span": [
+    -1.6,
+    1.6
+   ],
+   "head": 2.3
+  },
+  {
+   "c": "A",
+   "side": "east",
+   "type": "open",
+   "span": [
+    -1.8,
+    1.8
+   ],
+   "head": 2.3
+  },
+  {
+   "c": "B",
+   "side": "west",
+   "type": "door",
+   "span": [
+    -0.5,
+    0.4
+   ],
+   "head": 2.05,
+   "style": "panel"
+  }
+ ],
+ "rooms": [
+  {
+   "id": "a",
+   "name": "A",
+   "type": "kitchen",
+   "c": "A",
+   "rect": [
+    -4.438,
+    -3.029,
+    -2.0,
+    3.029
+   ]
+  },
+  {
+   "id": "b",
+   "name": "B",
+   "type": "bedroom",
+   "c": "B",
+   "rect": [
+    2.0,
+    -3.029,
+    4.438,
+    3.029
+   ]
+  },
+  {
+   "id": "l",
+   "name": "L",
+   "type": "living",
+   "c": "L",
+   "rect": [
+    -2.0,
+    -2.5,
+    2.0,
+    2.5
+   ]
+  }
+ ],
+ "items": [
+  {
+   "m": "pendant",
+   "p": [
+    0.3,
+    2.4,
+    0.4
+   ]
+  }
+ ],
+ "roofs": [
+  {
+   "type": "flat",
+   "rect": [
+    -5.0,
+    -3.8,
+    5.0,
+    3.8
+   ],
+   "y": 4.2,
+   "soffit": "cedar_clad"
+  }
+ ]
+}
