@@ -215,3 +215,5 @@ Seventeen homes, again one commit each; the Double needed nothing. Containers, d
 - **Bridge and Cantilever House:** the only stair is a spiral.
 - **Fireplaces** (Double, Tee, Family House, Cantilever House, Courtyard House): furniture stands near them as before. They are built in stone, hang free or are closed behind glass, and their makers' distances decide.
 - **Perch and Nook, for the checker:** it accepts both beds with a note. In the Perch one gets in over about half a metre of the bed's open side; the window at its foot is a way out, not a way in.
+
+**Looked at in 3D** before the new light was made: all 18 from outside, and one to three of the changed places inside each of the 17. The layouts read as drawn and nothing stands in a wall or a doorway in those views. How the rooms look in their own light still has to be judged after the light is made.
