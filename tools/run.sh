@@ -12,7 +12,7 @@ quota=CPUQuota=${CONTAINER_CPU:-200}%; [ -n "$(find "$dir/governor" -newermt '-6
 systemctl --user set-property --runtime container.slice $quota MemoryMax=24G MemorySwapMax=2G 2>/dev/null || true
 go() { exec systemd-run --user --scope -q --slice=container.slice -p MemoryMax="$mem" -p MemorySwapMax=0 env CONTAINER_HELD=1 DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/bus PULSE_SERVER=unix:/nonexistent/pulse PIPEWIRE_REMOTE=/nonexistent/pipewire SDL_AUDIODRIVER=dummy nice -n ${CONTAINER_NICE:-19} "$@"; }
 [ -n "${CONTAINER_QUIET:-}" ] && [ "$CONTAINER_QUIET" = "$(cat "$dir/quiet" 2>/dev/null)" ] && go "$@" # inside tools/quiet.sh, which holds every slot for us
-[ -n "${CONTAINER_HELD:-}" ] && go "$@" # inside another job, which holds the slot
+[ -n "${CONTAINER_HELD:-}" ] && exec "$@" # inside another job: it holds the slot, and its limits hold for this too
 exec 6>"$dir/$pool.queue"; flock 6 # first come, first served: only the head of the queue looks for a slot
 while :; do
   for i in $(seq 1 $n); do
