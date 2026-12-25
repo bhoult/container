@@ -172,7 +172,7 @@
   {"m": "floor_lamp_b", "p": [1.75, 0, -0.2], "r": 60, "on": "living"},
   {"m": "ceiling_disc", "p": [2.3, 0, 1.2], "on": "living"},
   {"m": "ceiling_disc", "p": [4.3, 0, 1.2], "on": "living"},
-  {"m": "fire_tools", "p": [5.75, 0, 2.12], "r": -90, "on": "living"},
+  {"m": "fire_tools", "p": [4.86, 0, 2.2], "r": 180, "on": "living"},
   {"m": "plant_mid_b", "p": [0.42, 0, 2.1], "on": "living"},
   {"m": "candles", "p": [5.72, 0.96, 0.9], "r": -90, "on": "living"},
   {"m": "toilet_wall", "p": [5.31, 0, -2.338], "on": "wc"},
