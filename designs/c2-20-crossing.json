@@ -25,7 +25,7 @@
   {"c": "B", "side": "north", "type": "window", "span": [0.44, 1.12], "sill": 1.5, "head": 2.1, "style": "louvre"},
   {"c": "B", "side": "east", "type": "window", "span": [-0.75, 0.05], "sill": 0.9, "head": 2.1, "panes": 1} ],
  "partitions": [
-  {"c": "B", "from": [-0.359, -1.175], "to": [2.079, -1.175], "openings": [{"type": "pocket", "span": [-0.23, 0.51], "hinge": "b"}]},
+  {"c": "B", "from": [-0.359, -1.175], "to": [2.079, -1.175], "openings": [{"type": "pocket", "span": [-0.23, 0.47], "hinge": "b"}]},
   {"c": "B", "from": [-0.359, 0.46], "to": [2.079, 0.46], "openings": [{"type": "pocket", "span": [-0.23, 0.51], "hinge": "b"}]} ],
  "rooms": [
   {"id": "living", "name": "Living room and kitchen", "type": "living", "c": "A", "rect": [-3.029, -1.219, 0.46, 1.219], "panels": [{"side": "north", "span": [-1.26, 0.44], "y": [0.91, 1.45], "set": "tile_zellige", "tint": "#e9efe9"}, {"side": "north", "span": [-2.929, -1.95], "y": [0, 2.5], "set": "tile_zellige", "tint": "#35557f"}, {"side": "west", "span": [-1.119, -0.34], "y": [0, 2.5], "set": "tile_zellige", "tint": "#35557f"}]},
