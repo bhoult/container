@@ -24,9 +24,9 @@
   "c3-40-bridge": "creek summer sun morning",
   "c3-40-pinwheel": "meadow summer sun golden",
   "c3-40-tee": "meadow winter sun golden",
-  "c4-20-cube": "meadow summer sun morning",
+  "c4-20-cube": "meadow summer sun golden",
   "c4-20-hamlet": "lake summer sun dusk",
-  "c4-40-20-raft": "lake summer cloud morning",
+  "c4-40-20-raft": "lake summer sun golden",
   "c4-40-barn": "meadow summer sun golden",
   "c4-40-family": "forest summer sun golden",
   "c4-40-pair": "creek summer sun dusk",
@@ -35,7 +35,7 @@
   "c5-20-retreat": "forest winter sun golden",
   "c5-40-20-wintergarden": "meadow winter cloud dusk",
   "c5-40-cantilever": "creek summer sun golden",
-  "c5-40-ranch": "meadow summer sun golden",
+  "c5-40-ranch": "desert spring sun golden",
   "c5-court": "desert summer sun morning"
  },
  "everywhere": {
