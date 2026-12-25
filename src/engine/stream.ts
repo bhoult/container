@@ -12,11 +12,12 @@ const PIECES = import.meta.env.VITE_PIECES === '1';
 const FADE = 0.8; // seconds
 interface Info { w: number; h: number; levels: number; scheme: number; /** level 0 is this level of the file */ first: number; off: number[]; len: number[]; global: number; meta: number }
 interface Part { url: string; meta: Uint8Array; i: Info; /** compressed sizes that are here, by level */ data: Map<number, Uint8Array>; /** smallest number in `data` */ have: number; fmt: number }
-interface Item { id: WebGLTexture; target: number; layers: number; parts: (Part | null)[]; t: StreamTexture; url: string; /** sharpest level on the GPU; level of the first piece */ level: number; base: number; busy: boolean; failed: boolean; used: number; want: number; near: number; fade: number; set: string }
+interface Item { id: WebGLTexture; target: number; layers: number; parts: (Part | null)[]; t: StreamTexture; url: string; /** sharpest level on the GPU; level of the first piece */ level: number; base: number; busy: boolean; failed: boolean; used: number; want: number; /** the level that would do for looking at it from close by */ soon: number; near: number; fade: number; set: string }
 
 let gl: WebGL2RenderingContext, renderer: THREE.WebGLRenderer, ktx: KTX2Loader, clock = 0; const all: Item[] = [];
-const opt = { max: 2048, anisotropy: 8, budget: 300, all: false };
-/** `max`: largest edge, for textures asked for from now on. `anisotropy`: for all. `budget`: MB on the GPU. `all`: full size at once, for tests and pictures. */
+const opt = { max: 2048, anisotropy: 8, budget: 300, all: false, alone: true };
+const CLOSE = 1.1; // metres: as near as the tour and people walking about usually come to a wall or a piece of furniture
+/** `max`: largest edge, for textures asked for from now on. `anisotropy`: for all. `budget`: MB on the GPU. `all`: full size at once, for tests and pictures. `alone`: a page without the program's frame loop, so nobody will ask for larger sizes. */
 export function streamSetup(o: Partial<typeof opt>, r?: THREE.WebGLRenderer, k?: KTX2Loader) { if (r) { renderer = r; gl = r.getContext() as WebGL2RenderingContext; } if (k) ktx = k; Object.assign(opt, o); for (const it of all) params(it); }
 
 /** Drawn by three like any other texture; the memory behind it is ours, and reading it tells us that it is being drawn. */
@@ -72,7 +73,7 @@ function put(it: Item, id: WebGLTexture, l: number, z: number, m: THREE.Compress
 /** MB with the levels from l on: these formats take a fixed number of bytes for 4 x 4 pixels. */
 const size = (it: Item, l: number) => { const p = ref(it); return (p.i.w >> l) * (p.i.h >> l) * (HALF.has(p.fmt) ? 0.5 : 1) * 4 / 3 * (it.layers || 1) / 1e6; };
 function make(list: (Opened | null)[], layers: number, url: string): StreamTexture {
-  const good = list.filter(o => o) as Opened[], { p, tex } = good[0], t = new StreamTexture(), level = Math.max(...good.map(o => o.p.have)); const it: Item = { id: null as any, target: layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, layers, parts: list.map(o => o && o.p), t, url, level, base: level, busy: false, failed: false, used: -1, want: 0, near: 1e3, fade: 0, set: '' }; t.item = it;
+  const good = list.filter(o => o) as Opened[], { p, tex } = good[0], t = new StreamTexture(), level = Math.max(...good.map(o => o.p.have)); const it: Item = { id: null as any, target: layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, layers, parts: list.map(o => o && o.p), t, url, level, base: level, busy: false, failed: false, used: -1, want: 0, soon: 0, near: 1e3, fade: 0, set: '' }; t.item = it;
   t.format = tex.format as any; t.type = tex.type; t.colorSpace = tex.colorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.generateMipmaps = false; (t as any).source.data = { width: p.i.w, height: p.i.h, depth: layers || 1 }; if (layers) (t as any).isDataArrayTexture = true;
   it.id = storage(it, level); list.forEach((o, z) => o?.tex.mipmaps!.forEach((m, k) => { const l = o.p.have + k - level; if (l >= 0) put(it, it.id, l, z, m as THREE.CompressedTextureMipmap); })); params(it); if (level === 0) for (const o of good) o.p.data.clear(); all.push(it); if (!timer) timer = window.setTimeout(alone, 3000); return t;
 }
@@ -90,17 +91,35 @@ export async function streamArray(urls: (string | null)[], fine: boolean): Promi
 // ---- which size is needed
 const lists = new WeakMap<THREE.Material, { v: number; t: StreamTexture[] }>(); const eye = new THREE.Vector3(), inv = new THREE.Matrix4(), frustum = new THREE.Frustum();
 function texturesOf(m: THREE.Material) { let e = lists.get(m); if (!e || e.v !== m.version) { const s = m as THREE.MeshStandardMaterial; e = { v: m.version, t: [s.map, s.normalMap, s.roughnessMap].filter(t => t instanceof StreamTexture) as StreamTexture[] }; lists.set(m, e); } return e.t; }
+/** Boxes round the parts of a large mesh, about a metre each: all walls of one paint are a single mesh, and whoever stands in the home is inside its box. Six numbers each, in the mesh's own space. */
+const parts = new WeakMap<THREE.BufferGeometry, Float32Array>(), box = new THREE.Box3();
+function split(g: THREE.BufferGeometry, cell: number): Float32Array {
+  const old = parts.get(g); if (old) return old; const P = g.getAttribute('position'), ix = g.index, n = ix ? ix.count : P.count, map = new Map<number, number[]>(), lo = g.boundingBox!.min, v = [0, 0, 0];
+  for (let i = 0; i + 2 < n; i += 3) {
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let k = 0; k < 3; k++) { const j = ix ? ix.getX(i + k) : i + k; v[0] = P.getX(j); v[1] = P.getY(j); v[2] = P.getZ(j); if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < y0) y0 = v[1]; if (v[1] > y1) y1 = v[1]; if (v[2] < z0) z0 = v[2]; if (v[2] > z1) z1 = v[2]; }
+    /* thin and long triangles get boxes of their own direction, else two walls that meet in a corner would share one that fills the room */
+    const wide = (x1 - x0 > cell ? 1 : 0) + (y1 - y0 > cell ? 2 : 0) + (z1 - z0 > cell ? 4 : 0), c = (a: number, o: number) => Math.floor((a - o) / cell) & 255, key = (c((x0 + x1) / 2, lo.x) + 256 * (c((y0 + y1) / 2, lo.y) + 256 * c((z0 + z1) / 2, lo.z))) * 8 + wide, b = map.get(key);
+    if (!b) map.set(key, [x0, y0, z0, x1, y1, z1]); else { if (x0 < b[0]) b[0] = x0; if (y0 < b[1]) b[1] = y0; if (z0 < b[2]) b[2] = z0; if (x1 > b[3]) b[3] = x1; if (y1 > b[4]) b[4] = y1; if (z1 > b[5]) b[5] = z1; }
+  }
+  const out = new Float32Array([...map.values()].flat()); parts.set(g, out); return out;
+}
+/** Metres from `pos` to the nearest part of a mesh. */
+function distance(o: THREE.Mesh, pos: THREE.Vector3) {
+  const g = o.geometry as THREE.BufferGeometry; if (!g.boundingBox) g.computeBoundingBox(); const s = o.matrixWorld.getMaxScaleOnAxis(), e = eye.copy(pos).applyMatrix4(inv.copy(o.matrixWorld).invert()), d = g.boundingBox!.distanceToPoint(e) * s; if (d > 1 || box.copy(g.boundingBox!).getSize(inside).length() * s < 2.5) return d;
+  const b = split(g, 1 / s); let m = 1e18; for (let i = 0; i < b.length; i += 6) { const x = Math.max(b[i] - e.x, 0, e.x - b[i + 3]), y = Math.max(b[i + 1] - e.y, 0, e.y - b[i + 4]), z = Math.max(b[i + 2] - e.z, 0, e.z - b[i + 5]), q = x * x + y * y + z * z; if (q < m) m = q; } return Math.sqrt(m) * s;
+}
+const inside = new THREE.Vector3();
 /** For every texture: distance of the nearest thing that has it, and the level that this distance needs if it is on the screen now. `height`: of the picture in pixels. */
 function look(scene: THREE.Object3D, camera: THREE.PerspectiveCamera, height: number, since: number, guess = false) {
   const f = height * camera.projectionMatrix.elements[5] / 2; /* pixels per metre at 1 m */ const pos = eye.setFromMatrixPosition(camera.matrixWorld).clone();
   if (guess) { frustum.setFromProjectionMatrix(inv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const it of all) if (it.layers) it.used = since; scene.traverseVisible(o => { if (!(o instanceof THREE.Mesh)) return; const ts = (Array.isArray(o.material) ? o.material : [o.material]).flatMap(texturesOf); if (ts.length && (!o.frustumCulled || frustum.intersectsObject(o))) for (const t of ts) t.item.used = since; }); }
-  for (const it of all) { it.near = 1e3; const drawn = it.used >= since; if (it.layers) { it.near = 2; it.want = drawn ? Math.log2(ref(it).i.w / 2.5 * Math.max(1.2, pos.y * 1.3) / f) : 99; } else it.want = !drawn || /\/textures\//.test(it.url) ? 99 : /\/imp_/.test(it.url) ? 0 : 1; if (it.want < 99 && !it.layers) it.near = 5; }
+  for (const it of all) { it.near = 1e3; const drawn = it.used >= since; if (it.layers) { it.near = 2; const at = (y: number) => Math.log2(ref(it).i.w / 2.5 * Math.max(1.2, y * 1.3) / f); it.want = drawn ? at(pos.y) : 99; it.soon = at(Math.min(pos.y, 1.6)); } else { const own = !/\/textures\//.test(it.url), l = /\/imp_/.test(it.url) ? 0 : 1; it.want = drawn && own ? l : 99; it.soon = own ? l : 99; } if (it.want < 99 && !it.layers) it.near = 5; }
   scene.traverseVisible(o => { if (!(o instanceof THREE.Mesh)) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; let d = -1; for (const m of ms) for (const t of texturesOf(m)) {
-    if (d < 0) { const g = o.geometry as THREE.BufferGeometry; if (!g.boundingBox) g.computeBoundingBox(); d = o instanceof THREE.InstancedMesh ? 3 : Math.max(0.35, g.boundingBox!.distanceToPoint(eye.copy(pos).applyMatrix4(inv.copy(o.matrixWorld).invert())) * o.matrixWorld.getMaxScaleOnAxis()); }
-    const it = t.item; if (!/\/textures\//.test(it.url)) continue; it.near = Math.min(it.near, d); if (it.used >= since) it.want = Math.min(it.want, Math.log2(ref(it).i.w * Math.abs(t.repeat.x) * d / f) + (t.colorSpace === THREE.SRGBColorSpace ? 0 : 0.35)); } });
+    if (d < 0) d = o instanceof THREE.InstancedMesh ? 3 : Math.max(0.35, distance(o, pos));
+    const it = t.item; if (!/\/textures\//.test(it.url)) continue; it.near = Math.min(it.near, d); const at = (d: number) => Math.log2(ref(it).i.w * Math.abs(t.repeat.x) * d / f) + (t.colorSpace === THREE.SRGBColorSpace ? 0 : 0.35); it.soon = Math.min(it.soon, at(Math.min(d, CLOSE))); if (it.used >= since) it.want = Math.min(it.want, at(d)); } });
 }
 /** the size that would do for where it is seen, whatever it has now */ const enough = (it: Item) => Math.max(0, Math.min(it.base, Math.floor(it.want + 0.3)));
-const goal = (it: Item) => Math.max(0, Math.min(it.level, Math.floor(it.want + 0.3)));
+const goal = (it: Item) => Math.max(0, Math.min(it.level, Math.floor(it.want + 0.3))), later = (it: Item) => Math.max(0, Math.min(it.level, Math.floor(it.soon + 0.3)));
 
 // ---- loading the larger sizes
 const uploads: { f: () => void; b: number }[] = []; let running = 0, driven = false, timer = 0, stamp = 0, tall = 1080; const fading = new Set<Item>();
@@ -111,12 +130,12 @@ export function streamTick(now: number, scene: THREE.Object3D, camera: THREE.Per
   if (!all.length || now - stamp < 0.3) return; stamp = now; for (const it of all) params(it); look(scene, camera, height, now - 1); choose(6, true);
 }
 interface Item { /** levels to fade over */ want0?: number }
-/** Start the most urgent ones. `ahead`: also what is not needed for the present view. */
+/** Start the most urgent ones. `ahead`: also what the present view does not need, as sharp as it has to be from close by. */
 function choose(parallel: number, ahead: boolean) {
   const room = opt.budget * (tall > 1500 ? 1.2 : 1); // a 4K picture needs larger ones
   let have = resident(); for (const it of all) if (it.busy) have += size(it, 0) - size(it, it.level);
   while (running < parallel) {
-    let best: Item | null = null, r = 0; for (const it of all) if (!it.busy && !it.failed && it.level > 0) { const g = goal(it), q = g < it.level ? 10 + it.level - it.want : ahead ? 1 / (1 + it.near) : 0; if (q > r) { r = q; best = it; } } if (!best) return; const to = r > 5 ? goal(best) : 0, more = size(best, to) - size(best, best.level);
+    let best: Item | null = null, r = 0; for (const it of all) if (!it.busy && !it.failed && it.level > 0) { const g = goal(it), q = g < it.level ? 10 + it.level - it.want : ahead && later(it) < it.level ? 1 / (1 + it.near) : 0; if (q > r) { r = q; best = it; } } if (!best) return; const to = r > 5 ? goal(best) : later(best), more = size(best, to) - size(best, best.level);
     if (r < 5 && have + more > room * 0.9) return; // loading ahead leaves some room, so that it does not take turns with what is needed
     if (have + more > room) { // make room: first what has not been on the screen for a while, then what is sharper than its place asks for
       let old: Item | null = null, to = 0; for (const it of all) if (!it.busy && it.level < it.base && clock - it.used > 6 && (!old || it.near > old.near)) { old = it; to = it.base; }
@@ -144,6 +163,7 @@ export async function streamSharp(ms: number, scene: THREE.Object3D, camera: THR
   } finally { hurry = false; stamp = 0; }
 }
 /** A page without a frame loop of ours (tools): everything to full size. */
-function alone() { if (!driven && !opt.all) for (const it of all) if (it.level > 0 && !it.busy) void raise(it, 0); }
+function alone() { if (opt.alone && !driven && !opt.all) for (const it of all) if (it.level > 0 && !it.busy) void raise(it, 0); }
+/** Every texture with its distance and levels, for tools. */ export const streamList = () => all.map(i => ({ url: i.url.replace(/.*assets\//, ''), near: +i.near.toFixed(2), level: i.level, want: +i.want.toFixed(2), soon: +i.soon.toFixed(2), MB: +size(i, i.level).toFixed(1) }));
 export const streamInfo = () => ({ textures: all.length, full: all.filter(i => i.level === 0).length, first: all.filter(i => i.level === i.base && i.base > 0).length, busy: running, uploads: uploads.length, failed: all.filter(i => i.failed).length, MB: Math.round(resident()), /** on the screen in the last second: how many are less sharp than they should be, and what they all need */ short: seen().filter(i => goal(i) < i.level && !i.failed).length, view: Math.round(seen().reduce((n, i) => n + size(i, enough(i)), 0)) });
 const seen = () => all.filter(i => i.used >= clock - 1);

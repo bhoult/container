@@ -9,9 +9,10 @@ export const BASE = new URL('./', document.baseURI).href;
 export const asset = (p: string) => `${BASE}assets/${p}`;
 let ktx: KTX2Loader | undefined, gltf: GLTFLoader | undefined;
 
-export function initLoaders(renderer: THREE.WebGLRenderer) {
+/** `program`: the program itself, whose frame loop asks for sharper textures when they are needed; else a test page, which gets them all by and by. */
+export function initLoaders(renderer: THREE.WebGLRenderer, program = false) {
   ktx = new KTX2Loader().setTranscoderPath(`${BASE}lib/basis/`).setWorkerLimit(4).detectSupport(renderer);
-  streamSetup({ all: navigator.webdriver && !new URLSearchParams(location.search).has('stream') }, renderer, ktx); // pictures and tests wait for the large sizes
+  streamSetup({ all: navigator.webdriver && !new URLSearchParams(location.search).has('stream'), alone: !program }, renderer, ktx); // pictures and tests wait for the large sizes
   gltf = new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
 }
 /** How many downloads have failed so far. Failures are never kept: whoever asks again tries again, and a home that saw one while it loaded is loaded afresh when it is opened again (Home.whole). */

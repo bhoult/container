@@ -3,7 +3,7 @@
 import type { Ctx, Quality } from '../state';
 import type { Post } from './post';
 import { LOOK, type LookSettings } from './look-settings';
-import { streamInfo, streamSetup, streamTick } from './stream';
+import { streamInfo, streamList, streamSetup, streamTick } from './stream';
 import { GpuTimer, profile } from './perf';
 
 /** What each level means: the look's own table (sky, shadows, picture) plus the rest. Modules read `settings(ctx)` when they build things and again when the state event fires with another level. */
@@ -41,7 +41,7 @@ export class QualityControl {
   /** Longest a frame may take on the GPU, ms. 60 pictures a second with room for the browser and the CPU. */ budget = 12.5;
   private w = 1; private h = 1; private W = 1; private H = 1; private dpr = 1; private post?: Post; private step = 0; private hist: number[] = []; private cool = 0; private calm = 0; private banned = new Map<number, number>(); private raised = 0; private bans = 0; private hold = 0; private t = 0; private lastRaf = 0; private refresh = 16.7; private gaps: number[] = []; private before = 0; private slow = 0;
   constructor(private ctx: Ctx) {
-    this.timer = new GpuTimer(ctx.renderer); (window as any).__profile = profile; (window as any).__stream = streamInfo; // for tools/perf.mjs, also in the built program
+    this.timer = new GpuTimer(ctx.renderer); (window as any).__profile = profile; (window as any).__stream = streamInfo; (window as any).__streamList = streamList; // for tools/perf.mjs, also in the built program
     const gl = ctx.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); this.chip = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER)); let saved: Quality | null = null; try { saved = localStorage.getItem(KEY) as Quality; } catch { /* private window */ }
     this.level = saved && ORDER.includes(saved) ? saved : guess(this.chip, matchMedia('(pointer: coarse)').matches); if (this.level === 'ultra' || TEST) this.level = 'high'; this.textures();
   }
