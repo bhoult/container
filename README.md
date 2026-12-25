@@ -4,7 +4,7 @@ Walk through homes built from shipping containers, in the browser, in real time:
 
 ![The Family House, four 40 ft containers in a pine forest](docs/container.jpg)
 
-There are 18 homes made of one to five containers, 20 ft and 40 ft. Pick one from the gallery and the picture turns into a flight around and through it. Every home is furnished, with a kitchen, a bathroom, places to sleep, a laundry, and heating by stove or fireplace where the plan has one.
+There are 36 homes made of one to five containers, 20 ft and 40 ft: from a cabin for a weekend to a ranch with four bedrooms, and among them two containers with a glass living room under one roof, a black barn, a house on stilts, a tower with a room of glass on top, and two homes on one porch. Pick one from the gallery and the picture turns into a flight around and through it. Every home is furnished, with a kitchen, a bathroom, places to sleep, a laundry, and heating by stove or fireplace where the plan has one.
 
 ## Start it on your own computer
 
@@ -22,7 +22,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 
 ## What you can do
 
-- **Homes**: filter by number and size of containers, compare homes side by side, mark the ones either of you likes, and write notes (About this home). Likes and notes stay in the browser; "Send picks" under Favourites makes a link that brings one person's to the other's phone.
+- **Homes**: filter by number and size of containers and by bedrooms, compare homes side by side, mark the ones either of you likes, and write notes (About this home). Likes and notes stay in the browser; "Send picks" under Favourites makes a link that brings one person's to the other's phone.
 - **On paper**: "Print the plans" under About this home gives a page of facts, questions for a builder, every floor and the four sides at a true scale (or a PDF, from the browser's print dialog).
 - **Place**: pine forest, mountain creek, desert, meadow, lake.
 - **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.

@@ -1,5 +1,7 @@
 # The second eighteen
 
+This was the brief for their designers. The homes as built are in `designs/`; where they differ, the plan or the light had a reason: the Barn's gable covers the hall and low roofs the wings, so that daylight comes in along both sides; the Winter Garden is dusty rose instead of plum; the Crossing has a spiral stair inside, a straight one outside, and a glass porch for its terrace; the Hatch's lifted wall stays up as a roof.
+
 Eighteen more homes, so that there are 36: seven of one container, eight of two, eight of three, seven of four, six of five. Each has to differ from every other in what it is for, in its outline and in its colours. `c2-40-lantern` (two boxes, one roof, a high glass living room between them) is the first and shows how the new pieces are used.
 
 | Id | Name | Order | Boxes | The idea in one line | Roof | Outside |
