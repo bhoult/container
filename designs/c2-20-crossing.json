@@ -55,7 +55,7 @@
   {"m": "c_knife_block", "p": [-0.3, 0.91, -0.98], "on": "living"},
   {"m": "sofa_160", "p": [-2.08, 0, 0.715], "r": 180, "on": "living"},
   {"m": "cushion_c", "p": [-2.62, 0.45, 0.8], "r": 165, "on": "living"},
-  {"m": "throw_draped", "p": [-1.75, 0.42, 0.72], "r": 180, "on": "living"},
+  {"m": "throw_folded", "p": [-1.95, 0.445, 0.64], "r": 186, "on": "living"},
   {"m": "floor_lamp_b", "p": [-1.13, 0, 0.86], "r": 180, "on": "living"},
   {"m": "hearth_plate_90", "p": [-2.56, 0, -0.7], "s": [0.8, 1, 0.9], "on": "living"},
   {"m": "stove_small", "p": [-2.56, 0, -0.83], "on": "living"},
