@@ -10,13 +10,13 @@
   {"c":"A","side":"east","type":"open","span":[-0.92,0.92],"head":2.35},
   {"c":"A","side":"south","type":"window","span":[1.75,2.75],"sill":0.90,"head":2.3,"panes":1,"style":"fixed timber"},
   {"c":"A","side":"south","type":"window","span":[0.28,1.18],"sill":0.95,"head":2.0,"panes":1,"style":"casement timber"},
-  {"c":"A","side":"south","type":"window","span":[-2.12,-1.42],"sill":1.55,"head":2.15,"panes":1,"style":"louvre timber"},
+  {"c":"A","side":"south","type":"window","span":[-2.02,-1.32],"sill":1.55,"head":2.15,"panes":1,"style":"louvre timber"},
   {"c":"A","side":"south","type":"window","span":[-5.85,-4.55],"sill":0.75,"head":2.3,"panes":1,"style":"casement timber"},
   {"c":"A","side":"west","type":"window","span":[-0.30,0.95],"sill":1.05,"head":2.05,"panes":1,"style":"fixed timber"}
  ],
  "partitions": [
   {"c":"A","from":[-3.03,-1.219],"to":[-3.03,1.219],"openings":[{"type":"door","span":[-1.05,-0.25],"hinge":"a","swing":-1}]},
-  {"c":"A","from":[-3.03,-0.154],"to":[-0.44,-0.154],"openings":[{"type":"pocket","span":[-1.32,-0.62],"hinge":"a"}]},
+  {"c":"A","from":[-3.03,-0.154],"to":[-0.44,-0.154],"openings":[{"type":"pocket","span":[-2.85,-2.15],"hinge":"b"}]},
   {"c":"A","from":[-0.44,-0.154],"to":[-0.44,1.219]},
   {"c":"A","from":[3.10,-1.219],"to":[3.10,1.219],"openings":[{"type":"fixed","span":[-1.07,-0.78],"head":2.3,"panes":1},{"type":"glass","span":[-0.72,0.28],"head":2.1,"hinge":"b","swing":-1,"entry":true},{"type":"fixed","span":[0.34,1.07],"head":2.3,"panes":1}]}
  ],
@@ -35,7 +35,7 @@
   {"m":"table_foldown_90","p":[0.86,0.30,-1.119],"s":[0.8,1,0.9]},{"m":"dining_chair_c","p":[0.95,0,-0.64],"r":180},{"m":"dining_chair_c","p":[0.42,0,-0.86],"r":90},{"m":"tv_43","p":[0.86,1.20,-1.119]},{"m":"downlight","p":[0.86,0,-0.65]},{"m":"track_light_120","p":[1.3,0,0.1]},
   {"m":"coat_hooks","p":[-0.395,0.75,0.17],"r":90,"s":[0.48,1,0.8]},{"m":"boots","p":[-0.24,0,0.12],"r":90},
   {"m":"rug_runner_70x240","p":[-1.75,0,-0.66],"r":90,"s":[0.9,1,0.85]},{"m":"art_gallery_150","p":[-1.75,1.10,-1.119]},{"m":"downlight","p":[-2.45,0,-0.66]},{"m":"downlight","p":[-1.05,0,-0.66]},
-  {"m":"shower_120x80","p":[-2.985,0,0.505],"r":90},{"m":"toilet_wall","p":[-1.80,0,1.119],"r":180},{"m":"vanity_90","p":[-0.955,0,1.119],"r":180},{"m":"mirror_rect_90","p":[-0.955,1.12,1.119],"r":180,"s":[0.9,0.9,1]},{"m":"towel_rail","p":[-0.485,0.4,0.22],"r":-90},{"m":"bath_mat","p":[-1.80,0,0.17]},{"m":"plant_small_a","p":[-1.62,1.12,1.03]},{"m":"ceiling_disc","p":[-1.5,0,0.45]},
+  {"m":"shower_120x80","p":[-0.485,0,0.495],"r":-90},{"m":"toilet_wall","p":[-1.67,0,1.119],"r":180},{"m":"vanity_90","p":[-2.515,0,1.119],"r":180},{"m":"mirror_rect_90","p":[-2.515,1.12,1.119],"r":180,"s":[0.9,0.9,1]},{"m":"towel_rail","p":[-2.985,0.4,0.22],"r":90},{"m":"bath_mat","p":[-1.67,0,0.17]},{"m":"plant_small_a","p":[-1.85,1.12,1.03]},{"m":"ceiling_disc","p":[-1.97,0,0.45]},
   {"m":"bed_platform_queen","p":[-5.19,0,-0.02]},{"m":"wardrobe_100","p":[-3.69,0,1.119],"r":180,"s":[1.2,1,0.95]},{"m":"nightstand_wall","p":[-4.16,0.45,-1.119]},{"m":"sconce_a","p":[-5.90,1.25,-1.119]},{"m":"sconce_a","p":[-4.30,1.25,-1.119]},{"m":"art_h","p":[-3.075,1.15,0.15],"r":-90},{"m":"rug_120x180","p":[-3.86,0,-0.20],"s":[0.8,1,0.7]},{"m":"ceiling_disc","p":[-4.2,0,0.0]},
   {"m":"lounge_chair_out","p":[4.32,0,-0.5],"r":12},{"m":"lounge_chair_out","p":[5.48,0,-0.5],"r":-12},{"m":"side_table_a","p":[4.90,0,-0.42]},{"m":"log_rack_indoor","p":[4.90,0,-0.95]},{"m":"lantern_out","p":[5.75,0,0.80]},{"m":"coat_hooks","p":[3.72,0.75,-1.119]},{"m":"boots_out","p":[3.62,0,-0.95]},{"m":"pots_group","p":[2.85,0,1.75]},
   {"m":"dining_set_out_2","p":[4.9,0,2.6]},{"m":"doormat","p":[3.50,0,-0.22],"r":90},{"m":"heat_pump","p":[-3.6,0,-1.6],"r":180,"on":"ground"},{"m":"firewood_stack_200","p":[4.6,0,-1.75],"r":180,"on":"ground"}
