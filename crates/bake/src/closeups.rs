@@ -1,7 +1,7 @@
 //! `bake --tour-check [--trace] [design-id or path.json...]`: does the automatic tour ever bring the lens so close to something that it fills much of the picture?
 //! Every fifth of a second along the tour a grid of rays goes through the real field of view of a 16:10 window, and doors stand as the tour's plan has them.
 //! Known gaps: furniture is its coarse stand-in (glass in it is left out), and trees, plants on the land and boulders are not in the data at all.
-use container_core::{bvh::Bvh, gi::Proxy, house::{self, House}, nav::{solid::*, tour::*}, spec::Design};
+use container_core::{bvh::Bvh, gi::Proxy, house::{self, House}, nav::{path::Pose, solid::*, tour::*}, spec::Design};
 use glam::{Mat4, Quat, Vec3};
 use std::{collections::{HashMap, HashSet}, fs};
 
@@ -77,10 +77,28 @@ pub fn run() {
     let args: Vec<String> = std::env::args().skip(1).collect(); let trace = args.iter().any(|a| a == "--trace"); let mut ids: Vec<String> = args.into_iter().filter(|a| !a.starts_with("--")).collect(); if ids.is_empty() { ids = fs::read_dir("designs").unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".json").map(String::from)).filter(|n| n != "index").collect(); ids.sort(); }
     let mut all: Vec<Episode> = vec![]; let mut bad = false; for id in ids {
         let path = if id.ends_with(".json") { id.clone() } else { format!("designs/{id}.json") }; let (n, px) = match fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| load(&t)) { Ok(n) => n, Err(e) => { println!("{id}: {e}"); bad = true; continue; } }; let t = n.tour();
-        println!("{id}: {:.1} s, {} rooms; {}", t.mv.duration(), t.stops.iter().filter_map(|s| s.room.as_ref()).collect::<HashSet<_>>().len(), t.stops.iter().map(|s| format!("{}{} {:.0}", s.label, if s.again { "*" } else { "" }, s.time)).collect::<Vec<_>>().join(", ")); for m in &t.notes { println!("  note: {m}"); }
+        // how much of what matters in each room (the bed, the stove) its stop shows: a fix must not lose that
+        let shown: Vec<f32> = t.stops.iter().filter_map(|q| { let i = n.h.rooms.iter().position(|r| q.room.as_ref() == Some(&r.id))?; let v = t.mv.at(q.time); let v = n.shown(i, &Pose { p: t.mv.eye(q.time), yaw: v[3], pitch: v[4], fov: v[5] }); (!v.is_empty()).then(|| v.iter().map(|v| v.1 * v.2).sum::<f32>() / v.iter().map(|v| v.1).sum::<f32>()) }).collect();
+        println!("{id}: {:.1} s, {} rooms, stops show {:.0} % (least {:.0} %); {}", t.mv.duration(), t.stops.iter().filter_map(|s| s.room.as_ref()).collect::<HashSet<_>>().len(), shown.iter().sum::<f32>() / shown.len().max(1) as f32 * 100.0, shown.iter().fold(1.0f32, |a, b| a.min(*b)) * 100.0, t.stops.iter().map(|s| format!("{}{} {:.0}", s.label, if s.again { "*" } else { "" }, s.time)).collect::<Vec<_>>().join(", ")); for m in &t.notes { println!("  note: {m}"); }
         all.extend(episodes(id.rsplit('/').next().unwrap().trim_end_matches(".json"), &n, &px, &t, trace));
     }
     all.sort_by(|a, b| b.sum.total_cmp(&a.sum)); println!("{} episodes, worst first (closer than {NEAR} m, for more than {LONG} s):", all.len());
     for e in &all { println!("  {:16} {:6.1} s  for {:.1} s  peak {:2.0} % of the picture ({:2.0} % counted), {} ({}): {}; lens {:.2} {:.2} {:.2} yaw {:.0} at {:.1} s", e.id, e.t0, e.t1 - e.t0, e.share * 100.0, e.peak * 100.0, e.room, e.stop, e.what, e.at[0], e.at[1], e.at[2], e.at[3].to_degrees(), e.time); }
     if bad || !all.is_empty() { std::process::exit(1); }
+}
+
+/// Made-up camera moves in a real home, so that the planner may change without these tests.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use container_core::nav::path::Move;
+    /// Through these poses (seconds, x, z, yaw in degrees) at eye height in the Family Tee.
+    fn found(way: &[[f32; 4]]) -> Vec<Episode> {
+        std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap(); let (n, px) = load(&fs::read_to_string("designs/c3-40-tee.json").unwrap()).unwrap();
+        let end = way.last().unwrap()[0]; let k = (0..=(end / 0.1) as usize + 3).map(|i| { let t = (i as f32 * 0.1).min(end); let j = way.iter().rposition(|w| w[0] <= t).unwrap().min(way.len() - 2); let (a, b) = (way[j], way[j + 1]); let f = (t - a[0]) / (b[0] - a[0]); let l = |c: usize| a[c] + (b[c] - a[c]) * f; [l(1), 2.04, l(2), l(3).to_radians(), 0.0, 62.0, 1.0] }).collect();
+        episodes("tee", &n, &px, &Tour { mv: Move { k }, ..Tour::default() }, false)
+    }
+    #[test] fn a_post_in_front_of_the_lens_is_found() { let e = found(&[[0.0, 0.23, 0.03, -95.0], [2.0, 0.23, 0.03, -95.0]]); assert!(e.len() == 1 && e[0].share > 0.4 && e[0].what.starts_with("steel"), "{:?}", e.iter().map(|e| &e.what).collect::<Vec<_>>()); }
+    #[test] fn a_glance_at_it_is_not() { assert!(found(&[[0.0, 0.23, 0.03, 90.0], [1.0, 0.23, 0.03, 90.0], [1.01, 0.23, 0.03, -95.0], [1.4, 0.23, 0.03, -95.0], [1.41, 0.23, 0.03, 90.0], [3.0, 0.23, 0.03, 90.0]]).is_empty()); }
+    #[test] fn nor_is_walking_through_a_door() { assert!(found(&[[0.0, 5.4, 1.2, 180.0], [3.0, 5.4, 3.9, 180.0]]).is_empty()); }
 }
