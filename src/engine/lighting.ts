@@ -151,6 +151,7 @@ export function refreshMaterials() { for (const [m, b] of late) { let ch = false
 export function redress(m: THREE.MeshPhysicalMaterial, base: THREE.MeshPhysicalMaterial): boolean {
   if (late.get(m) === base) return false; const other = m.name !== base.name; late.set(m, base); m.userData.base = base; m.name = base.name; m.roughness = base.roughness; m.metalness = base.metalness; if (base.normalScale) m.normalScale.copy(base.normalScale); if (base.sheen !== undefined) { m.sheen = base.sheen; m.sheenRoughness = base.sheenRoughness; m.clearcoat = base.clearcoat; m.clearcoatRoughness = base.clearcoatRoughness; } return other;
 }
+/** How many copies there are, for tools. */ export const copies = () => cache.size;
 /** Each home keeps a list of the copies it uses; a copy is freed when its last home goes. */
 export type Owner = Set<string>; const owners = new Set<Owner>(); let owner: Owner | null = null;
 /** Until the next call, copies made by `lit` belong to `o`. Call again after every await while loading. */

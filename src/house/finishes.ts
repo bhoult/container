@@ -4,7 +4,7 @@
 // no other home shares it. `wear` then changes those copies in place: meshes, batches and shaders stay what they are. A paint fades, another texture set is switched once its pictures are there.
 // The baked light knows the original colours. What bounces about a room depends on how much its surfaces throw back: `bounce` of each room is the correction (see `balance`).
 import * as THREE from 'three';
-import { albedo, libMaterial, libraryReady, libSet } from '../engine/library';
+import { albedo, libMaterial, libraryReady } from '../engine/library';
 import { redress, refreshMaterials, type RoomLight } from '../engine/lighting';
 import type { HomeInfo, ItemInfo, PartInfo } from './types';
 
@@ -13,17 +13,17 @@ export type SlotId = 'steel' | 'clad' | 'wall' | 'floor' | 'fronts' | 'top' | 'l
 export interface Choice { id: string; name: string; set?: string; tint?: string }
 export const SLOTS: { id: SlotId; name: string; choices: Choice[] }[] = [
   { id: 'steel', name: 'Steel outside', choices: [
-    { id: 'white', name: 'White', tint: '#e4e1d8' }, { id: 'sand', name: 'Sand', tint: '#c4b08d' }, { id: 'grey', name: 'Light grey', tint: '#a9aeab' }, { id: 'anthracite', name: 'Anthracite', tint: '#33383b' }, { id: 'black', name: 'Black', tint: '#1c1c1b' },
-    { id: 'green', name: 'Forest green', tint: '#2b4034' }, { id: 'blue', name: 'Blue', tint: '#2c4f6e' }, { id: 'rust', name: 'Rust red', tint: '#7a2c22' }, { id: 'ochre', name: 'Ochre', tint: '#b5802f' }, { id: 'corten', name: 'Weathered steel', set: 'corten' }] },
+    { id: 'white', name: 'White', tint: '#e4e1d8' }, { id: 'sand', name: 'Sand', tint: '#c4b08d' }, { id: 'grey', name: 'Grey', tint: '#8b908e' }, { id: 'anthracite', name: 'Anthracite', tint: '#33383b' }, { id: 'black', name: 'Black', tint: '#1c1c1b' },
+    { id: 'green', name: 'Forest green', tint: '#2b4034' }, { id: 'blue', name: 'Blue', tint: '#2f4d67' }, { id: 'rust', name: 'Rust red', tint: '#7a2c22' }, { id: 'ochre', name: 'Ochre', tint: '#b5802f' }, { id: 'corten', name: 'Weathered steel', set: 'corten' }] },
   { id: 'clad', name: 'Cladding', choices: [{ id: 'cedar', name: 'Cedar', set: 'cedar_clad' }, { id: 'black', name: 'Charred black', set: 'wood_black' }, { id: 'white', name: 'White boards', set: 'shiplap', tint: '#e9e5da' }, { id: 'grey', name: 'Grey boards', set: 'shiplap', tint: '#8b908c' }, { id: 'pine', name: 'Pale pine', set: 'pine_boards' }] },
-  { id: 'wall', name: 'Walls', choices: [{ id: 'white', name: 'White', tint: '#f1efe9' }, { id: 'cream', name: 'Cream', tint: '#eadfca' }, { id: 'greige', name: 'Stone', tint: '#c9bfae' }, { id: 'sage', name: 'Sage', tint: '#a3ac97' }, { id: 'blue', name: 'Grey blue', tint: '#8496a1' }, { id: 'clay', name: 'Clay', tint: '#bd8d70' }, { id: 'green', name: 'Dark green', tint: '#414f45' }, { id: 'charcoal', name: 'Charcoal', tint: '#434547' }] },
+  { id: 'wall', name: 'Walls', choices: [{ id: 'white', name: 'White', tint: '#f1efe9' }, { id: 'cream', name: 'Cream', tint: '#eadfca' }, { id: 'greige', name: 'Stone', tint: '#c9bfae' }, { id: 'sage', name: 'Sage', tint: '#a3ac97' }, { id: 'blue', name: 'Grey blue', tint: '#8a989f' }, { id: 'clay', name: 'Clay', tint: '#bd8d70' }, { id: 'green', name: 'Dark green', tint: '#414f45' }, { id: 'charcoal', name: 'Charcoal', tint: '#484742' }] },
   { id: 'floor', name: 'Floor', choices: [{ id: 'oak', name: 'Oak', set: 'floor_oak' }, { id: 'walnut', name: 'Walnut', set: 'floor_walnut' }, { id: 'cork', name: 'Cork', set: 'floor_cork' }, { id: 'concrete', name: 'Polished concrete', set: 'floor_concrete' }, { id: 'terrazzo', name: 'Terrazzo', set: 'floor_terrazzo' }, { id: 'slate', name: 'Slate', set: 'floor_slate' }] },
   { id: 'fronts', name: 'Kitchen fronts', choices: [
     { id: 'white', name: 'White', set: 'paint_satin', tint: '#ebe8e0' }, { id: 'cream', name: 'Cream', set: 'paint_satin', tint: '#dccfb6' }, { id: 'sage', name: 'Sage', set: 'paint_satin', tint: '#8f9c86' }, { id: 'green', name: 'Dark green', set: 'paint_satin', tint: '#2f4744' }, { id: 'navy', name: 'Navy blue', set: 'paint_satin', tint: '#2c3d4c' }, { id: 'black', name: 'Soft black', set: 'paint_satin', tint: '#2b2d2e' }, { id: 'terracotta', name: 'Terracotta', set: 'paint_satin', tint: '#9c5a45' },
     { id: 'oak', name: 'Oak', set: 'oak_light' }, { id: 'walnut', name: 'Walnut', set: 'walnut' }] },
   { id: 'top', name: 'Worktop', choices: [{ id: 'quartz', name: 'White quartz', set: 'quartz_white' }, { id: 'marble', name: 'Marble', set: 'marble_white' }, { id: 'granite', name: 'Black granite', set: 'granite_dark' }, { id: 'soapstone', name: 'Soapstone', set: 'soapstone' }, { id: 'concrete', name: 'Concrete', set: 'concrete_smooth' }, { id: 'wood', name: 'Butcher block', set: 'butcher_block' }] },
-  { id: 'linen', name: 'Bed linen', choices: [{ id: 'white', name: 'White', tint: '#f0ede6' }, { id: 'natural', name: 'Natural', tint: '#d3c5ab' }, { id: 'grey', name: 'Grey', tint: '#9fa19f' }, { id: 'sage', name: 'Sage', tint: '#9aa48e' }, { id: 'blue', name: 'Grey blue', tint: '#7b8f9e' }, { id: 'clay', name: 'Clay', tint: '#bb8a72' }, { id: 'charcoal', name: 'Charcoal', tint: '#474a4c' }] },
-  { id: 'accent', name: 'Cushions and throws', choices: [{ id: 'rust', name: 'Rust', tint: '#a5492c' }, { id: 'ochre', name: 'Ochre', tint: '#c4892f' }, { id: 'olive', name: 'Olive', tint: '#6b6f49' }, { id: 'petrol', name: 'Petrol', tint: '#2f5d5a' }, { id: 'navy', name: 'Navy blue', tint: '#2c3d4c' }, { id: 'rose', name: 'Dusty rose', tint: '#b47f72' }, { id: 'natural', name: 'Natural', tint: '#d3c5ab' }] },
+  { id: 'linen', name: 'Bed linen', choices: [{ id: 'white', name: 'White', tint: '#f0ede6' }, { id: 'natural', name: 'Natural', tint: '#d3c5ab' }, { id: 'grey', name: 'Grey', tint: '#9fa19f' }, { id: 'sage', name: 'Sage', tint: '#9aa48e' }, { id: 'blue', name: 'Grey blue', tint: '#7b8f9e' }, { id: 'clay', name: 'Clay', tint: '#b29381' }, { id: 'charcoal', name: 'Charcoal', tint: '#474a4c' }] },
+  { id: 'accent', name: 'Accent fabrics', choices: [{ id: 'rust', name: 'Rust', tint: '#a5492c' }, { id: 'ochre', name: 'Ochre', tint: '#c4892f' }, { id: 'olive', name: 'Olive', tint: '#6b6f49' }, { id: 'petrol', name: 'Petrol', tint: '#2f5d5a' }, { id: 'navy', name: 'Navy blue', tint: '#2c3d4c' }, { id: 'rose', name: 'Dusty rose', tint: '#b47f72' }, { id: 'natural', name: 'Natural', tint: '#d3c5ab' }] },
 ];
 const ORDER = new Map(SLOTS.map((s, i) => [s.id, i]));
 /** Boards of the cladding are real pieces, each showing one plank of the picture. Another set fits them when its planks are drawn as wide as theirs (shell.rs `plank`): width of a plank in metres. */
@@ -45,11 +45,12 @@ export interface Offer { id: SlotId; name: string; choices: Choice[]; designed: 
 let serial = 0;
 
 export class Finishes {
-  private coats = new Map<THREE.Material, Coat>(); private id = ++serial; private paints: Set<string>; private accent?: string; private kitchen?: string; private clads: Set<string>; private areas: { room: number; area: number; slot: SlotId | null; set: string; tint?: string }[] = [];
+  private coats = new Map<THREE.Material, Coat>(); private id = ++serial; private paints: Set<string>; private walls = new Set<string>(); private skirts = new Set<string>(); private accent?: string; private kitchen?: string; private areas: { room: number; area: number; slot: SlotId | null; set: string; tint?: string }[] = [];
   private worn = new Map<SlotId, Choice>(); private t = 1; private from: THREE.Color[] = []; private to: THREE.Color[] = []; private turn = 0; /** goes up with every change */ version = 0;
   constructor(private design: any, private info: HomeInfo, private rooms: RoomLight[]) {
     this.paints = new Set([design.palette.shell, ...design.containers.map((c: any) => c.color)].filter(Boolean)); const own = Object.entries(design.palette.item_tints ?? {}) as [string, Record<string, string>][]; this.accent = own.find(([k]) => k === 'bed_')?.[1].c; this.kitchen = own.find(([k]) => k === 'k_')?.[1].a;
-    this.clads = new Set(design.containers.flatMap((c: any) => (c.clad ?? []).map((l: any) => l.set))); for (const r of rooms) { this.from.push(r.bounce.value.clone()); this.to.push(new THREE.Color(1, 1, 1)); }
+    for (const w of [design.palette.wall, ...design.rooms.map((r: any) => r.wall)]) if (w?.tint && /^(plaster|shiplap)$/.test(w.set)) { this.walls.add(`${w.set} ${w.tint}`); this.skirts.add(w.tint); } // tiles and bare wood stay
+    for (const r of rooms) { this.from.push(r.bounce.value.clone()); this.to.push(new THREE.Color(1, 1, 1)); }
   }
 
   // ---- while the home is built
@@ -57,8 +58,8 @@ export class Finishes {
   part(p: PartInfo): SlotId | null {
     if (!p.mat.startsWith('lib_')) return null; const set = p.mat.slice(4), pal = this.design.palette, room = this.info.rooms[p.room], tint = p.tint ?? undefined;
     if (set === 'steel_painted' && tint && this.paints.has(tint) && (p.cat === 'shell' || tint !== pal.trim)) return 'steel';
-    if (PLANK[set] && this.clads.has(set) && (p.cat === 'cladding' || (p.cat === 'wall' && room?.outdoor))) return 'clad';
-    if (room && (p.cat === 'wall' || p.cat === 'trim') && tint === pal.wall.tint && (set === pal.wall.set || (set === 'paint_satin' && p.cat === 'trim' && tint !== JOINERY)) && libSet(set)?.tintable) return 'wall';
+    if (PLANK[set] && p.cat === 'cladding') return 'clad';
+    if (room && (p.cat === 'wall' || p.cat === 'trim') && tint && (this.walls.has(`${set} ${tint}`) || (set === 'paint_satin' && p.cat === 'trim' && tint !== JOINERY && this.skirts.has(tint)))) return 'wall';
     return p.cat === 'floor' && room && !room.outdoor && !WET.test(room.kind) && (set === pal.floor.set || WOODY.test(set)) ? 'floor' : null;
   }
   /** The slot of a material of a piece of furniture, by the name it has in the model. */
@@ -71,7 +72,7 @@ export class Finishes {
   key(slot: SlotId | null) { return slot ? `#${slot}@${this.id}` : ''; }
   add(slot: SlotId | null, m: THREE.Material, base: THREE.Material, set: string, tint?: string | null) {
     if (!slot || this.coats.has(m) || !(m instanceof THREE.MeshPhysicalMaterial || m instanceof THREE.MeshStandardMaterial)) return; const c = m as THREE.MeshPhysicalMaterial; m.userData.slot = slot;
-    this.coats.set(m, { slot, m: c, base: base as THREE.MeshPhysicalMaterial, set: set.replace(/^lib_/, ''), tint: tint ?? undefined, text: !set.startsWith('lib_'), from: c.color.clone(), to: c.color.clone(), sheenFrom: new THREE.Color(), sheenTo: new THREE.Color() });
+    this.coats.set(m, { slot, m: c, base: base as THREE.MeshPhysicalMaterial, set: set.replace(/^lib_/, ''), tint: tint ?? undefined, text: !set.startsWith('lib_'), from: c.color.clone(), to: c.color.clone(), sheenFrom: c.sheenColor?.clone() ?? new THREE.Color(), sheenTo: c.sheenColor?.clone() ?? new THREE.Color() });
   }
   /** A surface that takes part in a room's light: its size in square metres. */
   surface(room: number, area: number, slot: SlotId | null, mat: string, tint?: string | null) { if (room < 0) return; const set = mat.replace(/^lib_/, ''); this.areas.push({ room, area, slot, set, tint: tint ?? undefined }); if (/^(floor|tile|wood)/.test(set) && slot === 'floor') this.areas.push({ room, area: area * 0.6, slot: null, set: 'things' }); /* furniture, roughly: it swallows light too */ }
@@ -94,8 +95,7 @@ export class Finishes {
   /** Wear these. Returns the cleaned text once everything is there; `snap`: without a fade. */
   async wear(text: string, snap: boolean): Promise<string> {
     const clean = this.clean(text), turn = ++this.turn; const now = new Map([...parse(clean)].map(([k, v]) => [k, SLOTS[ORDER.get(k)!].choices.find(c => c.id === v)!])); const to = [...this.coats.values()].filter(c => now.get(c.slot) !== this.worn.get(c.slot)).map(c => ({ c, base: this.look(c, now.get(c.slot)) })); if (!to.length) return clean;
-    await libraryReady(); if (turn !== this.turn) return clean; for (const { c } of to) { c.from.copy(c.m.color); c.sheenFrom.copy(c.m.sheenColor ?? c.sheenFrom); } this.rooms.forEach((r, i) => this.from[i].copy(r.bounce.value));
-    for (const c of this.coats.values()) if (!to.some(q => q.c === c)) { c.from.copy(c.to); c.sheenFrom.copy(c.sheenTo); }
+    await libraryReady(); if (turn !== this.turn) return clean; for (const c of this.coats.values()) { c.from.copy(c.m.color); c.sheenFrom.copy(c.m.sheenColor ?? c.sheenFrom); } /* also those still on their way from the change before */ this.rooms.forEach((r, i) => this.from[i].copy(r.bounce.value));
     for (const { c, base } of to) { const other = redress(c.m, base); const o = now.get(c.slot); c.to.copy(base.color); if (c.text && o) c.to.set(lum(albedo(o.set ?? 'steel_painted', o.tint)) > 0.17 ? '#1c1e20' : '#e9e9e6'); c.sheenTo.copy(base.sheenColor ?? c.sheenTo); if (other) { c.from.copy(c.to); c.sheenFrom.copy(c.sheenTo); } }
     refreshMaterials(); this.worn = now; this.balance(); this.version++; this.t = 0; this.update(snap ? 1e3 : 0); return clean;
   }

@@ -25,6 +25,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 - **Homes**: filter by number and size of containers, compare homes side by side, mark the ones either of you likes.
 - **Place**: pine forest, mountain creek, desert, meadow, lake.
 - **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.
+- **Colours and materials**: repaint the steel outside, change cladding, walls, floors, kitchen and textiles while you walk through a home. Your choice is remembered for each home and travels in the link.
 - **Photo or wireframe**: `V` switches. The wireframe shows structure, windows, furniture, lamps and plants in their own colours.
 - **Camera**: take it at any moment by dragging or with `W A S D`. The tour waits, and `Space` goes on with it.
 
@@ -41,6 +42,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 | V | Photo or wireframe |
 | M | Floor plan |
 | P | Place and weather |
+| C | Colours and materials |
 | L | Lamps on or off |
 | I | About this home |
 | K | Save a picture |
