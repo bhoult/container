@@ -28,8 +28,8 @@ const cache = new Map<string, Promise<Sky>>();
 export function loadSky(name: string): Promise<Sky> {
   let p = cache.get(name); if (p) return p;
   p = (async () => {
-    const dir = asset(`sky/${name}/`); const bl = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const [meta, env, bmp] = await Promise.all([fetch(dir + 'meta.json').then(r => r.json() as Promise<SkyMeta>), new HDRLoader().loadAsync(dir + 'env.hdr'), bl.loadAsync(dir + 'bg.webp')]);
+    const at = (f: string) => asset(`sky/${name}/${f}`); const bl = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const [meta, env, bmp] = await Promise.all([fetch(at('meta.json')).then(r => r.json() as Promise<SkyMeta>), new HDRLoader().loadAsync(at('env.hdr')), bl.loadAsync(at('bg.webp'))]);
     env.mapping = THREE.EquirectangularReflectionMapping; env.wrapS = THREE.RepeatWrapping; env.minFilter = env.magFilter = THREE.LinearFilter; env.generateMipmaps = false; env.needsUpdate = true;
     const bg = new THREE.Texture(bmp as unknown as HTMLImageElement); bg.flipY = false; bg.colorSpace = THREE.NoColorSpace; bg.wrapS = THREE.RepeatWrapping; bg.minFilter = bg.magFilter = THREE.LinearFilter; bg.generateMipmaps = false; bg.needsUpdate = true;
     return { meta, env, bg, uniforms: uniformsOf(env, bg, meta) };

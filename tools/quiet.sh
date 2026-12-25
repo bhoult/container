@@ -5,7 +5,7 @@
 set -euo pipefail
 grep -q CONTAINER_QUIET tools/run.sh 2>/dev/null || { echo "tools/run.sh here is too old for quiet runs: rebase on main and start this from the top of the worktree"; exit 1; }
 dir=${CONTAINER_SLOTS:-${XDG_RUNTIME_DIR:-/tmp}/container-slots}; mkdir -p "$dir"; exec 7>>"$dir/quiet"; flock 7
-fds=(7); end=$((SECONDS + ${QUIET_WAIT:-300})); slots=(chrome.queue blender.queue cpu.queue build.queue quick.queue chrome.{1..4} blender.{1..3} cpu.{1..3} build.{1..5} quick.{1..4})
+fds=(7); end=$((SECONDS + ${QUIET_WAIT:-300})); slots=(heavy.queue heavy.1 chrome.queue blender.queue cpu.queue build.queue quick.queue chrome.{1..4} blender.{1..3} cpu.{1..3} build.{1..5} quick.{1..4})
 for s in "${slots[@]}"; do exec {fd}>"$dir/$s"; left=$((end - SECONDS)); flock -w $((left > 0 ? left : 0)) "$fd" || { echo "gave up: $s did not come free in time"; exit 1; }; fds+=("$fd"); done
 echo $$ > "$dir/quiet"; export CONTAINER_QUIET=$$
 stat=/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/container.slice/cpu.stat; get() { awk -v k="$1" '$1==k{print $2}' "$stat"; }; t0=$(get nr_throttled); p0=$(get nr_periods)

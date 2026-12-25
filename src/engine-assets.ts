@@ -6,7 +6,9 @@ import { streamSetup, streamTexture } from './engine/stream';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export const BASE = new URL('./', document.baseURI).href;
-export const asset = (p: string) => `${BASE}assets/${p}`;
+/** On the published site the page carries the version of every file (tools/web.mjs). It goes into the address, so that a browser may keep files for long and still never mixes old ones with new ones. */
+export const VERSIONS: Record<string, string> = JSON.parse(document.getElementById('versions')?.textContent ?? '{}');
+export const asset = (p: string) => VERSIONS[p] ? `${BASE}assets/${p}?v=${VERSIONS[p]}` : `${BASE}assets/${p}`;
 let ktx: KTX2Loader | undefined, gltf: GLTFLoader | undefined;
 
 /** `program`: the program itself, whose frame loop asks for sharper textures when they are needed; else a test page, which gets them all by and by. */

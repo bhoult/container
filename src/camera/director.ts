@@ -52,8 +52,8 @@ export class Director implements DirectorLike {
   preview(seconds: number, n: number): Pose[] { const t = this.tour; if (!t) return []; return Array.from({ length: n }, (_, i) => { const s = Math.min(t.duration, n > 1 ? seconds * i / (n - 1) : 0), p = t.at(s, pose()); p.fov = fitFov(p.fov, this.ctx.camera.aspect, smooth(Math.min(s, t.duration - s) / 5)); return p; }); }
   goRoom(id: string) { void this.travel({ room: id }, 'walk'); }
   setMode(m: Mode) {
-    if (m === 'tour') { this.play(); return; } if (m === 'gallery') { this.playing = false; return; } this.halt(); const was = this.who; if (was !== 'free') this.take(m); else this.free = m; const c = this.now;
-    if (m === 'walk') { if (!this.footing()) this.descend(); } else if (m === 'orbit') { if (was === 'free') { this.asked++; this.grab(); this.fovWas(); } this.whole(); }
+    if (m === 'tour') { this.play(); return; } if (m === 'gallery') { this.playing = false; return; } this.halt(); const was = this.who; if (was !== 'free') this.take(m); else { /* a way back that the planner is still working out is off */ this.asked++; this.playing = false; this.grab(); this.fovWas(); this.free = m; }
+    if (m === 'walk') { if (!this.footing()) this.descend(); } else if (m === 'orbit') this.whole();
   }
 
   // ---- planning

@@ -78,6 +78,8 @@ Building needs Linux with systemd, Node 24, Rust 1.90 with the `wasm32-unknown-u
 node tools/web.mjs && npx wrangler deploy
 ```
 
-This builds `dist-web/` and sends it to container.hoult.co, a Cloudflare Worker with static files only (`wrangler.jsonc`). `tools/web-check.mjs` then visits the site like a person and reports errors, missing files and how much is downloaded: about 20 MB for the gallery, 100 to 135 MB more for the first home, usually 3 to 20 MB for each one after that.
+This brings wasm, baked light and gallery data up to date, builds `dist-web/` and sends it to container.hoult.co, a Cloudflare Worker with static files only (`wrangler.jsonc`). `tools/web-check.mjs` then visits the site like a person and reports errors, missing files and how much is downloaded: about 20 MB for the gallery, 100 to 135 MB more for the first home, usually 3 to 20 MB for each one after that.
+
+Every file has its version in its address, so browsers may keep files for a month: a second visit downloads only what has changed. A page that stands open while a new version is published notices it at the next home and loads itself again.
 
 Sources of the downloaded models and textures: `docs/CREDITS.md`.
