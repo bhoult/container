@@ -70,7 +70,7 @@ The homes follow real container sizes, and stairs, doors and passages were check
 | Gallery and controls | `src/ui` |
 | Making models and textures (Blender, Python) | `assets-src`, `tools` |
 
-After changing a home, `npm start` calculates its light again; that takes from half a minute to about five minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
+After changing a home, `npm start` calculates its light again; that takes from one to about ten minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
 
 `public/assets` (models, textures, light, gallery pictures, about 400 MB) is not in git but in the release `assets-1` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
 
