@@ -5,6 +5,7 @@ import { h, svg } from './dom';
 import { plate } from './facts';
 import { noteLines } from './picks';
 import { drawPlan, levels, type Plan } from './plan';
+import { EDGE, fourSides, type Side } from '../house/sides';
 import { bedsText, clear, COST_NOTE, costText, ft2, ftin, m2, makeup, rectArea, type Summary } from './summary';
 
 const IN = 96, SCALES: [number, string][] = [[48, '¼″ = 1′'], [64, '3⁄16″ = 1′'], [96, '⅛″ = 1′'], [128, '3⁄32″ = 1′'], [192, '1⁄16″ = 1′']];
@@ -21,7 +22,12 @@ export async function printSheet(ui: Ui, s: Summary) {
   const el = h('div', { class: 'printout' },
     page(s.tagline, '', false, h('div', { class: 'two' }, h('div', null, img, h('p', null, s.description), noteLines(ui, s.id)), h('div', null, h('table', null, h('tbody', null, facts.map(([k, v]) => h('tr', null, h('th', { scope: 'row' }, k), h('td', null, v))))), h('h2', null, 'Rooms, measured between the walls'), h('table', { class: d.rooms.length > 17 ? 'rooms many' : 'rooms' }, h('tbody', null, rooms.map(row), out.map(row))))), h('footer', null, `A sketch to talk about, not a construction drawing: no engineer or building office has checked it. ${s.cost ? `Rough cost: ${COST_NOTE[0].toLowerCase()}${COST_NOTE.slice(1)}` : ''}`)),
     L.map((l, i) => page(l.name, pick[1] + ` (1:${pick[0]}) when printed at 100%`, tall, h('div', { class: 'draw' }, svg(plans[i].svg)), h('footer', null, 'Room sizes are measured between the walls. The numbers along the edges are the outside of the containers. North is up, and the sun of the pictures keeps to it: at noon it stands below the drawing.'))));
-  document.querySelector('.printout')?.remove(); document.body.append(el); if (img) await img.decode().catch(() => img.remove()); await document.fonts.ready;
+  /* The four sides need the home itself, so they come when it is on view. North and south stand on the left, the ends beside them, all to one scale. */
+  const home = ui.app.home, S = home?.design.id === s.id ? await fourSides(ui.app.renderer, home, models) : []; if (S.length) {
+    const wide = Math.max(S[0].w, S[2].w) + Math.max(S[1].w, S[3].w), high = 2 * S[0].h, to = SCALES.find(([k]) => { const m = IN / 0.0254 / k; return wide * m <= 9.6 * IN && high * m <= 5.7 * IN; }) ?? SCALES.at(-1)!, m = IN / 0.0254 / to[0], says: Record<string, string> = { South: 'From the south', East: 'From the east', North: 'From the north', West: 'From the west' };
+    el.append(page('From its four sides', `${to[1]} (1:${to[0]}) when printed at 100%`, false, h('div', { class: 'sides' }, S.map((v: Side) => h('figure', null, h('img', { src: v.url, alt: '', style: `width:${(v.w * m).toFixed(1)}px;height:${(v.h * m).toFixed(1)}px` }), h('figcaption', null, says[v.name])))), h('footer', null, `Without furniture and land. The highest point is ${ftin(S[0].h - 2 * EDGE)} above the ground.`)));
+  }
+  document.querySelector('.printout')?.remove(); document.body.append(el); await Promise.all([...el.querySelectorAll('img')].map(i => i.decode().catch(() => i.remove()))); await document.fonts.ready;
   document.body.classList.add('printing'); const done = () => { document.body.classList.remove('printing'); el.remove(); }; window.print();
   /* phones report the end of printing too early, so the sheet goes with the next touch or key */ setTimeout(() => { for (const e of ['pointerdown', 'keydown']) addEventListener(e, done, { once: true, capture: true }); }, 300);
 }
