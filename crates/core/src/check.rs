@@ -180,6 +180,10 @@ impl<'a> Ck<'a> {
         for o in d.openings.iter().filter(|o| o.kind == OpeningKind::Door) { let Some(c) = d.container(&o.c) else { continue }; let f = Frame::of(c, o.side); let s = span(o.span); let fy = c.floor(); let flat = |a: f32, e: f32| { let p = f.at(a, 0.0, e); Vec2::new(p.x, p.z) }; let (ax, n) = ((flat(1.0, 0.0) - flat(0.0, 0.0)).normalize_or_zero(), (flat(0.0, 1.0) - flat(0.0, 0.0)).normalize_or_zero()); let w = s[1] - s[0] - 0.10; let name = if o.entry { "the front door".to_string() } else { format!("the door at {:.2}..{:.2} on the {} side of {}", s[0], s[1], format!("{:?}", o.side).to_lowercase(), c.id) };
             let two = s[1] - s[0] > 1.25; let len = if two { w / 2.0 } else { w }; leaves.push((flat(s[0] + 0.05, 0.088), ax, n, len, 1.5, [fy + o.sill, fy + o.head], name.clone(), false)); if two { leaves.push((flat(s[1] - 0.05, 0.088), -ax, n, len, 1.5, [fy + o.sill, fy + o.head], name, false)); } }
         let mut msg = vec![];
+        // two leaves at the same time: one standing open, the other on its way
+        let leaf = |l: &(Vec2, Vec2, Vec2, f32, f32, [f32; 2], String, bool), k: f32| { let (sn, co) = (k * l.4).sin_cos(); let (dir, side) = (l.1 * co + l.2 * sn, l.2 * co - l.1 * sn); Obb { c: l.0 + dir * l.3 / 2.0 - side * 0.02, ax: [dir, side], half: Vec2::new(l.3 / 2.0, 0.02) } };
+        for (i, a) in leaves.iter().enumerate() { for b in &leaves[i + 1..] { if a.6 == b.6 || a.5[0] > b.5[1] - 0.1 || b.5[0] > a.5[1] - 0.1 || (a.0 - b.0).length() > a.3 + b.3 + 0.1 { continue; }
+            if (0..=24).any(|k| { let t = k as f32 / 24.0; leaf(a, 1.0).overlap(&leaf(b, t)) > 0.01 || leaf(a, t).overlap(&leaf(b, 1.0)) > 0.01 }) { msg.push(format!("note: {} and {} swing through each other: turn one of them (\"hinge\", \"swing\") or let it slide", a.6, b.6)); } } }
         for (h, along, out, len, most, y, name, inside) in leaves { for b in &self.bodies {
             if b.y[1] < y[0] + 0.05 || b.y[0] > y[1] - 0.03 || b.half.min_element() < 0.025 || (b.c - h).length() > 3.5 { continue; }
             let round = b.is(&["stair_spiral"]); let hit = |way: f32| (0..=36).any(|k| { let (sn, co) = (k as f32 / 36.0 * most * way).sin_cos(); let (dir, side) = (along * co + out * sn, out * co - along * sn);
@@ -323,6 +327,11 @@ mod tests {
         assert!(has(&at("hooks_x", "-1.45,0.9,1.119", 180), own), "beside the open leaf"); assert!(!has(&at("picture_x", "-1.45,0.9,1.119", 180), own), "a picture is thin");
         let v = at("hooks_x", "-2.6,0.9,1.119", 180); assert!(has(&v, other) && !has(&v, own), "only on the side it is not hung for"); let v = at("hooks_x", "4,0.9,-1.119", 0); assert!(!has(&v, own) && !has(&v, other), "far from any door");
         assert!(has(&at("sofa_200", "0.2,0,0.3", 0), "the front door swings through sofa_200"));
+    }
+    #[test] fn finds_doors_that_swing_through_each_other() {
+        // the front door opens inwards from x = -0.35 to 0.6; a second partition close to it has a door that opens towards it, or slides
+        let at = |x: f32, door: &str| { let h = HOME.replace("ITEMS", "").replace(r#"{"type":"door","span":[0.2,1.0]}]}"#, &format!(r#"{{"type":"door","span":[0.2,1.0]}}]}},{{"c":"A","from":[{x},-1.219],"to":[{x},1.219],"openings":[{door}]}}"#)); has(&check(&Design::parse(&h).unwrap(), &lib()), "swing through each other") };
+        assert!(at(1.0, r#"{"type":"door","span":[0.2,1.0],"swing":-1}"#)); assert!(!at(1.0, r#"{"type":"pocket","span":[0.2,1.0]}"#)); assert!(!at(1.0, r#"{"type":"door","span":[0.2,1.0],"swing":1}"#)); assert!(!at(4.0, r#"{"type":"door","span":[0.2,1.0],"swing":-1}"#));
     }
     #[test] fn finds_a_bed_cut_off_in_its_room() { let bed = r#"{"m":"bed_queen","p":[-4.9,0,-0.15],"r":90}"#; assert!(!has(&run(bed), "bed_queen at (-4.90, -0.15) in room bed"), "free"); assert!(has(&run(&format!(r#"{bed},{{"m":"sofa_200","p":[-3.1,0,0],"r":90}}"#)), "bed_queen at (-4.90, -0.15) in room bed"), "a sofa across the room");
         let wall = |z: f32| { let h = HOME.replace(r#"{"type":"door","span":[0.2,1.0]}]}"#, &format!(r#"{{"type":"door","span":[0.2,1.0]}}]}},{{"c":"A","from":[-3.0,-1.219],"to":[-3.0,{z}]}}"#)).replace("ITEMS", bed); has(&check(&Design::parse(&h).unwrap(), &lib()), "in room bed is only") }; assert!(!wall(0.3) && wall(0.75), "a head wall that leaves too little room to walk round its end"); }
