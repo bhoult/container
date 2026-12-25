@@ -1,12 +1,15 @@
 //! Bake the light of designs: `bake [--spp 512] [--force] [--dry] [design-id...]` (all designs when none is named; --dry only says which ones need it).
 //! `bake --check [design-id or path.json...]` bakes nothing and prints what is wrong with the designs instead (crates/core/src/check.rs).
+//! `bake --tour-check [--trace] [--near metres] [design-id or path.json...]` finds moments in the automatic tours where something close fills much of the picture (closeups.rs).
 //! Reads designs/*.json and public/assets, writes public/assets/bake/<id>.gib.gz.
+mod closeups;
 use container_core::{gi::{self, PROBE, TEXEL}, house, spec::Design};
 use rayon::prelude::*;
 use std::{collections::HashMap, fs, io::Write, time::Instant};
 fn main() {
-    if let Some(a) = std::env::args().skip(1).find(|a| a.starts_with('-') && !["--check", "--spp", "--force", "--dry"].contains(&a.as_str())) { eprintln!("unknown option {a}. bake [--spp 512] [--force] [--dry] [home ...] makes the light of the homes named, or of all; --dry only says which need it; --check [home ...] looks for faults in a design"); std::process::exit(2); }
+    if let Some(a) = std::env::args().skip(1).find(|a| a.starts_with('-') && !["--check", "--spp", "--force", "--dry", "--tour-check", "--trace", "--near"].contains(&a.as_str())) { eprintln!("unknown option {a}. bake [--spp 512] [--force] [--dry] [home ...] makes the light of the homes named, or of all; --dry only says which need it; --check [home ...] looks for faults in a design; --tour-check [--trace] [--near metres] [home ...] for views the tour has too close to the lens"); std::process::exit(2); }
     if std::env::args().any(|a| a == "--check") { return check(); }
+    if std::env::args().any(|a| a == "--tour-check") { return closeups::run(); }
     let args: Vec<String> = std::env::args().skip(1).collect(); let spp = args.iter().position(|a| a == "--spp").map_or(512, |i| args[i + 1].parse().expect("--spp number")); let force = args.iter().any(|a| a == "--force"); let dry = args.iter().any(|a| a == "--dry"); let mut names: Vec<String> = args.iter().enumerate().filter(|(i, a)| !a.starts_with("--") && (*i == 0 || args[i - 1] != "--spp")).map(|(_, a)| a.clone()).collect(); let threads = std::env::var("BAKE_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(8); rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
     if names.is_empty() { names = fs::read_dir("designs").unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".json").map(String::from)).filter(|n| n != "index").collect(); names.sort(); }
     if names.len() > 1 { let me = std::env::current_exe().unwrap(); let mut bad = false; for n in names { let mut c = std::process::Command::new(&me); c.args(["--spp", &spp.to_string()]); if force { c.arg("--force"); } if dry { c.arg("--dry"); } if !c.arg(&n).status().is_ok_and(|s| s.success()) { println!("{n}: not baked"); bad = true; } } std::process::exit(bad as i32); } // one process per home: a broken one does not stop the rest

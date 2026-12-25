@@ -14,6 +14,7 @@ version = "0.1.0"
 dependencies = [
  "container-core",
  "flate2",
+ "glam",
  "rayon",
  "serde_json",
 ]

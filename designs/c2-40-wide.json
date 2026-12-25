@@ -54,5 +54,6 @@
  ],
  "decks": [ {"rect":[-1.0,2.44,6.1,5.6],"y":0.60,"steps":["south"]} ],
  "roofs": [ {"type":"shed","rect":[-6.5,-2.95,6.5,3.75],"y":3.40,"rise":0.55,"high":"south","set":"steel_black","soffit":"cedar_clad"} ],
+ "tour": {"inside": [{"room":"bed","eye":[-2.8,1.6,0.6],"look":[-5.2,1.42,1.2]}]},
  "hero": {"eye":[9.8,2.4,11.6],"look":[0.4,1.8,0.4],"fov":42}
 }
