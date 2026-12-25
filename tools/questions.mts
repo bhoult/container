@@ -1,0 +1,3 @@
+// The questions for a builder (src/ui/living.ts) of every home, as text: node --experimental-strip-types tools/questions.mts
+import { readFileSync, readdirSync } from 'node:fs'; import { ready } from '../src/ui/summary.ts'; import { askAbout, LIVING } from '../src/ui/living.ts';
+const M = JSON.parse(readFileSync('public/assets/models/index.json', 'utf8')); for (const f of readdirSync('designs').filter(f => /^c\d.*json$/.test(f)).sort()) { const d = ready(JSON.parse(readFileSync('designs/' + f, 'utf8'))); console.log(`\n${d.name} ${LIVING[d.id] ? '' : 'NO TEXT'}`); for (const s of askAbout(d, M)) console.log('  -', s); }
