@@ -7,8 +7,8 @@
  "containers": [ {"id":"A","size":20,"x":-1.219,"z":-3.029,"y":0.45,"dir":"z","doors":"south","doors_open":true} ],
  "openings": [
   {"c":"A","side":"south","type":"glass","span":[-1.0,1.0],"head":2.3,"panes":2},
-  {"c":"A","side":"west","type":"door","span":[-1.05,-0.2],"head":2.1,"entry":true,"style":"half","canopy":true},
-  {"c":"A","side":"north","type":"window","span":[-0.75,0.75],"sill":0.95,"head":2.0,"panes":2},
+  {"c":"A","side":"west","type":"door","span":[-1.14,-0.18],"head":2.1,"entry":true,"style":"half","canopy":true},
+  {"c":"A","side":"north","type":"window","span":[-0.75,0.75],"sill":0.95,"head":2.0,"panes":2,"style":"casement"},
   {"c":"A","side":"east","type":"window","span":[0.75,1.72],"sill":1.02,"head":1.62,"panes":1},
   {"c":"A","side":"east","type":"window","span":[-0.75,-0.25],"sill":1.55,"head":2.1}
  ],
@@ -34,7 +34,7 @@
   {"m":"hearth_plate_90","p":[-0.67,0,1.03],"r":90},{"m":"stove_small","p":[-0.78,0,1.03],"r":90},
   {"m":"sconce_a","p":[-1.119,1.45,2.35],"r":90},{"m":"pendant_b","p":[0.80,0,1.60]},
   {"m":"shelf_wall_90","p":[-1.119,1.85,2.35],"r":90},{"m":"books_row_60","p":[-1.0,1.88,2.35],"r":90},
-  {"m":"composting_toilet","p":[1.119,0,-0.16],"r":-90},{"m":"basin_corner_40","p":[0.13,0,-1.235]},{"m":"mirror_round_60","p":[0.16,1.20,-1.235]},{"m":"shower_fittings","p":[1.119,0,-0.95],"r":-90},{"m":"toilet_roll","p":[0.44,0.62,0.095],"r":180,"collide":false},{"m":"ceiling_disc","p":[0.5,0,-0.5]},
+  {"m":"composting_toilet","p":[1.119,0,-0.29],"r":-90},{"m":"basin_corner_40","p":[0.13,0,-1.235]},{"m":"mirror_round_60","p":[0.16,1.20,-1.235]},{"m":"shower_fittings","p":[1.119,0,-1.085],"r":-90},{"m":"toilet_roll","p":[0.44,0.62,0.095],"r":180,"collide":false},{"m":"ceiling_disc","p":[0.5,0,-0.5]},
   {"m":"coat_hooks","p":[-1.119,0.75,0.13],"r":90,"s":[0.55,1,1]},{"m":"boots","p":[-0.97,0,0.14],"r":90},{"m":"towel_hooks","p":[0.12,0.90,0.095],"r":180,"s":[0.6,1,1]},{"m":"ceiling_disc","p":[-0.65,0,-0.55]},
   {"m":"bed_platform_queen","p":[0.05,0,-2.127],"r":-90},{"m":"sconce_b","p":[1.119,1.25,-1.62],"r":-90},{"m":"sconce_b","p":[1.119,1.25,-2.62],"r":-90},{"m":"shelf_wall_120","p":[-1.119,1.70,-2.44],"r":90,"s":[0.8,1,1]},{"m":"books_row_60","p":[-1.0,1.73,-2.55],"r":90},{"m":"art_g","p":[0.40,1.25,-1.325],"r":180},{"m":"tv_43","p":[-1.119,1.06,-2.13],"r":90},
   {"m":"adirondack","p":[-0.66,0,4.35],"r":12},{"m":"adirondack","p":[0.66,0,4.35],"r":-12},{"m":"side_table_a","p":[0,0,4.05]},{"m":"lantern_out","p":[-1.85,0,3.4]},{"m":"doormat","p":[-1.62,0,-0.62],"r":-90},{"m":"firewood_stack_200","p":[1.70,0,-2.0],"r":90,"on":"ground"},{"m":"planter_herbs","p":[-2.7,0,3.4]},{"m":"boots_out","p":[-1.42,0,0.35],"r":-90},{"m":"light_wall_out","p":[-1.23,1.75,0.02],"r":-90},
