@@ -15,7 +15,7 @@ import { ready, type Cam, type Design, type Setting, type Summary } from './summ
 import { Viewer } from './viewer';
 
 type What = 'likes' | 'compare' | 'pick' | 'open'; const KEYS: (keyof Setting)[] = ['biome', 'season', 'weather', 'hour'];
-export interface OpenOpts { from?: Element | null; push?: boolean; setting?: Partial<Setting>; mode?: Mode; wire?: boolean; at?: Cam | null }
+export interface OpenOpts { from?: Element | null; push?: boolean; setting?: Partial<Setting>; mode?: Mode; wire?: boolean; at?: Cam | null; /** go on at this part of the tour, 0 to 1 */ tour?: number; /** and stand still there */ still?: boolean }
 
 export class Ui {
   list: Summary[] = []; stage = new Stage(); gallery!: Gallery; compare!: Compare; viewer!: Viewer; pick: Setting | null = null; current: Summary | null = null; modelsNow: Models | null = null; names = kept<[string, string]>('names', ['', '']); private liked = kept<Record<string, [boolean, boolean]>>('likes', {}); private subs = new Map<What, Set<() => void>>(); private files = new Map<string, Promise<Design>>(); private modelsP?: Promise<Models>; quiet = false; turn = 0; private fetched = new Set<string>();
@@ -48,6 +48,7 @@ export class Ui {
     try {
       const cam = o.at ?? pl?.shot.cam ?? null; const pose = cam ? { eye: cam.eye, look: cam.look, fov: o.at ? cam.fov : coverFov(cam) } : {}; await frames(1); const loaded = app.set({ design: id, ...first, mode: 'tour', wire: false, lamps: 'auto', fire: 'auto', ...pose } as any, 'view'); await moved; if (turn !== this.turn) return; app.paused = true; await loaded; if (turn !== this.turn) return;
       if (!cam && app.home) { const p = app.director.heroPose(app.home); await app.set({ eye: p.eye.toArray(), look: p.look.toArray(), fov: p.fov } as any, 'view'); }
+      if (o.tour) { await Promise.race([app.director.ready, new Promise(f => setTimeout(f, 8000))]); if (turn !== this.turn) return; app.director.seek(o.tour); if (o.still) app.director.pause(); }
       off(); this.gallery.el.inert = true; this.paper(true); app.paused = false; document.body.dataset.live = ''; this.viewer.show(s); if (calm()) app.director.pause(); const up = this.stage.lift(500); await frames(2); if (turn !== this.turn) return; // the first frames stand exactly in the picture; the tour sets off gently while it fades
       await app.set({ weather: set.weather, hour: set.hour, ...(app.state.mode === 'tour' ? { mode: o.mode ?? 'tour' } : {}) /* else the visitor has taken the camera already */, ...(o.wire ? { wire: true } : {}) } as Partial<State>); if (turn !== this.turn) return; await up; if (turn !== this.turn) return; this.paper(); this.replace(); this.emit('open');
     } catch (e) { off(); if (turn !== this.turn) return; console.error(e); app.state.design = app.home?.design.id ?? null; this.viewer.trouble(`${s.name} could not be opened.`); }
@@ -79,9 +80,14 @@ export class Ui {
   link() { const c = this.app.camera, d = c.getWorldDirection(c.position.clone()).multiplyScalar(5).add(c.position); const f = (v: number) => v.toFixed(2); const q = this.query(); return new URL(this.url({ ...q, mode: q.mode === 'tour' ? 'walk' : q.mode, at: [...c.position.toArray(), ...d.toArray(), c.fov].map(f).join(',') }), location.href).href; }
   private pop() { const r = this.read(); if (r.id) { this.compare.close(false); if (this.current?.id !== r.id) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, from: this.current ? null : this.gallery.target(r.id) }); else void this.change({ ...r.set, mode: r.mode } as Partial<State>); } else { if (this.current) void this.close(false); if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i))); else this.compare.close(false); } }
 
+  /** Loading the page again goes on where one was: the same spot, and the same moment of the tour. Kept for this tab only. */
+  private leave() { const c = this.app.camera, d = this.app.director, id = this.current?.id; try { if (!id || document.body.dataset.live !== '') { sessionStorage.removeItem('container.where'); return; } const to = c.getWorldDirection(c.position.clone()).multiplyScalar(5).add(c.position); sessionStorage.setItem('container.where', JSON.stringify({ id, mode: this.app.state.mode, tour: d.progress, still: !d.playing, at: { eye: c.position.toArray(), look: to.toArray(), fov: c.fov } })); } catch { /* storage is off */ } }
+  private where(id: string | null, mode: Mode): OpenOpts { if (!id || (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type !== 'reload') return {}; try { const w = JSON.parse(sessionStorage.getItem('container.where') ?? 'null'); return !w || w.id !== id || w.mode !== mode ? {} : mode === 'tour' ? (w.tour > 0.01 ? { at: w.at, tour: w.tour, still: w.still } : {}) : { at: w.at }; } catch { return {}; } }
+
   async start() {
     document.body.dataset.view = 'gallery'; this.app.paused = true; const r = this.read(); if (!r.id && Object.keys(r.set).length) this.pick = { ...this.nowSetting(), ...r.set }; this.list = await index(); this.compare = new Compare(this); this.viewer = new Viewer(this); this.gallery = new Gallery(this); this.compare.show(); this.paper(true); addEventListener('popstate', () => this.pop()); addEventListener('pointermove', (e: PointerEvent) => { if (e.movementX || e.movementY) this.quiet = false; }, true); addEventListener('keydown', () => { this.quiet = false; }, true);
-    if (r.id && this.find(r.id)) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, at: r.at }); else if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i)));
+    addEventListener('pagehide', () => this.leave());
+    if (r.id && this.find(r.id)) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, at: r.at, ...(r.at ? {} : this.where(r.id, r.mode)) }); else if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i)));
   }
 }
 async function index(): Promise<Summary[]> {
