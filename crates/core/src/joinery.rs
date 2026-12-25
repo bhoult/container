@@ -131,7 +131,7 @@ impl Gen<'_> {
     fn between(&mut self, f: &Frame, a: [f32; 2], o: &Opening, fy: f32, gap: f32) {
         let st = o.style.clone().unwrap_or_default(); let kind = match o.kind { OpeningKind::Door if st.contains("barn") => PartKind::Barn, OpeningKind::Door if st.contains("pocket") => PartKind::Pocket, OpeningKind::Door if st.contains("glass") => PartKind::Glass, OpeningKind::Door => PartKind::Door, OpeningKind::Slider => PartKind::Slider, _ => PartKind::Fixed };
         let q = f.plane + (f.n.x + f.n.z) * gap / 2.0; let t = INSET + gap / 2.0; let along_x = f.a.x > 0.5; let m = (a[0] + a[1]) / 2.0; let on = |d: f32| { let p = if along_x { Vec3::new(m, fy + 1.0, q + d) } else { Vec3::new(q + d, fy + 1.0, m) }; self.d.room_at(p.x, p.y, p.z).map_or(-1, |r| r as i32) }; let rooms = [on(-t - 0.12), on(t + 0.12)];
-        self.part_opening(along_x, q, t, &PartOpening { kind, span: a, sill: o.sill, head: o.head, hinge: None, swing: None, style: o.style.clone().filter(|_| kind == PartKind::Door), panes: o.panes, open: o.open, entry: false }, fy, rooms);
+        self.part_opening(along_x, q, t, &PartOpening { kind, span: a, sill: o.sill, head: o.head, hinge: o.hinge.clone(), swing: o.swing, style: o.style.clone().filter(|_| kind == PartKind::Door), panes: o.panes, open: o.open, entry: false }, fy, rooms);
     }
     /// A thin steel canopy on two rods.
     fn canopy(&mut self, f: &Frame, a: [f32; 2], head: f32, top: f32, proud: f32, l: Light) {

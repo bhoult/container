@@ -3,7 +3,7 @@ import '../style.css';
 import type { App } from '../app';
 import { asset, BASE, loadGLB, loadKTX2, VERSIONS } from '../engine-assets';
 import { libSet } from '../engine/library';
-import { DEFAULTS, type Mode, type State } from '../state';
+import { DEFAULTS, known, type Mode, type State } from '../state';
 import { calm, frames, kept } from './dom';
 import { Compare } from './compare';
 import { coverFov, Stage } from './stage';
@@ -92,7 +92,7 @@ export class Ui {
   href(id: string) { return this.url({ design: id }); }
   push(q: Record<string, string>) { const u = this.url(Object.keys(q).length ? q : this.query()); if (u !== location.search) history.pushState(null, '', u); }
   replace() { history.replaceState(null, '', this.url(this.query())); }
-  private read() { const q = new URLSearchParams(location.search); const set: Partial<Setting> = {}; for (const k of KEYS) if (q.has(k)) set[k] = q.get(k)!; const m = q.get('mode') as Mode | null; const at = q.get('at')?.split(',').map(Number); const cam = at?.length === 7 && at.every(Number.isFinite) ? { eye: at.slice(0, 3), look: at.slice(3, 6), fov: at[6] } as Cam : null; return { id: q.get('design'), set, mode: m && m !== 'gallery' ? m : 'tour' as Mode, wire: q.get('wire') === '1', finish: q.get('finish'), compare: q.get('compare')?.split(',') ?? null, at: cam }; }
+  private read() { const q = new URLSearchParams(location.search); const set: Partial<Setting> = {}; /* an address can come from anywhere: only what the program knows is taken */ for (const k of KEYS) { const v = q.get(k); if (known(k, v)) set[k] = v; } const m = q.get('mode') as Mode | null, lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)); const at = q.get('at')?.split(',').map(Number); const cam = at?.length === 7 && at.every(Number.isFinite) ? { eye: at.slice(0, 3).map(v => lim(v, -300, 300)), look: at.slice(3, 6).map(v => lim(v, -400, 400)), fov: lim(at[6], 15, 100) } as Cam : null; return { id: q.get('design'), set, mode: known('mode', m) ? m as Mode : 'tour' as Mode, wire: q.get('wire') === '1', finish: q.get('finish'), compare: q.get('compare')?.split(',') ?? null, at: cam }; }
   /** A link that opens on exactly this view. */
   link() { const c = this.app.camera, d = c.getWorldDirection(c.position.clone()).multiplyScalar(5).add(c.position); const f = (v: number) => v.toFixed(2); const q = this.query(); return new URL(this.url({ ...q, finish: this.worn || 'designed' /* whoever opens it may have chosen others for this home */, mode: q.mode === 'tour' ? 'walk' : q.mode, at: [...c.position.toArray(), ...d.toArray(), c.fov].map(f).join(',') }), location.href).href; }
   private pop() { const r = this.read(); if (r.id) { this.compare.close(false); if (this.current?.id !== r.id) void this.open(r.id, { push: false, setting: r.set, mode: r.mode, wire: r.wire, finish: r.finish, from: this.current ? null : this.gallery.target(r.id) }); else { this.worn = r.finish ?? this.finishes.get()[r.id] ?? ''; void this.change({ ...r.set, mode: r.mode, finish: this.worn } as Partial<State>); } } else { if (this.current) void this.close(false); if (r.compare) void this.compare.open(false, r.compare.filter(i => this.find(i))); else this.compare.close(false); } }

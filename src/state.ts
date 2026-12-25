@@ -11,6 +11,9 @@ export type Mode = 'gallery' | 'tour' | 'walk' | 'orbit' | 'fly';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export const BIOMES: Biome[] = ['forest', 'desert', 'creek', 'meadow', 'lake'];
 export const HOURS: Hour[] = ['morning', 'noon', 'golden', 'dusk', 'night'];
+/** What an address may say. It can come from anywhere, so nothing else is taken from it. */
+const KNOWN: Record<string, readonly string[]> = { biome: BIOMES, season: ['summer', 'winter'], weather: ['sun', 'cloud', 'rain'], hour: HOURS, mode: ['tour', 'walk', 'orbit', 'fly'], lamps: ['auto', 'on', 'off'], fire: ['auto', 'on', 'off'], quality: ['auto', 'low', 'medium', 'high', 'ultra'] };
+export const known = (k: string, v: string | null): v is string => v !== null && (KNOWN[k]?.includes(v) ?? true);
 
 export interface State {
   design: string | null; biome: Biome; season: Season; weather: Weather; hour: Hour;

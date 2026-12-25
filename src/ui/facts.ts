@@ -7,10 +7,10 @@ import { drawPlan, levels, type Plan, type PlanOpts } from './plan';
 import { type Design, type Shot, type Summary } from './summary';
 
 const HALF = 'M12 20.600C6.800 16.200 3.200 12.900 3.200 8.900A4.700 4.700 0 0 1 7.900 4.200C9.700 4.200 11.200 5.200 12 6.700z';
-/** One heart, half for each of the two people. It closes when both like the home. */
-export function hearts(ui: Ui, s: Summary) {
+/** One heart, half for each of the two people. It closes when both like the home. `keep` gets the function that ends its listening, for hearts that are thrown away. */
+export function hearts(ui: Ui, s: Summary, keep?: (stop: () => void) => void) {
   const b = [0, 1].map(i => h('button', { type: 'button', class: `half h${i}`, onclick: () => ui.like(s.id, i) }, svg(`<svg viewBox="${i ? '12 2 12 21' : '0 2 12 21'}" aria-hidden="true"><path d="${HALF}"${i ? ' transform="matrix(-1 0 0 1 24 0)"' : ''}/></svg>`))); const el = h('div', { class: 'hearts', role: 'group', 'aria-label': `Who likes ${s.name}` }, b);
-  const show = () => { const l = ui.likes(s.id); b.forEach((e, i) => { e.setAttribute('aria-pressed', String(l[i])); e.title = l[i] ? `${ui.who(i)} liked this` : `${ui.who(i)}: like this`; e.setAttribute('aria-label', `${ui.who(i)} likes ${s.name}`); }); el.classList.toggle('both', l[0] && l[1]); }; show(); ui.on('likes', show); return el;
+  const show = () => { const l = ui.likes(s.id); b.forEach((e, i) => { e.setAttribute('aria-pressed', String(l[i])); e.title = l[i] ? `${ui.who(i)} liked this` : `${ui.who(i)}: like this`; e.setAttribute('aria-label', `${ui.who(i)} likes ${s.name}`); }); el.classList.toggle('both', l[0] && l[1]); }; show(); const stop = ui.on('likes', show); keep?.(stop); return el;
 }
 export const thumb = (s: Summary, size: '' | '-s' | '-l' = '') => s.shot ? `${asset(`thumbs/${s.id}${size}.webp`)}?v=${s.shot.v}` : null;
 export interface Plate { src: string; large: string; set: string; shot: Shot }

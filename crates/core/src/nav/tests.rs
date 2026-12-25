@@ -60,7 +60,7 @@ fn stairs(n: &Nav) {
         for turn in [0.0f32, 1.1, 2.6] { let d = glam::Quat::from_rotation_y(turn) * Vec3::new(own.p.x - c.x, 0.0, own.p.z - c.z).normalize(); let eye = Vec3::new(c.x, 0.0, c.z) + d * 34.0; let k = 121; // the creek: 1.5 m deep, 14 to 20 m out; beyond it the far bank
             n.g = Ground { half: 60.0, n: k, h: (0..k * k).map(|i| { let p = Vec3::new((i % k) as f32 - 60.0, 0.0, (i / k) as f32 - 60.0); let a = (p - Vec3::new(c.x, 0.0, c.z)).dot(d); if (14.0..20.0).contains(&a) { -1.2 } else if a > 20.0 { 0.03 * (a - 20.0) } else { 0.0 } }).collect() };
             n.view = Some((eye + Vec3::Y * 2.1, Vec3::new(c.x, 1.6, c.z), 28.0)); let t = n.tour(); let r = measure(&n, &t); println!("{id} from {:.0} m, turned {turn}: {:.0} s (near {near:.0}), clearance {:.2}, out {:.2} m/s, turn {:.0}, ends off {:.3}, {} stops", eye.distance(Vec3::new(c.x, 0.0, c.z)), r.time, r.clear, r.fast_out, r.turn.to_degrees(), r.ends, t.stops.len());
-            assert!(r.ends < 0.01 && r.clear > 0.09 && r.fast_out < 4.8 && r.turn < 0.75 && r.time < 215.0, "{id} turned {turn}"); let mut s = 0.0; while s < r.time { let p = t.mv.eye(s); assert!(p.y > n.g.at(p.x, p.z) + 0.3, "{id}: into the ground at {s:.1} s"); s += 0.1; } } }
+            assert!(r.ends < 0.01 && r.clear > 0.09 && r.fast_out < 4.8 && r.turn < 0.75 && r.time < near + 40.0, "{id} turned {turn}"); let mut s = 0.0; while s < r.time { let p = t.mv.eye(s); assert!(p.y > n.g.at(p.x, p.z) + 0.3, "{id}: into the ground at {s:.1} s"); s += 0.1; } } }
 }
 
 /// Where the camera stands for its best view of each room, and how much of that picture is something right before the lens.
@@ -116,4 +116,12 @@ fn stairs(n: &Nav) {
         println!("   names {id}: {good} in time, {} late: {}", late.len(), late.join("; "));
         println!("{id}: {} chapters in {end:.0} s, {} of them again; from the doorway: {}", t.stops.len(), t.stops.iter().filter(|s| s.again).count(), far.join(", ")); }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Doors that face another box across a narrow passage are ways in too: the first step out of them must not land in the box opposite.
+#[test] fn a_narrow_passage_leads_inside() {
+    for gap in [0.9f32, 1.1, 1.3, 1.9] { let z = gap; let json = format!(r##"{{"id":"t","name":"t","tagline":"","description":"","palette":{{"shell":"#334455"}},"containers":[{{"id":"A","size":20,"x":-3,"z":-2.438,"y":0.45,"dir":"x"}},{{"id":"B","size":20,"x":-3,"z":{z},"y":0.45,"dir":"x"}}],
+      "openings":[{{"c":"A","side":"south","type":"door","span":[-0.45,0.5],"head":2.1,"entry":true}},{{"c":"B","side":"north","type":"door","span":[-0.45,0.5],"head":2.1}}],"decks":[{{"rect":[-3.6,0,4.2,{z}],"y":0.57,"steps":["west","east"]}}],
+      "rooms":[{{"id":"a","name":"A","type":"living","c":"A","rect":[-3,-2.438,3.058,0]}},{{"id":"b","name":"B","type":"bedroom","c":"B","rect":[-3,{z},3.058,{}]}}],"items":[]}}"##, z + 2.438);
+        let n = build(&json).unwrap(); let t = n.tour(); println!("{gap}: {:?} {:?}", t.notes, t.stops.iter().map(|s| s.label.clone()).collect::<Vec<_>>()); for r in ["a", "b"] { assert!(t.stops.iter().any(|s| s.room.as_deref() == Some(r)), "passage of {gap} m: room {r} is never entered: {:?}", t.notes); } }
 }

@@ -2,7 +2,7 @@
 export type Rect = [number, number, number, number]; // x0 z0 x1 z1
 export type Side = 'north' | 'south' | 'east' | 'west';
 export interface DContainer { id: string; size: 0 | 20 | 40; link?: [number, number]; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; doors_open?: boolean; open_air?: boolean }
-export interface DOpening { c: string; side: Side; type: 'open' | 'window' | 'glass' | 'slider' | 'door' | 'garage'; span: [number, number]; sill?: number; head: number; panes?: number; entry?: boolean; open?: number; style?: string }
+export interface DOpening { c: string; side: Side; type: 'open' | 'window' | 'glass' | 'slider' | 'door' | 'garage'; span: [number, number]; sill?: number; head: number; panes?: number; entry?: boolean; open?: number; style?: string; /** of a door between two boxes, as in a partition */ hinge?: 'a' | 'b'; swing?: number }
 export interface DPartOpening { type: 'open' | 'door' | 'pocket' | 'barn' | 'glass' | 'window' | 'slider' | 'fixed'; panes?: number; entry?: boolean; span: [number, number]; hinge?: 'a' | 'b'; swing?: number }
 export interface DPartition { c: string; from: [number, number]; to: [number, number]; h?: number; t?: number; openings?: DPartOpening[] }
 export interface DRoom { id: string; name: string; type: string; c: string; rect: Rect; outdoor?: boolean }

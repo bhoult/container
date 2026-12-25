@@ -4,7 +4,7 @@ use glam::{Mat4, Vec2, Vec3};
 
 /// A hole for a stair between the storey whose containers stand at `low` and the one above at `up`. `exit` = the side where one steps off, open over `gap`.
 #[derive(Clone, Debug)]
-pub struct Well { pub r: [f32; 4], pub low: f32, pub up: f32, pub exit: Side, pub gap: [f32; 2], pub rooms: [Option<usize>; 2] }
+pub struct Well { pub r: [f32; 4], pub low: f32, pub up: f32, pub exit: Side, pub gap: [f32; 2], pub rooms: [Option<usize>; 2], pub spiral: bool }
 
 /// Stair wells, from the stair models placed in the rooms below (`opening` in their sidecars).
 pub fn wells(d: &Design, lib: &Library) -> Vec<Well> {
@@ -12,7 +12,7 @@ pub fn wells(d: &Design, lib: &Library) -> Vec<Well> {
         let (s, c) = it.r.to_radians().sin_cos(); let w = |x: f32, z: f32| [it.p[0] + x * c + z * s, it.p[2] - x * s + z * c]; let (p, q) = (w(o[0], o[1]), w(o[2], o[3])); let mut r = [p[0].min(q[0]), p[1].min(q[1]), p[0].max(q[0]), p[1].max(q[1])]; let mid = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
         let Some(up) = d.containers.iter().find(|k| (k.y - low.y - H).abs() < 0.1 && mid[0] > k.x && mid[0] < k.x1() && mid[1] > k.z && mid[1] < k.z1()) else { continue }; for k in [low, up] { let e = [r[0].max(k.x + INSET), r[1].max(k.z + INSET), r[2].min(k.x1() - INSET), r[3].min(k.z1() - INSET)]; if (e[2] - e[0]) * (e[3] - e[1]) > 0.5 * (r[2] - r[0]) * (r[3] - r[1]) { r = e; } }
         let dir = [-s, -c]; let exit = if dir[0].abs() > dir[1].abs() { if dir[0] > 0.0 { Side::East } else { Side::West } } else if dir[1] > 0.0 { Side::South } else { Side::North }; let i = if matches!(exit, Side::North | Side::South) { 0 } else { 1 }; let g = if it.m.contains("spiral") { let (a, b) = (w(0.0, o[1]), w(o[2], o[1])); [a[i].min(b[i]), a[i].max(b[i])] } else { [r[i], r[i + 2]] };
-        out.push(Well { r, low: low.y, up: up.y, exit, gap: g, rooms: [room, d.room_at(mid[0], up.floor() + 1.0, mid[1])] }); } out
+        out.push(Well { r, low: low.y, up: up.y, exit, gap: g, rooms: [room, d.room_at(mid[0], up.floor() + 1.0, mid[1])], spiral: it.m.contains("spiral") }); } out
 }
 
 impl Gen<'_> {
@@ -24,7 +24,7 @@ impl Gen<'_> {
                 let kt = Light { room: ru, chart: None }.key("lib_oak_light", None, "trim"); let (lo, hi) = f.cuboid(a0 - 0.035, a1 + 0.035, y1 - 0.002, y1 + 0.012, -0.040, 0.0); self.b.block(&kt, lo, hi, 0.004, None);
                 // no rail against a wall, nor where the stair arrives
                 let through = |pr: [f32; 2]| self.d.openings.iter().any(|o| o.kind == OpeningKind::Open && self.d.container(&o.c).is_some_and(|c| (c.y - w.up).abs() < 0.1 && { let (q, t) = if matches!(o.side, Side::North | Side::South) { (pr[1], pr[0]) } else { (pr[0], pr[1]) }; (q - c.plane(o.side)).abs() < 0.26 && t > o.span[0].min(o.span[1]) && t < o.span[0].max(o.span[1]) })); // in the cut between two boxes one can stand too
-                let on_stair = |pr: [f32; 2]| self.wells.iter().any(|v| (v.low - w.up).abs() < 0.1 && { let back = 0.5; let (x0, z0, x1, z1) = match v.exit { Side::North => (0.0, 0.0, 0.0, back), Side::South => (0.0, back, 0.0, 0.0), Side::West => (0.0, 0.0, back, 0.0), Side::East => (back, 0.0, 0.0, 0.0) }; pr[0] > v.r[0] - x0 && pr[0] < v.r[2] + x1 && pr[1] > v.r[1] - z0 && pr[1] < v.r[3] + z1 }); // the next stair, over this one, closes the edge itself
+                let on_stair = |pr: [f32; 2]| self.wells.iter().any(|v| (v.low - w.up).abs() < 0.1 && { let back = if v.spiral { 0.0 } else { 0.5 }; let (x0, z0, x1, z1) = match v.exit { Side::North => (0.0, 0.0, 0.0, back), Side::South => (0.0, back, 0.0, 0.0), Side::West => (0.0, 0.0, back, 0.0), Side::East => (back, 0.0, 0.0, 0.0) }; pr[0] > v.r[0] - x0 && pr[0] < v.r[2] + x1 && pr[1] > v.r[1] - z0 && pr[1] < v.r[3] + z1 }); // the next stair, over this one, closes the edge itself; a spiral leaves it open
                 let solid = (0..5).filter(|i| { let p = f.at(a0 + (a1 - a0) * (*i as f32 + 0.5) / 5.0, y1 + 0.5, -0.13); let pr = [p.x, p.z]; on_stair(pr) || !through(pr) && !self.d.containers.iter().any(|c| (c.y - w.up).abs() < 0.1 && pr[0] > c.x + INSET && pr[0] < c.x1() - INSET && pr[1] > c.z + INSET && pr[1] < c.z1() - INSET) || self.part_rects(w.up, 0).iter().any(|r| pr[0] > r[0] - 0.03 && pr[0] < r[2] + 0.03 && pr[1] > r[1] - 0.03 && pr[1] < r[3] + 0.03) }).count(); if solid >= 3 { continue; }
                 for r in cut1([a0 - 0.03, a1 + 0.03], &if s == w.exit { vec![[w.gap[0] - 0.05, w.gap[1] + 0.05]] } else { vec![] }) { if r[1] - r[0] < 0.12 { continue; } let e = -0.03; self.rail(f.at(r[0], y1 + 0.01, e), f.at(r[1], y1 + 0.01, e), "steel", Light { room: ru, chart: None }); } let _ = ns; } }
     }
