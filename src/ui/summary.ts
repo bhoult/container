@@ -1,7 +1,7 @@
 // Facts about a home worked out from its design file. Pure, so that tools/design-index.mjs (Node) and the page share it.
 export type Rect = [number, number, number, number]; // x0 z0 x1 z1
 export type Side = 'north' | 'south' | 'east' | 'west';
-export interface DContainer { id: string; size: 0 | 20 | 40; link?: [number, number]; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; open_air?: boolean }
+export interface DContainer { id: string; size: 0 | 20 | 40; link?: [number, number]; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; doors_open?: boolean; open_air?: boolean }
 export interface DOpening { c: string; side: Side; type: 'open' | 'window' | 'glass' | 'slider' | 'door' | 'garage'; span: [number, number]; sill?: number; head: number; panes?: number; entry?: boolean; open?: number }
 export interface DPartOpening { type: 'open' | 'door' | 'pocket' | 'barn' | 'glass' | 'window' | 'slider' | 'fixed'; panes?: number; entry?: boolean; span: [number, number]; hinge?: 'a' | 'b'; swing?: number }
 export interface DPartition { c: string; from: [number, number]; to: [number, number]; h?: number; t?: number; openings?: DPartOpening[] }
@@ -25,7 +25,24 @@ export const W = 2.438, H = 2.896, L20 = 6.058, L40 = 12.192, INSET = 0.1, FLOOR
 export function ready(d: Design): Design { for (const l of d.links ?? []) if (!d.containers.some(c => c.id === l.id)) d.containers.push({ id: l.id, size: 0, link: l.size, x: l.x, z: l.z, y: l.y, dir: 'x' }); return d; }
 export const cw = (c: DContainer) => c.link ? c.link[0] : c.dir === 'x' ? (c.size === 20 ? L20 : L40) : W;
 export const cd = (c: DContainer) => c.link ? c.link[1] : c.dir === 'x' ? W : (c.size === 20 ? L20 : L40);
+/** How far a finished wall stands in from the container's outer face. Behind cargo doors that stay shut there is a second wall. */
+export const inset = (c: DContainer, s: Side) => c.doors === s && !c.doors_open ? 2 * INSET : INSET;
 export const rectArea = (r: Rect) => Math.abs((r[2] - r[0]) * (r[3] - r[1]));
+/** A room between its walls. The design's own rectangles run to the outside of the containers and to the middle of partitions; furniture only has what lies inside. */
+export function clear(d: Design, r: DRoom): Rect {
+  if (r.outdoor) return r.rect; const y = d.containers.find(c => c.id === r.c)?.y ?? 0, level = d.containers.filter(c => !c.open_air && Math.abs(c.y - y) < 1.2), ids = new Set(level.map(c => c.id)), [x0, z0, x1, z1] = r.rect, at = (a: number, b: number, v: number) => v > Math.min(a, b) - 0.01 && v < Math.max(a, b) + 0.01;
+  const OPP: Record<Side, Side> = { north: 'south', south: 'north', east: 'west', west: 'east' };
+  const edge = (side: Side) => {
+    const ns = side === 'north' || side === 'south', q = side === 'north' ? z0 : side === 'south' ? z1 : side === 'west' ? x0 : x1, [a, b] = ns ? [x0, x1] : [z0, z1], into = side === 'north' || side === 'west' ? 1 : -1, face = (c: DContainer, s: Side) => s === 'north' ? c.z : s === 'south' ? c.z + cd(c) : s === 'west' ? c.x : c.x + cw(c), N = 31, got: number[] = [];
+    for (let i = 0; i < N; i++) {
+      const v = a + (b - a) * (i + 0.5) / N; let t = 0;
+      for (const c of level) if (Math.abs(face(c, side) - q) < 0.06 && (ns ? at(c.x, c.x + cw(c), v) : at(c.z, c.z + cd(c), v)) && !(d.openings ?? []).some(o => o.type === 'open' && ids.has(o.c) && at(o.span[0], o.span[1], v) && (o.c === c.id ? o.side === side : o.side === OPP[side] && Math.abs(face(d.containers.find(e => e.id === o.c)!, o.side) - q) < 0.16))) t = Math.max(t, inset(c, side) + (face(c, side) - q) * into);
+      for (const p of d.partitions ?? []) { if (!ids.has(p.c) || (p.h ?? 3) < 2) continue; const alongX = Math.abs(p.to[0] - p.from[0]) > Math.abs(p.to[1] - p.from[1]); if (alongX !== ns) continue; const w = ns ? p.from[1] : p.from[0]; if (Math.abs(w - q) < 0.15 && (ns ? at(p.from[0], p.to[0], v) : at(p.from[1], p.to[1], v))) t = Math.max(t, (w - q) * into + (p.t ?? 0.09) / 2); }
+      got.push(Math.max(0, t));
+    } return got.sort((m, n) => m - n)[N >> 1] * into; /* what holds for most of that side */
+  };
+  return [x0 + edge('west'), z0 + edge('north'), x1 + edge('east'), z1 + edge('south')];
+}
 
 export function summary(d: Design, shot: Shot | null = null): Summary {
   ready(d); const cs = d.containers, inside = d.rooms.filter(r => !r.outdoor); const has = (t: string) => inside.filter(r => r.type === t).length;

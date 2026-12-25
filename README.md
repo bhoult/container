@@ -23,6 +23,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 ## What you can do
 
 - **Homes**: filter by number and size of containers, compare homes side by side, mark the ones either of you likes.
+- **On paper**: "Print the plans" under About this home gives a page of facts and every floor at a true scale (or a PDF, from the browser's print dialog).
 - **Place**: pine forest, mountain creek, desert, meadow, lake.
 - **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.
 - **Photo or wireframe**: `V` switches. The wireframe shows structure, windows, furniture, lamps and plants in their own colours.
@@ -40,6 +41,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 | 1 2 3 4 | Tour, walk, orbit, fly (3 again: the whole home) |
 | V | Photo or wireframe |
 | M | Floor plan |
+| T | Tape measure: a tap shows the way to the opposite wall or the ceiling, a second one the way between two points |
 | P | Place and weather |
 | L | Lamps on or off |
 | I | About this home |
