@@ -14,8 +14,6 @@ import type { BiomeDef, BuildEnv } from './types';
 import type { Place } from '../scatter';
 import { groundColor, SNOWY } from './util';
 
-/** 0 where the Retreat's tour flies past: no tree within reach of its branches. Found with a check of every tour, to be repeated when that tour or this planting changes. */
-const airy = (x: number, z: number, p: Place) => p.plot.id === 'c5-20-retreat' && Math.hypot(x - 0.2, z + 16) < 1.6 ? 0 : 1;
 /** `mirrored`: turned east to west, for homes whose best view looks north-east (side.ts). */
 export async function lake(mirrored = false): Promise<BiomeDef> {
   const fl = mirrored ? -1 : 1;
@@ -46,7 +44,7 @@ export async function lake(mirrored = false): Promise<BiomeDef> {
     paintNear(x, z, out, at) { const t = clamp((z - 5) / (JETTY.z - 5)), px = mix(1.5, JETTY.x, smooth(0, 1, t)) + 0.5 * Math.sin(t * 7); out[1] = z > 4 && z < JETTY.z + 1 ? clamp(Math.abs(x - px) / 4) : 1; if (at) { out[2] = worn(x, z, at.house); out[3] = at.path < 0.4 ? 0.7 : out[2] * 0.6; } },
     way: () => [[60 * fl, -46, 1.4], [42 * fl, -30, 1.4], [28 * fl, -10, 1.4], [18 * fl, 4, 1.5], [11 * fl, 8.5, 1.4]], footpath: 0.6,
     scatter: [
-      { plants: ['pine_a', 'pine_b', 'pine_c', 'pine_d', 'fir_a', 'fir_b'], share: [1, 1, 1, 0.8, 0.4, 0.4], spacing: 5, to: 150, from: 12, house: 7, path: 2.4, scale: [0.7, 1.1], lean: 2, solid: 0.32, crown: true, slope: 1, density: (x, z, p) => airy(x, z, p) * 0.9 * trees(x, z, p.house) * (1 - p.view) },
+      { plants: ['pine_a', 'pine_b', 'pine_c', 'pine_d', 'fir_a', 'fir_b'], share: [1, 1, 1, 0.8, 0.4, 0.4], spacing: 5, to: 150, from: 12, house: 7, path: 2.4, scale: [0.7, 1.1], lean: 2, solid: 0.32, crown: true, slope: 1, density: (x, z, p) => 0.9 * trees(x, z, p.house) * (1 - p.view) },
       { plants: ['pine_a', 'pine_b', 'fir_a', 'fir_b', 'fir_c'], spacing: 7.5, from: 150, to: 560, scale: [0.75, 1.15], crown: true, slope: 1.3, density: (_x, _z, p) => p.h > L + 0.7 ? 0.9 : 0 },
       { plants: ['fir_d', 'sapling_a', 'sapling_b', 'sapling_c', 'sapling_d'], spacing: 4.6, to: 80, house: 4.5, path: 1.6, scale: [0.5, 1.1], density: (x, z, p) => 0.34 * smooth(0, 0.35, noise(x / 11 + 3, z / 11)) * at(shore(x, z), 3) * (1 - p.view) },
       { plants: ['deadwood_log_a', 'deadwood_log_b', 'deadwood_branch'], share: [1, 1, 1.5], spacing: 6, to: 80, house: 4.5, path: 1.4, scale: [0.8, 1.3], sink: 0.05, solid: 0.4, density: (x, z, p) => { const s = shore(x, z); return s < 0.6 ? 0 : (0.2 * trees(x, z, p.house) + 0.22 * smooth(4, 2, s)) * (Math.hypot(x - JETTY.x, z - JETTY.z) < 5 ? 0 : 1); } },

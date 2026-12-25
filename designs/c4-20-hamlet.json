@@ -46,6 +46,7 @@
   {"c":"M","from":[5.28,-4.26],"to":[7.038,-4.26],"h":1.35},
   {"c":"G","from":[-7.2,2.95],"to":[-4.762,2.95],"openings":[{"type":"pocket","span":[-5.65,-4.93],"hinge":"a"}]}
  ],
+ "tour": {"inside": [{"room": "passage", "eye": [4.05, 1.6, -5.5], "look": [3.95, 1.2, -2.0]}]},
  "rooms": [
   {"id":"porch","name":"Glass porch","type":"entry","c":"P1","rect":[-3.962,-6.35,-2.7,-4.85],"floor":{"set":"floor_slate"}},
   {"id":"passage","name":"Glass passage","type":"hall","c":"P2","rect":[3.358,-5.9,4.6,-4.65],"floor":{"set":"floor_slate"}},

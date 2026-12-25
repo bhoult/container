@@ -14,8 +14,6 @@ function closed(x: number, z: number, p: Place) {
   const gap = (deg: number, w: number) => { const b = deg * Math.PI / 180, along = x * Math.sin(b) - z * Math.cos(b), off = Math.abs(x * Math.cos(b) + z * Math.sin(b)); return along > 0 ? smooth(w * 1.5, w * 0.5, off) * smooth(95, 60, along) : 0; };
   return k * (1 - 0.86 * gap(133, 11)) * (1 - 0.8 * gap(228, 10));
 }
-/** 0 where the Retreat's tour flies past: no tree within reach of its branches. Found with a check of every tour, to be repeated when that tour or this planting changes. */
-const airy = (x: number, z: number, p: Place) => p.plot.id === 'c5-20-retreat' && Math.min(Math.hypot(x - 0.1, z + 15.7), Math.hypot(x + 2.4, z + 15.2)) < 1.6 ? 0 : 1;
 /** Sunny patches with grass, by the same noise as the ground's green. */
 const green = (x: number, z: number) => smooth(0.5, 0.62, N.mid(x, z, 1) * 0.55 + N.fine(x, z, 0) * 0.45);
 export const forest: BiomeDef = {
@@ -33,8 +31,8 @@ export const forest: BiomeDef = {
   paintNear(_x, _z, out, at) { out[3] = at.path < 0.6 ? 0.75 : 0.15; },
   way: () => [[-150, 330, 1.5], [-96, 215, 1.5], [-54, 118, 1.5], [-34, 62, 1.5], [-27, 40, 1.5], [-19, 25, 1.5], [-11, 15.5, 1.6], [-5, 12, 1.5]], footpath: 0.6,
   scatter: [
-    { plants: ['pine_a', 'pine_c', 'pine_d', 'fir_a'], share: [1.6, 1.2, 1.4, 0.5], spacing: 4.9, to: 150, house: 5, path: 2.4, scale: [0.8, 1.12], lean: 1.6, solid: 0.32, crown: true, slope: 1, density: (x, z, p) => airy(x, z, p) * 0.9 * closed(x, z, p) * (1 - p.view) * (0.8 + 0.5 * noise(x / 17, z / 17)) },
-    { plants: ['fir_a', 'fir_c', 'sapling_d', 'sapling_b'], share: [0.5, 1.8, 1.2, 1], spacing: 5.5, to: 110, house: 5, path: 1.8, scale: [0.7, 1.15], solid: 0.5, crown: true, density: (x, z, p) => airy(x, z, p) * 0.42 * smooth(0.15, 0.7, closed(x, z, p)) * (1 - p.view) * smooth(-0.15, 0.3, noise(x / 13 + 9, z / 13)) * 2 },
+    { plants: ['pine_a', 'pine_c', 'pine_d', 'fir_a'], share: [1.6, 1.2, 1.4, 0.5], spacing: 4.9, to: 150, house: 5, path: 2.4, scale: [0.8, 1.12], lean: 1.6, solid: 0.32, crown: true, slope: 1, density: (x, z, p) => 0.9 * closed(x, z, p) * (1 - p.view) * (0.8 + 0.5 * noise(x / 17, z / 17)) },
+    { plants: ['fir_a', 'fir_c', 'sapling_d', 'sapling_b'], share: [0.5, 1.8, 1.2, 1], spacing: 5.5, to: 110, house: 5, path: 1.8, scale: [0.7, 1.15], solid: 0.5, crown: true, density: (x, z, p) => 0.42 * smooth(0.15, 0.7, closed(x, z, p)) * (1 - p.view) * smooth(-0.15, 0.3, noise(x / 13 + 9, z / 13)) * 2 },
     { plants: ['pine_a', 'pine_c', 'pine_d', 'fir_a', 'fir_c'], share: [1.3, 1.3, 0.6, 1, 0.8], spacing: 8, from: 150, to: 600, scale: [0.8, 1.15], crown: true, slope: 1.3, density: () => 0.88 },
     { plants: ['sapling_d', 'sapling_b'], spacing: 3.2, to: 95, house: 2.2, path: 0.8, scale: [0.6, 1.15], density: (x, z, p) => 0.3 * smooth(-0.1, 0.35, noise(x / 9 + 2, z / 9)) * (1 - 0.9 * p.view) },
     { plants: ['deadwood_log_b'], spacing: 8.5, to: 60, house: 4.5, path: 1.6, scale: [0.8, 1.2], sink: 0.05, solid: 0.5, density: (x, z, p) => 0.24 * smooth(0.1, 0.5, closed(x, z, p) + 0.2) * (1 - 0.6 * p.view) },

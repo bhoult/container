@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { BiomeDef } from './biomes/types';
 import { MAP_N, WIDE } from './ground';
 import { clamp, hash2, rng, pace } from './noise';
-import type { Plot } from './plot';
+import { FLOWN, type Plot } from './plot';
 import type { Terrain } from './terrain';
 import { loadPlant, vegIndex, VegField, type Plant } from './veg-material';
 
@@ -47,13 +47,14 @@ export class Scatter {
   private place(rule: Rule, seed: number, r0: number, r1: number, plot: Plot, sink: (name: string, m: number[]) => void, crowns: number[], solids: number[]) {
     const names = rule.plants.filter(n => this.plants.has(n)); if (!names.length) return; const share = names.map(n => rule.share?.[rule.plants.indexOf(n)] ?? 1), tot = share.reduce((a, b) => a + b, 0); const cx = rule.at?.[0] ?? 0, cz = rule.at?.[1] ?? 0; const from = Math.max(rule.from ?? 0, r0), to = Math.min(rule.to, r1); if (from >= to) return;
     const s = rule.spacing / Math.sqrt(rule.cover ? Math.max(0.1, this.opts.cover) : 1), T = this.terrain; const [sa, sb] = rule.scale ?? [0.85, 1.15]; const pl: Place = { h: 0, slope: 0, house: 0, path: 0, r: 0, view: 0, plot, terrain: T }; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), k = new THREE.Vector3();
+    const gone = FLOWN[plot.id]?.[this.def.id];
     const G = 4, near = new Map<string, number[]>(); if (!rule.solid) for (let i = 0; i < solids.length; i += 4) { const [x, z, r] = solids.slice(i, i + 3); if (r < 0.25) continue; for (let a = Math.floor((x - r) / G); a <= Math.floor((x + r) / G); a++) for (let b = Math.floor((z - r) / G); b <= Math.floor((z + r) / G); b++) { const k = `${a},${b}`; let l = near.get(k); if (!l) near.set(k, l = []); l.push(x, z, r); } } // nothing grows through a rock or a trunk
     const i0 = Math.floor((cx - to) / s), i1 = Math.ceil((cx + to) / s), j0 = Math.floor((cz - to) / s), j1 = Math.ceil((cz + to) / s); const byName = new Map(names.map(n => [n, [] as number[]]));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = (i + 0.5 + (hash2(i, j, seed) - 0.5) * 0.95) * s, z = (j + 0.5 + (hash2(i, j, seed + 1) - 0.5) * 0.95) * s; const r = Math.hypot(x - cx, z - cz); if (r < from || r >= to) continue;
       pl.r = Math.hypot(x, z); pl.house = pl.r < 60 ? plot.clear(x, z) : pl.r - 12; if (pl.house < (rule.house ?? 0.6)) continue; pl.path = T.way.dist(x, z, 12); if (pl.path < (rule.path ?? 0.3)) continue; pl.slope = T.slopeAt(x, z); if (pl.slope > (rule.slope ?? 1.2)) continue; pl.h = T.heightAt(x, z); pl.view = pl.r < 40 ? plot.inView(x, z) : 0;
       if (rule.density && hash2(i, j, seed + 2) >= rule.density(x, z, pl)) continue; let t = hash2(i, j, seed + 3) * tot, n = 0; if (near.size) { const l = near.get(`${Math.floor(x / G)},${Math.floor(z / G)}`); let hit = false; if (l) for (let c = 0; c < l.length; c += 3) if (Math.hypot(x - l[c], z - l[c + 1]) < l[c + 2]) { hit = true; break; } if (hit) continue; } while (n < names.length - 1 && t >= share[n]) t -= share[n++];
-      const name = names[n], sc = (sa + (sb - sa) * hash2(i, j, seed + 4) ** 1.3) * (rule.size?.(x, z, pl) ?? 1), lean = (rule.lean ?? 0) * Math.PI / 180; e.set((hash2(i, j, seed + 6) - 0.5) * 2 * lean, hash2(i, j, seed + 5) * Math.PI * 2, (hash2(i, j, seed + 7) - 0.5) * 2 * lean, 'YXZ'); m.compose(v.set(x, pl.h - (rule.sink ?? 0) * sc, z), q.setFromEuler(e), k.setScalar(sc)); const a = byName.get(name)!; for (let c = 0; c < 16; c++) a.push(m.elements[c]);
+      const name = names[n], sc = (sa + (sb - sa) * hash2(i, j, seed + 4) ** 1.3) * (rule.size?.(x, z, pl) ?? 1); if (gone?.some(g => Math.hypot(x - g[0], z - g[1]) < 1.6) && this.plants.get(name)!.meta.height * sc > 0.9) continue; const lean = (rule.lean ?? 0) * Math.PI / 180; e.set((hash2(i, j, seed + 6) - 0.5) * 2 * lean, hash2(i, j, seed + 5) * Math.PI * 2, (hash2(i, j, seed + 7) - 0.5) * 2 * lean, 'YXZ'); m.compose(v.set(x, pl.h - (rule.sink ?? 0) * sc, z), q.setFromEuler(e), k.setScalar(sc)); const a = byName.get(name)!; for (let c = 0; c < 16; c++) a.push(m.elements[c]);
       const meta = this.plants.get(name)!.meta; if (rule.crown) crowns.push(x, z, meta.height * sc, meta.radius * sc, pl.h); if (rule.solid && pl.r < 130) solids.push(x, z, rule.solid * sc, meta.height * sc);
     }
     for (const [n, a] of byName) if (a.length) sink(n, a);
