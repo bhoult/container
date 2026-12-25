@@ -95,7 +95,7 @@
   {"m":"dining_chair_a","p":[2.2,0,-0.8],"r":180,"on":"dining"},{"m":"pendant_linear_120","p":[1.62,0,-1.36],"on":"dining"},{"m":"vase_a","p":[1.35,0.74,-1.36],"on":"dining"},{"m":"bowl_a","p":[1.9,0.74,-1.33],"on":"dining"},
   {"m":"armchair_b","p":[1.45,0,1.6],"r":150,"on":"dining"},{"m":"side_table_b","p":[1.98,0,2.05],"on":"dining"},{"m":"floor_lamp_a","p":[0.78,0,2.05],"on":"dining"},{"m":"plant_mid_a","p":[2.6,0,1.98],"on":"dining"},
   {"m":"books_stack_a","p":[1.98,0.46,2.05],"r":30,"on":"dining"},{"m":"basket_a","p":[0.75,0,1.45],"on":"dining"},{"m":"ceiling_disc","p":[1.6,0,1.22],"on":"dining"},
-  {"m":"fireplace_stone_140","p":[5.744,0,0],"r":-90,"s":[1,0.955,1],"on":"living"},{"m":"sofa_240","p":[3.5,0,-0.55],"r":90,"on":"living"},{"m":"rug_200x300","p":[4.12,0,-0.45],"s":[1,1,0.86],"on":"living"},{"m":"coffee_table_b","p":[4.56,0,-1.22],"r":90,"on":"living"},
+  {"m":"fireplace_stone_140","p":[5.744,0,0],"r":-90,"s":[1,1.02,1],"on":"living"},{"m":"sofa_240","p":[3.5,0,-0.55],"r":90,"on":"living"},{"m":"rug_200x300","p":[4.12,0,-0.45],"s":[1,1,0.86],"on":"living"},{"m":"coffee_table_b","p":[4.56,0,-1.22],"r":90,"on":"living"},
   {"m":"pouf","p":[4.3,0,0.3],"on":"living"},{"m":"armchair_a","p":[4.5,0,1.5],"r":195,"on":"living"},{"m":"tv_console_160","p":[5.786,0,-1.53],"r":-90,"s":[0.95,1,1],"on":"living"},{"m":"tv_55","p":[5.996,0.72,-1.53],"r":-90,"on":"living"},
   {"m":"floor_lamp_b","p":[3.35,0,-2.06],"on":"living"},{"m":"log_basket","p":[5.35,0,1.0],"r":-90,"on":"living"},{"m":"basket_blankets","p":[3.3,0,0.95],"on":"living"},{"m":"tray_set","p":[4.56,0.38,-1.42],"r":90,"on":"living"},
   {"m":"books_stack_b","p":[4.56,0.38,-0.95],"r":20,"on":"living"},{"m":"candles","p":[5.37,1.42,0.35],"r":-90,"on":"living"},{"m":"vase_c","p":[5.37,1.42,-0.4],"on":"living"},{"m":"curtain_pair_240","p":[4.35,2.35,2.338],"r":180,"on":"living"},
@@ -132,6 +132,6 @@
  "roofs": [
   {"type":"gable","rect":[-6.446,-2.888,6.446,2.888],"y":6.262,"rise":0.95,"high":"east","set":"steel_black","soffit":"cedar_clad"}
  ],
- "tour": {"inside": [{"room":"ensuite","eye":[1.75,1.6,-0.4],"look":[2.9,1.25,-1.6]}]},
+ "tour": {"inside": [{"room":"ensuite","eye":[1.75,1.6,-0.4],"look":[2.9,1.25,-1.6]}, {"room": "bed2", "eye": [-2.5, 1.6, 1.55], "look": [-5.4, 1.05, 1.0]}]},
  "hero": {"eye": [10.8, 3.2, 13.0], "look": [0.6, 3.0, 0], "fov": 42}
 }

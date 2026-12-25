@@ -62,6 +62,7 @@
   {"c": "E", "from": [6.096, 0.155], "to": [8.534, 0.155], "openings": [{"type": "pocket", "span": [6.4, 7.2], "hinge": "b"}]},
   {"c": "E", "from": [6.096, -2.05], "to": [8.534, -2.05]},
   {"c": "E", "from": [6.096, -4.45], "to": [8.534, -4.45], "openings": [{"type": "pocket", "span": [6.4, 7.2], "hinge": "b"}]} ],
+ "tour": {"inside": [{"room": "living", "eye": [-1.0, 1.6, 0.8], "look": [2.7, 1.0, 2.35]}]},
  "rooms": [
   {"id": "kitchen", "name": "Kitchen", "type": "kitchen", "c": "N", "rect": [-3.65, -3.657, 0.35, 0.2], "ceiling_style": "beams", "panels": [{"side": "north", "span": [-2.1, 1.1], "y": [0.91, 1.42], "set": "tile_zellige", "tint": "#d9cdb2"}]},
   {"id": "dining", "name": "Dining", "type": "dining", "c": "N", "rect": [0.35, -3.657, 2.96, 0.2], "ceiling_style": "beams"},

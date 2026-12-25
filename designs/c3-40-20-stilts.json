@@ -34,6 +34,7 @@
   {"c": "B", "from": [-4.47, -2.438], "to": [-4.47, 0], "openings": [{"type": "pocket", "span": [-0.97, -0.22], "hinge": "a"}]},
   {"c": "A", "from": [-2.45, 0], "to": [-2.45, 2.438]},
   {"c": "A", "from": [0.6, 0], "to": [0.6, 2.438]} ],
+ "tour": {"inside": [{"room": "bath", "eye": [-4.65, 1.6, -0.45], "look": [-5.9, 1.0, -1.35]}]},
  "rooms": [
   {"id": "entrance", "name": "Entrance, laundry and stair", "type": "entry", "c": "G", "rect": [-6.096, -2.438, -1.12, 0], "floor": {"set": "floor_slate"}, "accent": {"west": {"set": "pine_boards"}}},
   {"id": "wc", "name": "WC", "type": "utility", "c": "G", "rect": [-1.12, -2.438, -0.038, 0], "floor": {"set": "floor_slate"}, "accent": {"north": {"set": "tile_zellige", "tint": "#8c9a80"}}},

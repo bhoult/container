@@ -39,6 +39,7 @@
   {"c": "W2", "from": [-2.438, 1.23], "to": [-0.34, 1.23], "openings": [{"type": "pocket", "span": [-1.24, -0.46], "hinge": "a"}]},
   {"c": "W2", "from": [-0.34, -0.386], "to": [0, -0.386]},
   {"c": "E2", "from": [0, -0.386], "to": [2.438, -0.386]} ],
+ "tour": {"inside": [{"room": "wc", "eye": [-0.72, 1.6, -2.2], "look": [-2.3, 0.85, -2.7]}]},
  "rooms": [
   {"id": "entry", "name": "Entry and stair", "type": "entry", "c": "W1", "rect": [-2.438, -2.05, -0.45, 3.029]},
   {"id": "living", "name": "Living room", "type": "living", "c": "E1", "rect": [-0.45, 0.3, 2.438, 3.029], "accent": {"east": {"set": "plaster", "tint": "#66776a"}}, "panels": [{"side": "east", "span": [1.98, 2.929], "y": [0, 2.5], "set": "stone_stack", "tint": "#8d918f"}, {"side": "south", "span": [1.62, 2.338], "y": [0, 2.5], "set": "stone_stack", "tint": "#8d918f"}]},

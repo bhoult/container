@@ -42,6 +42,7 @@
   {"c": "Q", "from": [-1.025, -1.65], "to": [-1.025, 1.35], "openings": [{"type": "pocket", "span": [-1.4, -0.65], "hinge": "b"}]},
   {"c": "Q", "from": [-2.4, 3.6], "to": [-0.72, 3.6]},
   {"c": "D", "from": [4.6, -2.438], "to": [4.6, 0], "openings": [{"type": "pocket", "span": [-1.02, -0.28], "hinge": "a"}]} ],
+ "tour": {"inside": [{"room": "bath", "eye": [-1.17, 1.6, -1.0], "look": [-2.2, 1.0, 0.3]}]},
  "rooms": [
   {"id": "entrance", "name": "Entrance, laundry and stair", "type": "entry", "c": "P", "rect": [0.038, -2.438, 6.096, 0], "floor": {"set": "floor_slate"}, "ceiling": {"set": "plaster", "tint": "#f4f1ea"}},
   {"id": "lobby", "name": "Bedroom hall", "type": "hall", "c": "Q", "rect": [-1.025, -1.65, 0.038, 1.35], "floor": {"set": "floor_slate"}, "wall": {"set": "plaster", "tint": "#dfe4e4"}, "ceiling": {"set": "plaster", "tint": "#f4f1ea"}},

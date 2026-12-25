@@ -59,6 +59,7 @@
   {"c": "W2", "from": [-2.438, 0.164], "to": [0, 0.164]},
   {"c": "E2", "from": [0, 0.164], "to": [1.48, 0.164]},
   {"c": "E2", "from": [1.48, -3.029], "to": [1.48, 3.029], "openings": [{"type": "pocket", "span": [-2.1, -1.35], "hinge": "a"}, {"type": "open", "span": [-0.76, 0.07], "head": 2.2}, {"type": "pocket", "span": [0.28, 1.08], "hinge": "b"}]} ],
+ "tour": {"inside": [{"room": "living", "eye": [2.1, 1.6, 1.7], "look": [0.75, 1.0, -1.6]}]},
  "rooms": [
   {"id": "kitchen", "name": "Kitchen", "type": "kitchen", "c": "W1", "rect": [-2.438, -1.405, 0, 3.029], "panels": [{"side": "west", "span": [-0.75, 2.45], "y": [0.91, 1.42], "set": "tile_zellige", "tint": "#e9ebe4"}]},
   {"id": "dining", "name": "Dining", "type": "dining", "c": "E1", "rect": [0, -3.029, 2.438, 0.95]},

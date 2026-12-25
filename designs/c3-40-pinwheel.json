@@ -78,7 +78,6 @@
   {"m": "throw_folded", "p": [-0.9, 0.44, -1.78], "r": 4, "on": "hall"},
   {"m": "armchair_b", "p": [-1.74, 0, 0], "r": 90, "on": "hall"},
   {"m": "armchair_b", "p": [0.22, 0, 1.76], "r": 186, "on": "hall"},
-  {"m": "rug_sheepskin", "p": [-1.74, 0.43, 0], "r": 90, "on": "hall"},
   {"m": "side_table_b", "p": [-1.75, 0, 0.62], "on": "hall"},
   {"m": "books_stack_b", "p": [-1.75, 0.46, 0.62], "r": 30, "on": "hall"},
   {"m": "log_rack_indoor", "p": [-2.62, 0, -0.25], "r": 90, "on": "hall"},
