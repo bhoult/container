@@ -21,6 +21,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 .ic { width: 1.35rem; height: 1.35rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.550; stroke-linecap: round; stroke-linejoin: round; } .ic .solid { fill: currentColor; }
 
 /* Buttons */
+select.tool { appearance: none; border: 0; font: inherit; font-size: .92rem; color: inherit; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.500 6 8.500 10 4.500' fill='none' stroke='%23778' stroke-width='1.500'/%3E%3C/svg%3E") right .5rem center / .75rem no-repeat; padding-right: 1.600rem; } select.tool.set { background-color: var(--ink); color: var(--paper); } select.tool option { background: var(--paper); color: var(--ink); }
 .tool { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-width: 2.500rem; height: 2.500rem; padding: 0 .55rem; border-radius: .2rem; white-space: nowrap; font-size: .92rem; }
 .text { display: inline-flex; align-items: center; gap: .35rem; min-height: 2rem; font-size: .92rem; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: .28em; text-decoration-thickness: 1.500px; }
 .primary { height: 2.500rem; padding: 0 1.050rem; border-radius: .2rem; background: var(--ink); color: var(--paper); font-weight: 560; font-size: .95rem; white-space: nowrap; } .round { display: grid; place-items: center; width: 2.250rem; height: 2.250rem; border-radius: 50%; }

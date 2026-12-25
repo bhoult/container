@@ -43,6 +43,8 @@ export class Ui {
   /** A place, season, weather or hour chosen by hand holds for every home opened after it. Null: each home as pictured. */
   choose(c: Partial<Setting> | null) { this.pick = c ? { ...(this.current ? this.nowSetting() : this.pick ?? this.nowSetting()), ...c } : null; this.paper(); this.emit('pick'); if (this.current && c) void this.change(c as Partial<State>); else if (!this.current) this.replace(); }
   /** Colours and materials chosen by hand: they stay with this home. */
+  /** Colours and materials of a home as last chosen here or as on view. */
+  wears(id: string) { return this.current?.id === id ? this.worn : this.finishes.get()[id] ?? ''; }
   finish(text: string) { const id = this.current?.id; if (!id) return; const all = { ...this.finishes.get() }; if (text) all[id] = text; else delete all[id]; this.finishes.set(all); this.worn = text; void this.change({ finish: text }); }
   /** The page's own light follows the hour. */
   paper(cut = false) { const hour = this.current ? this.app.state.hour : this.pick?.hour ?? 'noon'; const root = document.documentElement, to = isDark(hour) ? 'night' : 'day'; if (root.dataset.paper !== to) { root.classList.toggle('cut', cut); root.dataset.paper = to; if (cut) { void getComputedStyle(root).color; requestAnimationFrame(() => root.classList.remove('cut')); } } TINT.content = to === 'night' ? '#0f1c1a' : '#f1f4f3'; }

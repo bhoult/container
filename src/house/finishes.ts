@@ -36,6 +36,8 @@ const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 /** "steel-rust,floor-walnut" as slot and choice. */
 export const parse = (t: string | null | undefined) => new Map((t ?? '').split(',').map(p => p.split('-')).filter(p => p.length === 2 && ORDER.has(p[0] as SlotId)) as [SlotId, string][]);
+/** What was chosen, in words: ["Walls", "Sage"]. */
+export const inWords = (t: string): [string, string][] => [...parse(t)].flatMap(([s, c]) => { const o = SLOTS.find(x => x.id === s), k = o?.choices.find(x => x.id === c); return o && k ? [[o.name, k.name] as [string, string]] : []; });
 export const format = (m: Map<SlotId, string>) => [...m].sort((a, b) => ORDER.get(a[0])! - ORDER.get(b[0])!).map(p => p.join('-')).join(',');
 
 /** One material of a slot: what it was designed as, and the fade it is in. */
