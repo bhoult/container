@@ -36,5 +36,6 @@ Eighteen more homes, so that there are 36: seven of one container, eight of two,
 ## Two more, on request
 - `c3-40-simple`, The Three-Box: three equal 40 ft boxes side by side, for people who want to build it themselves. Few and equal holes, all water in the middle box, one plain gable over two boxes, the third one carries the terrace.
 - `c5-40-20-tower`, The Wizard's Tower: containers standing on end, which nobody should do lightly. `docs/TOWER.md` has the sums that hold it up.
+- `c40-40-20-tree`, The Christmas Tree House: forty containers in the shape of a Christmas tree, with Santa's workshop, his home, the elves' bunks and a hall of toys. For fun. `docs/TREE.md` says how it is built up; `assets-src/tree/design.py` writes the design file.
 
 All homes got closets, a pantry and, where the roof allows it, a terrace with solar panels at the same time (`docs/STORAGE-MODELS.md`).

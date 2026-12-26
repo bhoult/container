@@ -353,6 +353,14 @@ The split between labour and materials, and so the four rows of numbers, are our
 | canopy | $750 each | 40 % | 20 % | own |
 | crown | $24 / ft² | 70 % | 0 % | own: insulation, bent battens and plaster on a curve, walnut ribs |
 | porthole | $1,900 each | 35 % | 0 % | own: a round window of 0.84 m in a deep copper frame |
+| bigStar | $9,500 each | 40 % | 0 % | own: a star of folded brass sheet, 10 ft across, with bulbs, on a mast |
+| bauble | $420 each | 35 % | 0 % | own: a painted ball of 1.8 to 2.6 ft on a steel arm, for outside |
+| swag | $95 each | 30 % | 0 % | own: garland or wreath for outside |
+| showpiece | $2,600 each | 40 % | 0 % | own: sleigh, carved reindeer, giant present, nutcracker or candy cane, for outside |
+| bigStar | $9,500 each | 40 % | 0 % | own: a star of folded brass sheet, 10 ft across, with bulbs, on a mast |
+| bauble | $420 each | 35 % | 0 % | own: a painted ball of 1.8 to 2.6 ft on a steel arm, for outside |
+| swag | $95 each | 30 % | 0 % | own: garland or wreath for outside |
+| showpiece | $2,600 each | 40 % | 0 % | own: sleigh, carved reindeer, giant present, nutcracker or candy cane, for outside |
 | seam | $11 / ft² | 50 % | 0 % | standing seam, steel |
 | frameRoof | $9.5 / ft² | 58 % | 3 % | own: rafters or purlins, short walls on the rails, ledgers, edges, gutters |
 | soffit | $6.5 / ft² | 50 % | 20 % | own: boards under the roof |

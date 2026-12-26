@@ -4,10 +4,10 @@ import type { Ui } from '../ui/ui';
 import { h, icon } from '../ui/dom';
 import { fourSides } from '../house/sides';
 import { levels } from '../ui/plan';
-import type { Summary } from '../ui/summary';
+import { vast, type Summary } from '../ui/summary';
 import { flow, WARNING } from './base';
 import { loadCore } from './core';
-import { cover, floors } from './cover';
+import { boxes, cover, floors } from './cover';
 import { cutting } from './cutting';
 import { electrical } from './electrical';
 import { elevations } from './elevations';
@@ -23,7 +23,7 @@ import { stuff } from './stuff';
 import type { PlanCtx, Sheet } from './types';
 
 /** All sheets in their order: cover, floor plans, the four sides, inside walls, windows, insulation, materials, footings, cutting, steel, wiring, plumbing. */
-export function planSet(c: PlanCtx): Sheet[] { const A = floors(c); A.push(...elevations(c, A.length + 1)); A.push(...interior(c, A.length + 1)); A.push(...schedule(c, A.length + 1)); A.push(...layers(c, A.length + 1)); A.push(...stuff(c, A.length + 1)); const all = [...A, ...footings(c), ...cutting(c), ...steel(c), ...electrical(c), ...plumbing(c)]; all.unshift(...openPoints(c)); return [cover(c, all), ...all]; }
+export function planSet(c: PlanCtx): Sheet[] { const A = floors(c); A.push(...elevations(c, A.length + 1)); A.push(...interior(c, A.length + 1)); A.push(...schedule(c, A.length + 1)); A.push(...layers(c, A.length + 1)); A.push(...stuff(c, A.length + 1)); if (vast(c.d)) { const G = [boxes(c), ...A]; return [cover(c, G), ...G]; } const all = [...A, ...footings(c), ...cutting(c), ...steel(c), ...electrical(c), ...plumbing(c)]; all.unshift(...openPoints(c)); return [cover(c, all), ...all]; }
 
 function page(c: PlanCtx, s: Sheet): HTMLElement {
   return h('section', { class: `ps${s.up ? ' up' : ''}`, 'data-no': s.no, 'aria-label': `${s.no} ${s.title}` }, h('header', null, h('b', { class: 'no' }, s.no), h('h2', null, s.title), h('p', { class: 'of' }), h('p', null, s.scale ? `${s.scale} printed at 100 %` : ''), h('p', null, c.d.name)), s.body.nodeType === 1 && (s.body as Element).classList.contains('flow') ? s.body : flow(s.body as HTMLElement), h('footer', null, h('p', null, s.foot), h('p', { class: 'warn' }, WARNING)));

@@ -88,7 +88,8 @@ impl Builder {
     }
     /// Pack the charts into an atlas and finish the lightmap coordinates. Returns the atlas size.
     pub fn pack(&mut self) -> (u32, u32) {
-        for c in &mut self.charts { c.tw = ((c.w / c.texel).round() as u32 + 1).clamp(2, 1000); c.th = ((c.h / c.texel).round() as u32 + 1).clamp(2, 1000); }
+        let mut size = |k: f32| { for c in &mut self.charts { c.texel *= k; c.tw = ((c.w / c.texel).round() as u32 + 1).clamp(2, 1000); c.th = ((c.h / c.texel).round() as u32 + 1).clamp(2, 1000); } self.charts.iter().map(|c| c.tw * c.th).sum::<u32>() };
+        let all = size(1.0); if all > 1_000_000 { size((all as f32 / 850_000.0).sqrt()); } // a home of very many boxes gets a coarser map, or it would take too long to fetch and to make
         let total: u32 = self.charts.iter().map(|c| c.tw * c.th).sum(); let width = if total > 480_000 { 1024 } else if total > 110_000 { 768 } else { 512 }; let width = width.max(self.charts.iter().map(|c| c.tw).max().unwrap_or(1).next_multiple_of(256));
         let mut order: Vec<usize> = (0..self.charts.len()).collect(); order.sort_by_key(|&i| (std::cmp::Reverse(self.charts[i].th), i)); let (mut x, mut y, mut row) = (0, 0, 0);
         for i in order { let c = &mut self.charts[i]; if x + c.tw > width { x = 0; y += row; row = 0; } c.ax = x; c.ay = y; x += c.tw; row = row.max(c.th); } let height = (y + row).next_multiple_of(4).max(4);

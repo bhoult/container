@@ -2,7 +2,7 @@
 import { store, type Store } from './storage.ts';
 export type Rect = [number, number, number, number]; // x0 z0 x1 z1
 export type Side = 'north' | 'south' | 'east' | 'west';
-export interface DContainer { id: string; size: 0 | 20 | 40; link?: [number, number]; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; doors_open?: boolean; open_air?: boolean; /** it stands on end, its old floor to this side */ stand?: Side; /** one storey of such a box: which box, the storey from 0, how many, and its foot */ cell?: { box: string; n: number; of: number; foot: number } }
+export interface DContainer { id: string; size: 0 | 20 | 40; link?: [number, number]; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; doors_open?: boolean; open_air?: boolean; /** a closed store for goods, nobody walks into it */ store?: boolean; /** it stands on end, its old floor to this side */ stand?: Side; /** one storey of such a box: which box, the storey from 0, how many, and its foot */ cell?: { box: string; n: number; of: number; foot: number } }
 export interface DOpening { c: string; side: Side; type: 'open' | 'window' | 'glass' | 'slider' | 'door' | 'garage'; span: [number, number]; sill?: number; head: number; panes?: number; entry?: boolean; open?: number; style?: string; /** of a door between two boxes, as in a partition */ hinge?: 'a' | 'b'; swing?: number }
 export interface DPartOpening { type: 'open' | 'door' | 'pocket' | 'barn' | 'glass' | 'window' | 'slider' | 'fixed'; panes?: number; entry?: boolean; span: [number, number]; hinge?: 'a' | 'b'; swing?: number }
 export interface DPartition { c: string; from: [number, number]; to: [number, number]; h?: number; t?: number; openings?: DPartOpening[] }
@@ -19,7 +19,7 @@ export interface Shot { setting: Setting; cam: Cam; v: string } // how the pictu
 /** What the gallery needs to know about each home without its whole file. */
 export interface Summary {
   id: string; name: string; tagline: string; description: string; order: number; n: number; n20: number; n40: number; area: number; outdoor: number; beds: number; baths: number; sleeps: number; levels: number; size: [number, number, number]; cost: [number, number] | null; /** the estimate for each region (cost.ts), dollars; tools/design-index.mjs adds it */ est?: Record<string, [number, number]>;
-  boxes: { x: number; y: number; z: number; w: number; d: number; color: string; open: boolean; glass: boolean; /** height, of a box on end */ h?: number }[]; /** a pointed roof: its brim, height and rise */ hat?: [number, number, number, number, number, number]; decks: [number, number, number, number, number][]; shot: Shot | null; every?: Record<string, Shot>; // pictures in every place: 'desert-winter'
+  boxes: { x: number; y: number; z: number; w: number; d: number; color: string; open: boolean; glass: boolean; /** height, of a box on end */ h?: number }[]; /** a pointed roof: its brim, height and rise */ hat?: [number, number, number, number, number, number]; /** the middle of a big star on the roof */ star?: [number, number, number]; decks: [number, number, number, number, number][]; shot: Shot | null; every?: Record<string, Shot>; // pictures in every place: 'desert-winter'
   store: Store; // closets and pantry
 }
 export const W = 2.438, H = 2.896, L20 = 6.058, L40 = 12.192, INSET = 0.1, FLOOR = 0.17, BASE = 0.438;
@@ -63,11 +63,12 @@ export function summary(d: Design, shot: Shot | null = null): Summary {
   return {
     id: d.id, name: d.name, tagline: d.tagline, description: d.description, order: d.order ?? 0, n: boxes(d).length, n20: boxes(d).filter(c => c.size === 20).length, n40: boxes(d).filter(c => c.size === 40).length, area: r2(area), outdoor: r2((d.decks?.length ? d.decks : d.rooms.filter(r => r.outdoor)).reduce((s, r) => s + rectArea(r.rect), 0)),
     beds: has('bedroom') + has('kids'), baths: has('bath'), sleeps: d.sleeps ?? 0, levels: new Set(cs.map(c => Math.round(c.y / H))).size, size: [r2(hi[0] - lo[0]), r2(hi[2] - lo[2]), r2(hi[1])], cost: d.cost ?? null,
-    boxes: cs.filter(c => !c.cell?.n).map(c => ({ x: c.x, y: c.cell?.foot ?? c.y, z: c.z, w: cw(c), d: cd(c), color: c.color ?? d.palette.shell, open: !!c.open_air, glass: !!c.link, ...(c.cell ? { h: c.size === 20 ? L20 : L40 } : {}) })), ...hat(d), decks: (d.decks ?? []).map(k => [...k.rect.map(r2), k.y] as [number, number, number, number, number]), shot,
+    boxes: cs.filter(c => !c.cell?.n).map(c => ({ x: c.x, y: c.cell?.foot ?? c.y, z: c.z, w: cw(c), d: cd(c), color: c.color ?? d.palette.shell, open: !!c.open_air && !c.store, glass: !!c.link, ...(c.cell ? { h: c.size === 20 ? L20 : L40 } : {}) })), ...hat(d), ...star(d), decks: (d.decks ?? []).map(k => [...k.rect.map(r2), k.y] as [number, number, number, number, number]), shot,
     store: store(d),
   };
 }
 
+const star = (d: Design): Pick<Summary, 'star'> => { const i = (d.items ?? []).find(i => i.m === 'tree_star'); return i ? { star: [i.p[0], Math.round((i.p[1] + 2.35) * 100) / 100, i.p[2]] } : {}; };
 const hat = (d: Design): Pick<Summary, 'hat'> => { const r = (d.roofs ?? []).find(r => r.type === 'hat'); return r ? { hat: [...r.rect, r.y, r.rise ?? 4] } : {}; };
 export const FT = 0.3048;
 export const ft2 = (m2: number) => `${Math.round(m2 / FT / FT / 5) * 5 >= 1000 ? (Math.round(m2 / FT / FT / 5) * 5).toLocaleString('en-US') : Math.round(m2 / FT / FT / 5) * 5} ft²`;
@@ -76,6 +77,8 @@ export const m2 = (a: number) => `${a < 100 ? a.toFixed(1) : Math.round(a)} m²`
 export const ftin = (m: number) => { let i = Math.round(m / FT * 12); const f = Math.floor(i / 12); i -= f * 12; return i ? `${f}′ ${i}″` : `${f}′`; };
 export const metres = (m: number) => `${m.toFixed(m < 10 ? 2 : 1)} m`;
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+/** so many containers that the sums for footings, steel, wiring and pipes, made for a home, say nothing about them */ export const vast = (d: Design) => d.containers.length > 12;
+/** the largest number of containers with a button of its own in the gallery; what has more shares the last one */ export const MANY = 6;
 export const word = (n: number) => NUM[n] ?? String(n);
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;

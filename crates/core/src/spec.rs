@@ -242,7 +242,7 @@ pub struct Stop {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
-pub struct Tour { pub approach: Vec<Stop>, pub inside: Vec<Stop>, pub finale: Vec<Stop>, #[serde(skip_serializing_if = "Option::is_none")] pub leave: Option<String> } // leave: the terrace from which the tour flies off, instead of going back down
+pub struct Tour { pub approach: Vec<Stop>, pub inside: Vec<Stop>, pub finale: Vec<Stop>, #[serde(skip_serializing_if = "Option::is_none")] pub leave: Option<String>, #[serde(skip_serializing_if = "Vec::is_empty")] pub skip: Vec<String> } // skip: rooms the tour leaves out, in a home too large to show them all; leave: the terrace from which the tour flies off, instead of going back down
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -299,6 +299,7 @@ impl Design {
     /// Floor height of a room: its container's finished floor, or for outdoor rooms the deck under it, else the ground.
     pub fn room_floor(&self, r: &Room) -> f32 {
         if r.outdoor { let (cx, cz) = ((r.rect[0] + r.rect[2]) / 2.0, (r.rect[1] + r.rect[3]) / 2.0); let base = self.container(&r.c).map_or(0.0, |c| c.y);
+            if r.kind == "roofdeck" && let Some(k) = self.decks.iter().find(|d| d.on_roof && (d.y - base).abs() < 1.0 && cx >= d.rect[0] && cx <= d.rect[2] && cz >= d.rect[1] && cz <= d.rect[3]) { return k.y; } // a terrace on the roof below, level with its own storey; more of them may lie over it
             return self.decks.iter().filter(|d| cx >= d.rect[0] && cx <= d.rect[2] && cz >= d.rect[1] && cz <= d.rect[3] && (d.y - base).abs() < 1.6 || (d.on_roof && cx >= d.rect[0] && cx <= d.rect[2] && cz >= d.rect[1] && cz <= d.rect[3] && r.kind == "roofdeck")).map(|d| d.y).fold(None, |a: Option<f32>, y| Some(a.map_or(y, |v| v.max(y)))).unwrap_or(0.0); }
         self.container(&r.c).map_or(0.0, |c| c.floor())
     }

@@ -1,6 +1,6 @@
 # The building plans: where their numbers come from
 
-The button "Building plans" on a home's page opens a set of sheets: cover, floor plans and everything about the inside (A), footings (F), cutting (C), steel (S), wiring (E), plumbing (P). They are made anew from the design each time; nothing is drawn by hand. This page says how the A, cutting, steel and footing sheets are worked out, what is assumed, and which sources were read.
+The button "Building plans" on a home's page opens a set of sheets: cover, floor plans and everything about the inside (A), footings (F), cutting (C), steel (S), wiring (E), plumbing (P). A home of more than twelve containers (the Christmas tree) gets only the cover, a key to the boxes and the sheets about the plan and the inside: the sums behind the others are made for houses. They are made anew from the design each time; nothing is drawn by hand. This page says how the A, cutting, steel and footing sheets are worked out, what is assumed, and which sources were read.
 
 **They are not a structural design.** Every section and every footing is a starting size for the engineer. Wind, earthquake, uplift and welds are not worked out at all. The warning at the foot of every sheet says so.
 

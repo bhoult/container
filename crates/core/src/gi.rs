@@ -30,7 +30,7 @@ pub const LUMA: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
 
 /// A window or outside doorway. Skylight gets in only here, so rays are aimed at them on purpose; `n` points out.
 struct Portal { o: Vec3, u: Vec3, v: Vec3, n: Vec3, area: f32, mid: Vec3 }
-const MAXP: usize = 32;
+const MAXP: usize = 64;
 /// The brightest spots of a room at night are the surfaces right beside its lamps: small, so that plain rays find them by luck only. Rays are aimed at balls around the lamps too.
 struct Hot { n: usize, dir: [Vec3; 8], cos: [f32; 8], w: [f32; 8] }
 impl Hot {
@@ -56,7 +56,7 @@ struct Light { p: Vec3, dir: Vec3, i: Vec3, cone: f32, fire: bool, r: f32, stop:
 pub struct TriData { pub n: Vec3, pub albedo: Vec3, pub chart: i32 }
 /// The lightmap of a first, coarse pass. In the second pass a ray that lands on a wall reads the light there instead of wandering on: far less noise and shorter paths.
 pub struct Known { pub tex: Vec<f32>, pub w: usize, pub charts: Vec<Chart> }
-pub struct Scene { pub known: Option<Known>, pub bvh: Bvh, pub tris: Vec<TriData>, pub geo: Vec<[Vec3; 3]>, lights: Vec<Light>, portals: Vec<Portal>, pub arch: usize }
+pub struct Scene { slab: Option<[f32; 4]>, pub known: Option<Known>, pub bvh: Bvh, pub tris: Vec<TriData>, pub geo: Vec<[Vec3; 3]>, lights: Vec<Light>, portals: Vec<Portal>, pub arch: usize }
 
 /// A coarse coloured model, from the .prx files the packer writes: vertices, triangles, their colour and kind, and (newer files) the name of each one's material.
 pub struct Proxy { pub v: Vec<Vec3>, pub t: Vec<[u32; 3]>, pub c: Vec<[u8; 4]>, pub names: Vec<String>, pub mat: Vec<u8> }
@@ -83,7 +83,7 @@ impl Scene {
         }
         let lights = h.lamps.iter().map(|l| { let c = kelvin(l.k); let half = l.cone.to_radians(); let solid = if l.cone > 0.0 { 2.0 * PI * (1.0 - half.cos()) * 1.25 } else { 4.0 * PI }; Light { p: l.p.into(), dir: Vec3::from(l.dir), i: c * l.lm * LUX / solid, cone: half, fire: l.fire, r: if l.fire { 0.16 } else { 0.05 }, stop: if l.fire { 0.4 } else { 0.1 } } }).collect();
         let portals = h.panes.iter().take(MAXP).filter_map(|p| { let (a, b) = (Vec3::from(p.a), Vec3::from(p.b)); let v = Vec3::Y * (b.y - a.y); let u = b - a - v; let area = u.length() * v.length(); (area > 1e-3).then(|| Portal { o: a, u, v, n: p.n.into(), area, mid: (a + b) / 2.0 }) }).collect();
-        Scene { known: None, bvh: Bvh::build(&geo), tris, geo, lights, portals, arch }
+        Scene { slab: h.design.foundation.as_ref().map(|f| f.rect), known: None, bvh: Bvh::build(&geo), tris, geo, lights, portals, arch }
     }
     fn seen(&self, t: &TriData, p: Vec3) -> Option<&[f32]> { let k = self.known.as_ref()?; let c = k.charts.get(usize::try_from(t.chart).ok()?)?; let q = c.uv_of(p); let a = c.atlas(q.x, q.y); let i = (a.y as usize * k.w + a.x as usize) * TEXEL; k.tex.get(i..i + TEXEL) }
     /// Unshadowed irradiance of a light at a point; None below the horizon.
@@ -148,7 +148,7 @@ impl Scene {
     /// Irradiance at a lightmap texel (chart coordinates of its centre), and how unsure its sky, lamp and fire parts are (variance).
     pub fn texel(&self, c: &Chart, u: f32, v: f32, spp: u32, seed: u64) -> ([f32; TEXEL], [f32; 3]) {
         let mut rng = Rng::new(seed + 1); let n = c.n(); let mut half = [Acc::default(); 2]; let mut back = 0; let r: [f32; 10] = std::array::from_fn(|_| rng.f()); let g = |i: u32, k: usize, a: f32| (r[k] + i as f32 * a).fract();
-        let at = |i: u32| { let (x, y) = (u + (g(i, 5, 0.618_034) - 0.5) * c.texel, v + (g(i, 6, 0.754_877_7) - 0.5) * c.texel); (if c.covers(x, y, -0.004) { c.at(x, y) } else { sample_point(c, u, v) }) + n * 0.003 };
+        let at = |i: u32| { let (x, y) = (u + (g(i, 5, 0.618_034) - 0.5) * c.texel, v + (g(i, 6, 0.754_877_7) - 0.5) * c.texel); (if c.covers(x, y, -0.004) { c.at(x, y) } else { sample_point(c, u, v) }) + n * 0.003 + Vec3::Y * slab_lift(self.slab, c, u, v) };
         for i in 0..spp {
             let p = at(i); let h = &mut half[(i & 1) as usize]; let aim = if c.outside { None } else { self.aim(p, Some(n)) }; let hot = if c.outside { None } else { self.hot(p, Some(n)) }; let d = cosine(n, g(i, 0, 0.754_877_7), g(i, 1, 0.569_840_3)); h.add(&self.trace(p, d, (d.dot(n) / PI).max(1e-6), aim, hot.as_ref(), &mut rng, &mut back)); if let Some(b) = &hot { self.beside(b, p, [g(i, 7, 0.819_172_5), g(i, 8, 0.671_043_6), g(i, 9, 0.549_700_5)], |d| d.dot(n) / PI, &mut rng, h); }
             if let Some(m) = &aim { self.window(m, Vec3::ONE, [g(i, 2, 0.819_172_5), g(i, 3, 0.671_043_6), g(i, 4, 0.549_700_5)], |d| d.dot(n) / PI, &mut rng, h); }
@@ -175,6 +175,8 @@ pub struct Texels { pub at: Vec<u32>, pub chart: Vec<u32> } // atlas index and c
 pub fn texels(h: &House) -> Texels { let mut t = Texels { at: vec![], chart: vec![] }; for (ci, c) in h.b.charts.iter().enumerate() { for y in 0..c.th { for x in 0..c.tw { let (u, v) = chart_pos(c, x, y); if c.covers(u, v, c.texel * 0.75) { t.at.push((c.ay + y) * h.atlas.0 + c.ax + x); t.chart.push(ci as u32); } } } } t }
 pub fn chart_pos(c: &Chart, x: u32, y: u32) -> (f32, f32) { let e = 0.004; ((x as f32 / (c.tw - 1) as f32 * c.w).clamp(e, (c.w - e).max(e)), (y as f32 / (c.th - 1) as f32 * c.h).clamp(e, (c.h - e).max(e))) }
 /// The sample point: pulled inside the nearest existing cell, so that edge texels do not start inside a wall.
+/// The ground's light map goes on under a slab, but snow lies on top of the slab: there the light is taken on its surface.
+fn slab_lift(slab: Option<[f32; 4]>, c: &Chart, u: f32, v: f32) -> f32 { let Some(r) = slab else { return 0.0 }; if c.o.y != 0.0 || c.n().y < 0.9 { return 0.0; } let p = c.at(u, v); if p.x > r[0] && p.x < r[2] && p.z > r[1] && p.z < r[3] { crate::spec::SLAB } else { 0.0 } }
 pub fn sample_point(c: &Chart, u: f32, v: f32) -> Vec3 { let e = 0.006; let inside = |x: f32, a: f32, b: f32| if b - a < 2.0 * e { (a + b) / 2.0 } else { x.clamp(a + e, b - e) }; let best = c.cells.iter().map(|q| (inside(u, q[0], q[2]), inside(v, q[1], q[3]))).min_by(|a, b| ((a.0 - u).powi(2) + (a.1 - v).powi(2)).total_cmp(&((b.0 - u).powi(2) + (b.1 - v).powi(2)))); let (u, v) = best.unwrap_or((u, v)); c.at(u, v) }
 pub fn probes(h: &House) -> Vec<Vec3> { let mut v = vec![]; for r in &h.rooms { let (lo, hi) = (Vec3::from(r.lo) + 0.06, Vec3::from(r.hi) - 0.06); for z in 0..r.grid[2] { for y in 0..r.grid[1] { for x in 0..r.grid[0] { let t = Vec3::new(x as f32 / (r.grid[0] - 1) as f32, y as f32 / (r.grid[1] - 1) as f32, z as f32 / (r.grid[2] - 1) as f32); v.push(lo + (hi - lo) * t); } } } } v }
 
@@ -290,7 +292,7 @@ impl Relight {
     /// `nl` rays from every patch and `np` from every probe find what throws the sun's light there.
     pub fn with_links(h: &House, scene: Scene, baked: Baked, nl: usize, np: usize) -> Relight {
         let (mut patches, mut pos, mut nrm, mut alb, mut ok) = (vec![], vec![], vec![], vec![], vec![]); let mut recv = vec![];
-        for (i, c) in h.b.charts.iter().enumerate() { let base = pos.len() as u32; let s = if c.outside { 0.6 } else { 0.28 }; let (nx, ny) = (((c.w / s).ceil() as u32).max(1), ((c.h / s).ceil() as u32).max(1)); for y in 0..ny { for x in 0..nx { let (u, v) = ((x as f32 + 0.5) / nx as f32 * c.w, (y as f32 + 0.5) / ny as f32 * c.h); let good = c.covers(u, v, s * 0.5); if good { recv.push(pos.len() as u32); } pos.push(sample_point(c, u, v) + c.n() * 0.004); nrm.push(c.n()); alb.push(c.albedo); ok.push(good); } } patches.push(Patch { chart: i as u32, base, nx, ny, pad: vec![] }); }
+        for (i, c) in h.b.charts.iter().enumerate() { let base = pos.len() as u32; let s = if c.outside { 0.6 } else { 0.28 }; let (nx, ny) = (((c.w / s).ceil() as u32).max(1), ((c.h / s).ceil() as u32).max(1)); for y in 0..ny { for x in 0..nx { let (u, v) = ((x as f32 + 0.5) / nx as f32 * c.w, (y as f32 + 0.5) / ny as f32 * c.h); let good = c.covers(u, v, s * 0.5); if good { recv.push(pos.len() as u32); } pos.push(sample_point(c, u, v) + c.n() * 0.004 + Vec3::Y * slab_lift(scene.slab, c, u, v)); nrm.push(c.n()); alb.push(c.albedo); ok.push(good); } } patches.push(Patch { chart: i as u32, base, nx, ny, pad: vec![] }); }
         go_on(h, &scene.bvh, &mut patches);
         let tris0 = pos.len() as u32; for (t, g) in scene.tris.iter().zip(&scene.geo) { pos.push((g[0] + g[1] + g[2]) / 3.0 + t.n * 0.004); nrm.push(t.n); alb.push(t.albedo); ok.push(t.chart < 0); }
         let mut rl = Relight { finer: None, joined: groups(h).0, nl, np, scene, baked, patches, pos, nrm, alb, ok, recv, links: vec![], probe_links: vec![], probe_dirs: vec![], open: [[0.0; 6]; 6], map: vec![0; (h.atlas.0 * h.atlas.1 * 4) as usize], fire_map: vec![0; (h.atlas.0 * h.atlas.1 * 4) as usize], vol: vec![], room_lamps: vec![], room_fire: vec![], room_day: vec![], tris0 };

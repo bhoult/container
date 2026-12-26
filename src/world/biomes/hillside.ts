@@ -24,12 +24,12 @@ const closed = (x: number, z: number, p: Place) => wood(x, z) * (1 - cane(x, z, 
 const CANE: [number, number] = [90, 2], cane = (x: number, z: number, g = 1) => smooth(1.08, 0.9, Math.hypot((x - CANE[0]) / 9.5, (z - CANE[1]) / 5.5) / g + 0.16 * noise(x / 3.4, z / 3.4));
 /** The opening view, from the brow in front of the home's right corner: as near as the whole home fits, set a little to the right so that the slope and the wood have the rest. */
 function fromTheBrow(lo: ArrayLike<number>, hi: ArrayLike<number>) {
-  const V = Math.tan(26 * Math.PI / 180), H = V * 1.5, part = (k: number) => Math.atan(k * H); let eye: [number, number, number] = [0, 0, 0], yaw = 0, pitch = 0;
-  for (let d = 8.5; d <= 24; d += 0.5) {
+  const V = Math.tan(26 * Math.PI / 180), H = V * 1.5, part = (k: number) => Math.atan(k * H); const high = hi[1] > 15; let eye: [number, number, number] = [0, 0, 0], yaw = 0, pitch = 0, off = 10;
+  for (let d = 8.5; d <= (high ? 48 : 24); d += 0.5) { if (high) off = d; /* how far the view is kept free of trees */
     eye = [hi[0] + d * 0.62, 2.4 + (hi[1] - 2.9) * 0.16, hi[2] + d * 0.78]; const a = [[lo[0], lo[2]], [lo[0], hi[2]], [hi[0], lo[2]], [hi[0], hi[2]]].map(([x, z]) => Math.atan2(x - eye[0], eye[2] - z)), l = Math.min(...a), r = Math.max(...a);
     yaw = Math.max(r - part(0.86), (l + r) / 2 - part(0.2)); const down = Math.atan((hi[1] - eye[1]) / d) - Math.atan(0.84 * V), up = Math.atan((-0.5 - eye[1]) / d) + Math.atan(0.96 * V); /* the pitch that shows the roof, and the one that shows the piers */ pitch = Math.max(Math.min(-0.05, up), down); if (l - yaw > -part(0.93) && down <= up) break;
   }
-  return { eye, look: [eye[0] + Math.sin(yaw) * 10, eye[1] + Math.tan(pitch) * 10, eye[2] - Math.cos(yaw) * 10] as [number, number, number], fov: 52 };
+  return { eye, look: [eye[0] + Math.sin(yaw) * off, eye[1] + Math.tan(pitch) * off, eye[2] - Math.cos(yaw) * off] as [number, number, number], fov: 52 };
 }
 
 /** Along the pasture's side of the track. */ const FENCE: [number, number][] = [[196, -274], [181, -222], [166.5, -173], [152.5, -135], [131.5, -101.5], [119, -86], [106, -65], [96, -46], [101, -26], [106, -4]];

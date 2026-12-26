@@ -4,7 +4,7 @@ Walk through homes built from shipping containers, in the browser, in real time:
 
 ![The Family House, four 40 ft containers in a pine forest](docs/container.jpg)
 
-There are 38 homes made of one to five containers, 20 ft and 40 ft: from a cabin for a weekend to a ranch with four bedrooms, and among them two containers with a glass living room under one roof, a black barn, a house on stilts, a tower with a room of glass on top, two homes on one porch, a plain house of three boxes for people who want to build it themselves, and a wizard's tower of containers standing on end. Pick one from the gallery and the picture turns into a flight around and through it. Every home is furnished, with a kitchen, a bathroom, places to sleep, a laundry, and heating by stove or fireplace where the plan has one.
+There are 39 homes. 38 of them are made of one to five containers, 20 ft and 40 ft: from a cabin for a weekend to a ranch with four bedrooms, and among them two containers with a glass living room under one roof, a black barn, a house on stilts, a tower with a room of glass on top, two homes on one porch, a plain house of three boxes for people who want to build it themselves, and a wizard's tower of containers standing on end. The last one is for Christmas: a tree of exactly forty containers with a star on top, Santa's workshop in its lowest bough and presents underneath (`docs/TREE.md`). Pick one from the gallery and the picture turns into a flight around and through it. Every home is furnished, with a kitchen, a bathroom, places to sleep, a laundry, and heating by stove or fireplace where the plan has one.
 
 ## Start it on your own computer
 

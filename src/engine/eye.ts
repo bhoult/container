@@ -15,7 +15,7 @@ const list = (m: THREE.Matrix3) => m.elements.map(v => v.toFixed(6)).join(', ');
 export const BALANCE = /* glsl */`const mat3 CONE = mat3( ${list(M)} ), RGB = mat3( ${list(Mi)} );
     vec3 balance( vec3 c, vec3 w ) { vec3 one = CONE * vec3( 1.0 ), k = one / ( CONE * w ); return RGB * ( k * ( CONE * c ) ) / dot( RGB * ( k * one ), vec3( 0.2126, 0.7152, 0.0722 ) ); }`;
 /** So many rooms can be told apart in the picture. */
-export const ROOMS = 24;
+export const ROOMS = 32;
 /** Light on things in the open at a clear noon (sky and sun together). */
 const NOON = 3.4;
 /** Mean light in a room with good windows at that hour. */
