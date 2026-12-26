@@ -34,8 +34,8 @@ export class Way {
 const N: Record<string, [number, number]> = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
 /** Where a home's tour flies past, by home and place: no tall plant is set within 1.6 m of these points (x, z). Found by tools/sweep.mjs ("tour close to ..."), to be repeated when a tour or the planting changes. */
 export const FLOWN: Record<string, Record<string, [number, number][]>> = {
-  'c3-20-court': { creek: [[11.4, 9.1]] }, 'c3-40-bridge': { forest: [[-4.0, -13.6]] }, 'c5-court': { creek: [[-4.4, 22.4], [-9.5, 20.0]] }, 'c1-40-gallery': { creek: [[15.9, 2.6]] }, 'c3-40-pinwheel': { ozark: [[3.7, -9.3]], buffalo: [[-10.1, -6.7]] }, 'c4-20-hamlet': { creek: [[15.9, 2.6], [11.5, -14.3]], ozark: [[-1.4, 9.2]] }, 'c4-40-barn': { desert: [[15.7, 10.5]] },
-  'c1-40-pause': { redrock: [[4.7, 6.9]] }, 'c5-40-20-tower': { redrock: [[16.5, 19.5]] }, 'c5-20-retreat': { redrock: [[2.8, -17.5]], creek: [[16.6, -11.5], [0.2, -16.7], [11.6, -15.8], [4.2, -19.9], [23.0, -7.7], [5.2, -10.3]], lake: [[0.2, -16], [5.8, -10.7], [0.8, -18.1]], forest: [[0.1, -15.7], [-2.4, -15.2]] },
+  'c3-20-court': { creek: [[11.4, 9.1]] }, 'c3-40-bridge': { forest: [[-4.0, -13.6]], hillside: [[7.8, -16.8], [18.3, 3.0], [16.2, 6.5]] }, 'c3-40-20-stilts': { hillside: [[16.2, 6.5]] }, 'c5-court': { hillside: [[-19.7, -4.4]], creek: [[-4.4, 22.4], [-9.5, 20.0]] }, 'c1-40-gallery': { creek: [[15.9, 2.6]] }, 'c3-40-pinwheel': { ozark: [[3.7, -9.3]], buffalo: [[-10.1, -6.7]] }, 'c4-20-hamlet': { creek: [[15.9, 2.6], [11.5, -14.3]], ozark: [[-1.4, 9.2]] }, 'c4-40-barn': { desert: [[15.7, 10.5]] },
+  'c1-40-pause': { redrock: [[4.7, 6.9]] }, 'c5-40-20-tower': { redrock: [[16.5, 19.5]] }, 'c5-20-retreat': { redrock: [[2.8, -17.5]], hillside: [[0.2, -19.2], [24.9, 6.7]], creek: [[16.6, -11.5], [0.2, -16.7], [11.6, -15.8], [4.2, -19.9], [23.0, -7.7], [5.2, -10.3]], lake: [[0.2, -16], [5.8, -10.7], [0.8, -18.1]], forest: [[0.1, -15.7], [-2.4, -15.2]] },
 };
 /** What stands on the plot. Without a home: one 40 ft container's worth of space. */
 export class Plot {

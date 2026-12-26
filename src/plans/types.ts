@@ -9,9 +9,9 @@ export interface PlanUi { extras: { get(): Extras }; nowSetting(): Setting }
 export interface PlanCtx {
   d: Design; models: Models; L: Level[]; s: Summary; ui: PlanUi;
   /** The cut list as the model itself is made (crates/core/src/plan.rs), put there by index.ts before any sheet is drawn. */ core: Core;
-  /** Height of the natural land against the house's level ground, metres, where the place has a measured slope; x and z of the design. */ ground?: (x: number, z: number) => number;
+  /** Height of the natural land against the house's level ground, metres, where the place has a measured slope (Hillside); x and z of the design. */ ground?: (x: number, z: number) => number;
   /** The four sides from outside, when the home stands on view. */ sides?: View[];
-  /** The last power pole, with the transformer: x and z of the design, only where the place has one. */ pole?: [number, number];
+  /** The last power pole, with the transformer: x and z of the design, only where the place has one (Hillside). */ pole?: [number, number];
 }
 export interface Sheet { no: string /* G0, A1, F1, C1, S1, E1, P1 ... */; title: string; scale?: string; /** upright paper */ up?: boolean; body: Node; /** one or two sentences under the drawing; the warning is added to every sheet */ foot: string }
 

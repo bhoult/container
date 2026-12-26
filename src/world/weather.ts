@@ -12,7 +12,7 @@ import { GlassWeather } from './weather-glass';
 import { Shelter, WX_LAYER } from './weather-shelter';
 import { DEPTH, SnowLayer } from './weather-snow';
 
-const AROUND: Record<Biome, [number, number]> = { forest: [0.55, 0.16], creek: [0.42, 0.22], lake: [0.16, 0.35], meadow: [0.14, 0.35], desert: [0.06, 0.6], ozark: [0.5, 0.2], buffalo: [0.4, 0.22], aspen: [0.3, 0.25], redrock: [0.12, 0.45] };
+const AROUND: Record<Biome, [number, number]> = { forest: [0.55, 0.16], creek: [0.42, 0.22], lake: [0.16, 0.35], meadow: [0.14, 0.35], desert: [0.06, 0.6], ozark: [0.5, 0.2], buffalo: [0.4, 0.22], aspen: [0.3, 0.25], redrock: [0.12, 0.45], hillside: [0.4, 0.22] };
 const LUX = 1 / 15000; // light units per lux, as in crates/core/src/gi.rs
 export class Precipitation implements PrecipitationLike {
   shelter: Shelter; /** the cars' place (extras/parking.ts) has a snow layer of its own, so that the home's keeps its fineness */ private parkEye: Shelter; private parkSnow: SnowLayer; private parked = 0; private parkHome: Home | null = null; fall = new Falling(); glass: GlassWeather; snow: SnowLayer; private home: Home | null = null; private panes: { p: THREE.Vector3; n: THREE.Vector3; area: number; room: number }[] = []; private outs: { p: THREE.Vector3; c: THREE.Color }[] = []; private pits: THREE.Vector3[] = []; private t = 0; private lampAge = 0;

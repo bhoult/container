@@ -4,7 +4,7 @@ import { BIOMES, HOURS, PARKING, XMAS, type Biome, type Hour, type ParkingKind, 
 import { h, icon, radios, svg } from './dom';
 import type { Setting } from './summary';
 
-export const PLACE: Record<string, string> = { forest: 'Pine forest', desert: 'Desert', creek: 'Mountain creek', meadow: 'Meadow', lake: 'Lake', ozark: 'Arkansas Ozarks', buffalo: 'Arkansas river bluff', aspen: 'Colorado aspens', redrock: 'Colorado red rocks' };
+export const PLACE: Record<string, string> = { forest: 'Pine forest', desert: 'Desert', creek: 'Mountain creek', meadow: 'Meadow', lake: 'Lake', ozark: 'Arkansas Ozarks', buffalo: 'Arkansas river bluff', aspen: 'Colorado aspens', redrock: 'Colorado red rocks', hillside: 'Hillside' };
 export const LIGHTS: Record<Xmas, string> = { off: 'None', warm: 'Warm white', colour: 'Coloured' }, CARS: Record<ParkingKind, string> = { none: 'As designed', pad: 'Gravel place', carport: 'Carport', garage: 'Garage' };
 export const HOUR: Record<string, string> = { morning: 'Morning', noon: 'Midday', golden: 'Evening', dusk: 'Dusk', night: 'Night' };
 const lc = (s: string) => s.toLowerCase();

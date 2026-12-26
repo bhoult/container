@@ -55,7 +55,7 @@ export interface Group { id: string; label: string; lines: Line[]; low: number; 
 export interface Lot { gravel: number; roof: number; posts: number; slab: number }
 export interface Options { region?: Region; parking?: ParkingKind; xmas?: Xmas; /** the landscape: a slope costs more */ place?: string; lot?: Lot | null }
 /** Landscapes where the house stands on a slope. */
-export const SLOPES: string[] = [];
+export const SLOPES = ['hillside'];
 export interface Estimate { region: Region; /** m² */ area: number; groups: Group[]; low: number; high: number; perFt2: [number, number]; self: { low: number; high: number; jobs: string }; /** parking, lights and a slope, as chosen: on top of the home */ extras: Line[]; /** what one could leave out, or add: the label says which. With the contractor's share and the reserve */ choices: Line[]; /** the home and the extras */ all: [number, number]; outside: (Line & { own?: boolean })[]; /** what the inside is made of, as counted for the lines above: m², m, pieces */ counts: Counts }
 /** `goods`: insulation, m² times inches. `finish` = every floor, wall and ceiling finish by its texture set, `wet` in a bathroom. */
 export interface Counts { goods: Goods; lined: number; lids: number; parts: number; swing: number; glide: number; finish: { on: 'floor' | 'wall' | 'ceiling'; set: string; wet: boolean; m2: number }[] }

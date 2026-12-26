@@ -26,7 +26,7 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 - **On paper**: "Print the plans" under About this home gives a page of facts, questions for a builder, every floor and the four sides at a true scale (or a PDF, from the browser's print dialog).
 - **Building plans** (under About this home): where every footing stands and what it carries, how to mark and cut each box, the steel to buy and to cut to length, wiring and plumbing, the order of work and what is dangerous about it. They are drawn from the same model you walk through. `docs/PLANS.md` says how the sizes were found and what was left out.
 - **What it might cost**: an estimate from quantities measured in the model, for several regions, with what you could do yourself, printable for a talk with a builder. `docs/COSTS.md` has every price and where it comes from.
-- **Place**: pine forest, mountain creek, desert, meadow, lake, the Arkansas Ozarks, a river bluff in Arkansas, Colorado aspens and Colorado red rocks.
+- **Place**: pine forest, mountain creek, desert, meadow, lake, the Arkansas Ozarks, a river bluff in Arkansas, Colorado aspens, Colorado red rocks, and Hillside, a clearing on a wooded slope.
 - **Parking and Christmas lights**: a gravel place, a carport or a garage made from a container; lights in warm white or colours.
 - **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.
 - **Colours and materials**: repaint the steel outside, change cladding, walls, floors, kitchen and textiles while you walk through a home. Your choice is remembered for each home and travels in the link.
@@ -77,7 +77,7 @@ The homes follow real container sizes, and stairs, doors, passages and closets w
 
 After changing a home, `npm start` calculates its light again; that takes from one to about ten minutes for each home (`BAKE_SPP=64 npm start` is quicker and grainier, for trying things out). `cargo run --release -p bake -- --check` tells whether the plan holds together.
 
-`public/assets` (models, textures, light, gallery pictures, about 670 MB) is not in git but in the release `assets-3` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
+`public/assets` (models, textures, light, gallery pictures, about 670 MB) is not in git but in the release `assets-4` of this repository; `tools/get-assets.sh` fetches it. After changing a home, a model or a texture, store a new version (the script says how): making everything again takes hours and needs Blender 5.3.
 
 Building needs Linux with systemd, Node 24, Rust 1.90 with the `wasm32-unknown-unknown` target, and wasm-bindgen 0.2.130 in `~/.local/opt/wasm-bindgen`.
 

@@ -153,7 +153,7 @@ The areas of the inside (foam, lining, ceilings, inside walls, finishes by kind,
 
 The totals move by −3.1 to +3.5 %. The prices for a pound and a pier were chosen inside the ranges of the sources, and at their low end because the smallest homes leave no room: the Hatch stands at 1.30 times the maker's list, which is the limit of `tools/costs.mts`. That limit was not moved then; the insulation below moved it. At $10 a pound and $480 a pier the Hatch would be over it.
 
-The extras that use the same prices moved with them: the garage −3.6 % ($64,600 to $97,000 at the Three-Box), the carport −4 to −5 % ($11,500 to $18,000).
+The extras that use the same prices moved with them: the garage −3.6 % ($64,600 to $97,000 at the Three-Box), the carport −4 to −5 % ($11,500 to $18,000). What a slope adds follows the foundation of each home. On Hillside the Three-Box came to $404,900 to $604,500 (before: $400,300 to $597,600), the Nook to $168,600 to $253,350 ($171,600 to $257,550), the Ranch to $745,800 to $1,111,700 ($746,600 to $1,112,800).
 
 ### Insulation up to the energy code
 Until 25 December 2026 the estimate had 2 in of foam in walls and floor and 3 in under the roof: too little under the code of 2021, in the floor by far. Now it counts what the building plans draw, with the same functions (`src/plans/warm.ts`): the skin of the heated boxes is measured from the design, and each region gets the build-up of its climate zone.
@@ -211,7 +211,7 @@ Until 25 December 2026 the estimate had 2 in of foam in walls and floor and 3 in
 | c5-40-ranch | 665 to 950 | 691 to 987 | +3.9 % | 25,907 | 117 % | 101 % | 84 % |
 | c5-court | 533 to 765 | 555 to 797 | +4.2 % | 22,161 | 114 % | 103 % | 79 % |
 
-Thousands of dollars, average US.
+Thousands of dollars, average US. On Hillside the Three-Box came to $422,600 to $631,200 then.
 
 ### Heat in every bedroom
 The code wants every bedroom to reach 68 °F with its door shut. The heat pump therefore has one indoor unit in the living space and one in each bedroom; a house under 400 ft² has one for all. Before, it was one for every 370 ft². The wiring sheets place the same number (`heatZones` in `src/plans/quick.ts`). The Three-Box went from two units to four, 377 to 540 before, 380 to 544 after it.
@@ -267,7 +267,7 @@ Not in the estimate: the longer chimney of sheet "Chimney" with its braces, stee
 | c5-40-ranch | 694 to 991 | 700 to 1001 | +0.9 % |
 | c5-court | 558 to 802 | 554 to 797 | -0.7 % |
 
-Thousands of dollars, average US, both columns with the same designs.
+Thousands of dollars, average US, both columns with the same designs. On Hillside the Three-Box now comes to $426,100 to $636,600.
 
 ### Against the old guesses
 The old `cost` in the design files was a guess per home. The new middle is higher for all of them, by 26 to 83 %. The largest jumps, 73 to 83 %: the Nook, the Court of three boxes, the Hatch, the Gallery and the Retreat. The smallest, 26 to 33 %: the five-box Court, the Crossing, the Cantilever and the Tee. Every home now carries site set-up, a contractor's share and a reserve, together 31 to 33 % on the work; whether the old guesses held them was never written down. The rest are quantities nobody had counted: metal roofs far larger than the house (Dogtrot, Barn), solar and battery on 159 ft² (Nook), 823 ft² of glass, most of it round the three-storey stair hall (Lighthouse), three bathrooms, a sauna and 872 ft² of decks (Retreat).

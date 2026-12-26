@@ -14,7 +14,7 @@ export function skyName(s: State) { if (s.weather !== 'sun') return s.hour === '
 export const FADE = 2.5;
 
 /** Ground mist by place: strength per metre and depth in metres on a clear morning. */
-const MIST: Record<Biome, [number, number]> = { forest: [0.009, 9], creek: [0.006, 6], lake: [0.006, 4], meadow: [0.004, 3], desert: [0, 5], ozark: [0.0025, 9], buffalo: [0.004, 5], aspen: [0.003, 4], redrock: [0.001, 5] };
+const MIST: Record<Biome, [number, number]> = { forest: [0.009, 9], creek: [0.006, 6], lake: [0.006, 4], meadow: [0.004, 3], desert: [0, 5], ozark: [0.0025, 9], buffalo: [0.004, 5], aspen: [0.003, 4], redrock: [0.001, 5], hillside: [0.0022, 5] };
 const HOUR_MIST: Record<Hour, number> = { morning: 0.5, noon: 0, golden: 0.3, dusk: 0.45, night: 0.35 };
 interface Aim { snow: number; wet: number; rain: number; snowfall: number; wind: number; night: number; lamps: number; fire: number; az: number; el: number; sun: THREE.Color; sky: THREE.Color[]; clear: number[]; mist: number; depth: number; share: number; glow: number }
 /** The air of a setting: extinction of clear air per metre (red, green, blue: blue goes first, so distance turns blue) and the mist. */

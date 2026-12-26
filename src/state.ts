@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import type { Home } from './house/home';
 import type { SkyLight } from './world/sky';
 
-export type Biome = 'forest' | 'desert' | 'creek' | 'meadow' | 'lake' | 'ozark' | 'buffalo' | 'aspen' | 'redrock';
+export type Biome = 'forest' | 'desert' | 'creek' | 'meadow' | 'lake' | 'ozark' | 'buffalo' | 'aspen' | 'redrock' | 'hillside';
 export type Season = 'summer' | 'winter';
 export type Weather = 'sun' | 'cloud' | 'rain'; // rain falls as snow in winter
 export type Hour = 'morning' | 'noon' | 'golden' | 'dusk' | 'night';
@@ -12,7 +12,7 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 /** Strings of lights outside: none, warm white, or coloured. */ export type Xmas = 'off' | 'warm' | 'colour';
 /** Where the cars stand: as the design has it, a gravel place, under a roof on posts, or in a closed bay between two 20 ft containers. */ export type ParkingKind = 'none' | 'pad' | 'carport' | 'garage';
 export const XMAS: Xmas[] = ['off', 'warm', 'colour'], PARKING: ParkingKind[] = ['none', 'pad', 'carport', 'garage'];
-/** The same list for the tools: tools/places.mjs. */ export const BIOMES: Biome[] = ['forest', 'desert', 'creek', 'meadow', 'lake', 'ozark', 'buffalo', 'aspen', 'redrock'];
+/** The same list for the tools: tools/places.mjs. */ export const BIOMES: Biome[] = ['forest', 'desert', 'creek', 'meadow', 'lake', 'ozark', 'buffalo', 'aspen', 'redrock', 'hillside'];
 export const HOURS: Hour[] = ['morning', 'noon', 'golden', 'dusk', 'night'];
 /** What an address may say. It can come from anywhere, so nothing else is taken from it. */
 const KNOWN: Record<string, readonly string[]> = { biome: BIOMES, season: ['summer', 'winter'], weather: ['sun', 'cloud', 'rain'], hour: HOURS, mode: ['tour', 'walk', 'orbit', 'fly'], lamps: ['auto', 'on', 'off'], fire: ['auto', 'on', 'off'], quality: ['auto', 'low', 'medium', 'high', 'ultra'], xmas: XMAS, parking: PARKING };

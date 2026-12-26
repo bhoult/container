@@ -21,7 +21,7 @@
   "c3-40-20-easy": "lake summer sun morning",
   "c3-40-20-stilts": "ozark summer sun golden",
   "c3-40-20-zigzag": "lake winter sun morning",
-  "c3-40-simple": "ozark summer sun morning", "c3-40-bridge": "buffalo winter sun noon",
+  "c3-40-simple": "hillside summer sun morning", "c3-40-bridge": "buffalo winter sun noon",
   "c3-40-pinwheel": "aspen winter sun golden",
   "c3-40-tee": "meadow winter sun golden",
   "c4-20-cube": "meadow summer sun golden",
@@ -57,6 +57,8 @@
   "aspen-summer": "sun morning",
   "aspen-winter": "sun golden",
   "redrock-summer": "sun golden",
-  "redrock-winter": "sun morning"
+  "redrock-winter": "sun morning",
+  "hillside-summer": "sun morning",
+  "hillside-winter": "sun noon"
  }
 }
