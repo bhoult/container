@@ -42,6 +42,8 @@ export class App {
     this.warmup?.stop(); const w = this.waiting; if (w && !snap && !change.eye) { Object.assign(w.change, change); return w.run; } // quick clicks: what has not begun yet goes straight to the last wish
     const job = { change: { ...change }, run: null as unknown as Promise<void> }; job.run = this.busy.then(() => { if (this.waiting === job) this.waiting = null; return this.apply(job.change, snap); }).finally(() => this.release()); this.waiting = snap || change.eye ? null : job; this.busy = job.run.catch(e => { console.error(e); }); return job.run;
   }
+  /** While the slider for the ambient light moves: at once, without the work of a change. */
+  dim(stops: number) { this.state.ambient = stops; this.air.ambient(stops); }
   private waiting: { change: Partial<State> & Pin; run: Promise<void> } | null = null;
   /** This will probably be opened next: it is loaded quietly while the gallery shows. */
   expect(w: Wish) { this.warmup?.expect(w); }
@@ -79,7 +81,8 @@ export class App {
     else if (newWorld && (s.design || this.home)) { const [, world] = await this.fetch(s, false, true); this.holding = true; this.swapWorld(world); this.fit(false); }
     const parked = !newHome && !newWorld && !!this.home && !!this.world && s.parking !== before.parking; if (parked) { this.holding = true; this.fit(); }
     if (this.home && !newHome && s.finish !== before.finish) { s.finish = await this.home.finishes.wear(s.finish, !!snap); this.relit = true; this.probeWait = 0; }
-    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, !!snap); const fresh = !!this.world && (newHome || newWorld || parked || this.raw); if (fresh || s.xmas !== before.xmas) { /* a home opens without its lights or cars when a file of theirs does not arrive */ await Promise.all(this.extras.map(e => e.show(s, !!snap || fresh).catch(x => { console.warn('extras', x); this.ctx.emit('missing', null); }))); this.relit = true; this.probeWait = 0; } if (fresh && snap !== 'ahead') this.wire.refresh();
+    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, !!snap); const fresh = !!this.world && (newHome || newWorld || parked || this.raw); if (fresh || s.xmas !== before.xmas || s.xmasLevel !== before.xmasLevel) { /* a home opens without its lights or cars when a file of theirs does not arrive */ await Promise.all(this.extras.map(e => e.show(s, !!snap || fresh).catch(x => { console.warn('extras', x); this.ctx.emit('missing', null); }))); this.relit = true; this.probeWait = 0; } if (fresh && snap !== 'ahead') this.wire.refresh();
+    this.air.ambient(s.ambient, !!snap || fresh);
     // solving the light takes 40 to 95 ms: only when something changed that gives light
     const light = snap === true || fresh || (['season', 'weather', 'hour', 'lamps', 'fire'] as const).some(k => s[k] !== before[k]);
     if (this.world && light) { await this.air.target(s, this.world, !!snap || fresh); if (this.home) await this.home.relight(this.air.conditions.light); this.relit = true; } this.quality.apply(this.post); mark('light');

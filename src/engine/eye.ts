@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Ctx } from '../state';
 import * as lighting from './lighting';
-import { outside } from '../world/sky';
+import { KEEPS, outside } from '../world/sky';
 type Room = lighting.RoomLight;
 const GREY = new THREE.Color(1, 1, 1), lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 // linear sRGB to cone response (Hunt, Pointer, Estevez) and back: white balance happens there, as in a camera
@@ -28,7 +28,7 @@ export class Eye {
   /** stops to add so that a mid grey thing comes out mid grey, in the open or in a room with ROOM light; what the rooms in view add to it is worked out in post.ts */ ev = 0; /** colour of the light outdoors that is taken for white */ hue = new THREE.Color(1, 1, 1);
   /** the rooms: boxes, and for each the colour of its light and in w how strong it is, 1 for the brightest (`peak`) */ lo = Array.from({ length: ROOMS }, () => new THREE.Vector4()); hi = Array.from({ length: ROOMS }, () => new THREE.Vector4()); lit = Array.from({ length: ROOMS }, () => new THREE.Vector4()); count = 0; peak = 1;
   /** the room the camera stands in, counted as a small part of the picture: colour times strength, and the part */ own = new THREE.Vector4(); /** how far the eye follows a dark room */ follow = 1; /** how far the colour of a room's light is taken for white */ tint = 0.5; /** how fast the eye closes and opens for the rooms, share per frame */ close = 1; open = 1;
-  /** how far eyes would have gone over to night vision, 0 to 1 */ rods = 0; /** 1 inside a room, 0 outside, moving slowly between */ inside = 0;
+  /** how far eyes would have gone over to night vision, 0 to 1 */ rods = 0; /** Christmas lights are on, 0 to 1: with those before them eyes keep their sense of colour in weaker light */ festive = 0; /** 1 inside a room, 0 outside, moving slowly between */ inside = 0;
   private jump = true; private seen = new WeakMap<Room, { v: number; c: THREE.Color }>(); private room: Room | null = null;
   constructor(private ctx: Ctx) {}
   snap() { this.jump = true; }
@@ -46,8 +46,9 @@ export class Eye {
     let here: Room | null = null; for (const r of this.ctx.home()?.rooms ?? []) if (!r.outdoor && p.x > r.lo.x - 0.1 && p.x < r.hi.x + 0.1 && p.y > r.lo.y - 0.3 && p.y < r.hi.y + 0.3 && p.z > r.lo.z - 0.1 && p.z < r.hi.z + 0.1) { here = r; break; } if (here) this.room = here;
     const door = (lighting.shared as Record<string, { value: unknown }>).indoor; if (door && this.jump) door.value = +!!here; /* after a jump nobody walked through a door */ const given = door?.value; const slow = 1 - Math.exp(-dt / 0.7); this.inside = typeof given === 'number' ? given : this.jump ? +!!here : this.inside + (+!!here - this.inside) * slow; if (this.jump && !here) this.room = null;
     // evening and night stay darker than day, as one remembers them; indoors much less so
-    let ev = Math.log2(Math.PI / Eo) + 0.45 * (1 - THREE.MathUtils.smoothstep(dark, 3, 5.5)) - 0.09 * Math.min(dark, 3) - 0.25 * Math.max(0, dark - 3) - 0.25 * THREE.MathUtils.smoothstep(dark, 4.5, 6); this.rods = o.night * (1 - this.inside); const w = new THREE.Color(1, 1, 1).lerp(air.multiplyScalar(1 / Eo), 0.5 - 0.4 * THREE.MathUtils.smoothstep(dark, 0.8, 2) + 0.1 * THREE.MathUtils.smoothstep(dark, 4, 6) + 0.2 * o.snow * THREE.MathUtils.smoothstep(dark, 0.8, 2) * (1 - o.night)); // snow is known to be white
-    ev += (Math.log2(Math.PI / ROOM) - 0.25 - ev) * this.inside; this.follow = follows(dark); this.tint = 0.5 * (1 - THREE.MathUtils.smoothstep(dark, 6.5, 9)); // at night only lamps are left, and their light is balanced in the bake already
+    let ev = Math.log2(Math.PI / Eo) + 0.45 * (1 - THREE.MathUtils.smoothstep(dark, 3, 5.5)) - 0.09 * Math.min(dark, 3) - 0.25 * Math.max(0, dark - 3) - 0.25 * THREE.MathUtils.smoothstep(dark, 4.5, 6); this.rods = o.night * (1 - this.inside); { const { uStrN: n, uStrMean: { value: m } } = lighting.strings; this.festive = n.value ? Math.min(1, m.x * 0.2126 + m.y * 0.7152 + m.z * 0.0722) : 0; } const w = new THREE.Color(1, 1, 1).lerp(air.multiplyScalar(1 / Eo), 0.5 - 0.4 * THREE.MathUtils.smoothstep(dark, 0.8, 2) + 0.1 * THREE.MathUtils.smoothstep(dark, 4, 6) + 0.2 * o.snow * THREE.MathUtils.smoothstep(dark, 0.8, 2) * (1 - o.night)); // snow is known to be white
+    const wish = KEEPS * (L.ambient ?? 0); /* light that a visitor has turned up or down is to be seen, not made up for; in a room only as far as it lives on daylight */
+    ev += (Math.log2(Math.PI / ROOM) - 0.25 - ev) * this.inside + wish * (1 - this.inside * THREE.MathUtils.smoothstep(dark + (L.ambient ?? 0), 2.5, 6)); this.follow = follows(dark); this.tint = 0.5 * (1 - THREE.MathUtils.smoothstep(dark, 6.5, 9)); // at night only lamps are left, and their light is balanced in the bake already
     const part = (s: number) => this.jump ? 1 : 1 - Math.exp(-dt / s); this.close = part(0.45 + 0.35 * this.inside); this.open = part(0.8 + 0.4 * this.inside); /* from room to room more slowly than through the front door */ const k = part(ev < this.ev ? 0.45 : 0.8); this.ev += (ev - this.ev) * k; this.hue.lerp(w, k); this.survey(this.jump); this.jump = false;
   }
   /** What post.ts has to know of the rooms. */

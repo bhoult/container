@@ -34,7 +34,7 @@ export function costBlock(d: Design, extras: Chosen) {
   };
   draw(); const el = h('section', { class: 'cost', 'aria-label': 'What it might cost' }, h('h3', null, 'What it might cost'), h('label', { class: 'where' }, h('span', null, 'Prices for'), pick.el), body);
   /* Space opens a fold; the viewer would take it for the tour */ el.addEventListener('keydown', e => { if (e.key === ' ' && (e.target as HTMLElement).closest('summary')) e.stopPropagation(); });
-  const off = onRegion(() => { pick.show(); draw(); }); return { el, off, show(x: Chosen) { if (x.parking === now.parking && x.xmas === now.xmas && x.place === now.place && JSON.stringify(x.lot) === JSON.stringify(now.lot)) return; now = { ...x }; draw(); } };
+  const off = onRegion(() => { pick.show(); draw(); }); return { el, off, show(x: Chosen) { if (x.parking === now.parking && x.xmas === now.xmas && x.xmasLevel === now.xmasLevel && x.place === now.place && JSON.stringify(x.lot) === JSON.stringify(now.lot)) return; now = { ...x }; draw(); } };
 }
 
 type Row = (label: string, x: string, y: string) => HTMLElement;

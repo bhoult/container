@@ -56,7 +56,8 @@
 | Reserve | [Buildertrend](https://buildertrend.com/blog/construction-contingency/), [Schumacher Homes](https://www.schumacherhomes.com/blog/hidden-costs-of-building-a-custom-home-and-how-to-avoid-them), [Cost to Build House](https://www.costtobuildhouse.com/hidden-costs-of-building-a-house), 2026 | 5 to 10 %; at least 10 %; 10 to 20 % | *summary* |
 | Parking | [HomeAdvisor, carports](https://www.homeadvisor.com/cost/garages/build-a-carport), 2025; [Angi, garages](https://angi.com/articles/detached-garage-cost.htm), 2026; [HomeGuide, garages](https://www.homeguide.com/costs/detached-garage-cost) | carport $3,154 to $9,620, average $6,291; two-car garage $19,200 to $33,600, or $50 to $100 / ft² | *summary* |
 | | [Bob Vila, gravel](https://www.bobvila.com/articles/gravel-driveway-cost/), July 2022 | $1.25 to $1.80 / ft² (other guides up to $4.00) | read |
-| Christmas lights | [Angi](https://www.angi.com/articles/diy-christmas-decor-your-home.htm), 2025; [HomeAdvisor](https://www.homeadvisor.com/cost/seasonal/install-holiday-lighting), 2025 | hanging $2 to $5 a linear foot, lights $0.50 to $2 a foot, average house $443 | *summary* |
+| Christmas lights | [Angi](https://www.angi.com/articles/diy-christmas-decor-your-home.htm), 2025; [HomeAdvisor](https://www.homeadvisor.com/cost/seasonal/install-holiday-lighting), 2025 | hanging $2 to $5 a linear foot, lights $0.50 to $2 a foot, average house $443; $1,000 to $1,800 for a large house | *summary* |
+| Lights in the yard | [Kohl's](https://www.kohls.com/product/prd-7292371/puleo-international-lighted-outdoor-wire-frame-deer-3-pc-set.jsp), [Walmart](https://www.walmart.com/ip/970512095), December 2026 | a set of three wire deer with LEDs $117 to $170; three trees of light ($240) and path lights ($60) are our own guess | *summary* |
 
 ## Cross-check: what finished homes cost for each square foot
 | Source | $ per ft² | |
@@ -434,6 +435,7 @@ The split between labour and materials, and so the four rows of numbers, are our
 | gravel | $3.2 / ft² | 50 % | 20 % | gravel, with base and edging |
 | carport | $17.5 / ft² | 50 % | 10 % | carports; a timber or steel one with a metal roof |
 | lights | $1.3 / ft | 0 % | 0 % | Christmas lights to buy |
+| yard | $440 each | 0 % | 0 % | Christmas lights in the yard to buy: two wire deer, three trees of light, lights along the path |
 | hang | $4.2 / ft | 100 % | 0 % | Christmas lights, hung, taken down and lent |
 
 Finishes, extra for each ft² over a painted wall (floors: over the underlay): osb $1, plywood_birch $6, pine_boards $5.5, shiplap $5.5, cedar_clad $10, oak_light $14, walnut $18, wood_black $13, tile_subway $17, tile_zellige $25, tile_large $19, brick_white $15, stone_stack $29, marble_white $44, corten $18, steel_black $16, copper $32, floor_oak $6.5, floor_walnut $7.5, floor_cork $10, floor_concrete $11, floor_slate $19, floor_hex $20, floor_terrazzo $27, wood_deck $13.

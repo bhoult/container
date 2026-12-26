@@ -5,7 +5,7 @@ import type { Home } from '../house/home';
 
 const H = 2.896, W = 2.438, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** A straight string. `out` is the way it faces (level), `back` how far behind it a wall stands (99: none), `sag` how deep it hangs between two clips, `clip` the distance of the clips. */
-export interface Run { a: THREE.Vector3; b: THREE.Vector3; out: THREE.Vector3; kind: 'eave' | 'rake' | 'box' | 'rail'; back: number; sag: number; clip: number; score: number; /** set back by this much once its place is found */ tuck?: number }
+export interface Run { a: THREE.Vector3; b: THREE.Vector3; out: THREE.Vector3; kind: 'eave' | 'rake' | 'box' | 'rail' | 'ridge'; back: number; sag: number; clip: number; score: number; /** set back by this much once its place is found */ tuck?: number }
 /** A post to wrap: its middle at both ends of the wrapping, and half its thickness. */
 export interface Post { a: THREE.Vector3; b: THREE.Vector3; r: number }
 export interface Box { x: number; z: number; x1: number; z1: number; y: number; id: string; tall: boolean; link: boolean; c: any }
@@ -78,24 +78,34 @@ export class Plan {
       for (const [a, b] of parts) { const f = (u: number) => V(x ? u : plane, d.y + 0.985, x ? plane : u).addScaledVector(n, w - 0.045 + 0.012), c = Math.max(1, Math.ceil((b - a) / step)); res.push({ l: { a: f(a), b: f(b), out: n, kind: 'rail', sag: 0.09, clip: (b - a) / c }, own: d }); }
     } return res;
   }
-  /** All strings, best first, not more than `most` metres. */
-  runs(most = 85): Run[] {
-    const eye = this.hero, seen = (r: Run) => { const m = r.a.clone().lerp(r.b, 0.5); return r.out.dot(eye.clone().sub(m).setY(0).normalize()); };
+  private pool?: { runs: Run[]; rails: Run[]; others: Run[]; ridges: Run[] };
+  /** Every line where a string could hang, each with its worth; `others` are rails that nobody sees from the front. */
+  private every() {
+    if (this.pool) return this.pool; const eye = this.hero, seen = (r: Run) => { const m = r.a.clone().lerp(r.b, 0.5); return r.out.dot(eye.clone().sub(m).setY(0).normalize()); };
     const score = (r: Run) => (r.out.z > 0.5 ? 3 : r.out.z < -0.5 ? -1.2 : 0.6) + (r.kind === 'rake' ? 0.6 : 0) + 2 * Math.max(0, seen(r)) + (r.kind === 'rail' ? -0.3 : 0);
-    const rails = this.railLines().flatMap(({ l, own }) => { const r: Run = { ...l, back: 99, score: 0 }; r.score = score(r); return r.score > 0.9 && !this.solid(r.a.clone().lerp(r.b, 0.5)) && own ? [r] : []; });
+    const others: Run[] = [], rails = this.railLines().flatMap(({ l, own }) => { const r: Run = { ...l, back: 99, score: 0 }; r.score = score(r); if (!(r.score > 0.9) && !this.solid(r.a.clone().lerp(r.b, 0.5)) && own) others.push(r); return r.score > 0.9 && !this.solid(r.a.clone().lerp(r.b, 0.5)) && own ? [r] : []; });
     const small = (r: any) => this.roofs.some(o => o !== r && o.y < r.y + 0.4 && within(o.rect, r.rect[0], r.rect[1], 0.05) && within(o.rect, r.rect[2], r.rect[3], 0.05) && r.y < under(o, (r.rect[0] + r.rect[2]) / 2, (r.rect[1] + r.rect[3]) / 2) + 1.6); // a lantern or a second skin on a roof
     const lines = this.roofs.filter(r => !small(r) && Math.min(r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]) > 0.9).flatMap(r => this.roofLines(r));
     for (const b of this.boxes) { if (b.tall) continue; for (const s of SIDES) { const x = s === 'north' || s === 'south', p = s === 'north' ? b.z : s === 'south' ? b.z1 : s === 'west' ? b.x : b.x1, [a, c] = x ? [b.x, b.x1] : [b.z, b.z1]; const add = (u0: number, u1: number, o: number, tuck = 0) => { if (u1 - u0 < 0.3) return; const f = (u: number) => V(x ? u : p, b.y + H - 0.030, x ? p : u).addScaledVector(OUT[s], o); lines.push({ l: { a: f(u0 + 0.01), b: f(u1 - 0.01), out: OUT[s], kind: 'box', sag: 0.010, clip: 0, tuck }, own: b }); };
       if (b.c.doors === s) { add(a + 0.20, c - 0.20, 0.012, 0.066); continue; } /* the header over cargo doors lies back between the corner fittings (iso_doors_*) */ let u = a; const panels = (b.c.clad ?? []).filter((k: any) => k.side === s).map((k: any) => k.span ? [Math.max(a, Math.min(...k.span as number[])), Math.min(c, Math.max(...k.span as number[]))] : [a, c]).sort((q: number[], r: number[]) => q[0] - r[0]); for (const [q, r] of panels) { add(u, q, 0.012); add(q, r, 0.057); u = Math.max(u, r); } /* boards stand 45 mm out */ add(u, c, 0.012); } }
     let runs = lines.flatMap(({ l, own }) => this.clear(l, own, rails, l.kind === 'rake' ? 0.6 : 0.9)); for (const r of runs) if (r.tuck) { r.a.addScaledVector(r.out, -r.tuck); r.b.addScaledVector(r.out, -r.tuck); } runs = join(runs); for (const r of runs) { r.score = score(r); r.back = this.behind(r); }
-    const all = [...runs.filter(r => r.score > 0.55), ...rails].sort((a, b) => b.score - a.score), out: Run[] = []; let sum = 0; for (const r of all) { const n = r.a.distanceTo(r.b); if (sum + n > most && sum > most * 0.6) continue; sum += n; out.push(r); if (out.length >= 14) break; } return out;
+    const ridges = this.roofs.filter(r => r.type === 'gable' && (r.rise ?? 0) > 0.15 && !small(r)).flatMap(r => { const q = r.rect, ns = r.high === 'north' || r.high === 'south' || !r.high, x = (q[0] + q[2]) / 2, z = (q[1] + q[3]) / 2, y = r.y + r.rise + thick(r) + 0.015, l = ns ? { a: V(x, y, q[1] + 0.06), b: V(x, y, q[3] - 0.06) } : { a: V(q[0] + 0.06, y, z), b: V(q[2] - 0.06, y, z) }, out = ns ? V(eye.x > x ? 1 : -1, 0, 0) : V(0, 0, eye.z > z ? 1 : -1); return this.clear({ ...l, out, kind: 'ridge', sag: 0, clip: 0 }, r, rails, 0.9).map(k => ({ ...k, score: 1 })); });
+    return this.pool = { runs, rails, others, ridges };
   }
-  /** The posts of the porch that stand in front, at most `most` of them. */
-  posts(most = 6): Post[] {
+  /** What medium and high hang besides `runs`: the other sides, the lesser roofs and rails, and at last the ridges. */
+  rest(used: Run[], most: number, ridges: boolean): Run[] {
+    const { runs, rails, others, ridges: top } = this.every(), out: Run[] = []; let sum = 0; for (const r of [...(ridges ? top : []), ...[...runs, ...rails, ...others].filter(r => !used.includes(r) && !this.roofs.some(o => o.type === 'hat' && within(o.rect, r.a.x, r.a.z, 0.3) && Math.abs(r.a.y - o.y) < 0.5)).sort((a, b) => b.score - a.score)]) { const n = r.a.distanceTo(r.b); if (sum + n > most) continue; sum += n; out.push(r); } return out;
+  }
+  /** The strings of a modest display, best first, not more than `most` metres. */
+  runs(most = 85): Run[] {
+    const { runs, rails } = this.every(), all = [...runs.filter(r => r.score > 0.55), ...rails].sort((a, b) => b.score - a.score), out: Run[] = []; let sum = 0; for (const r of all) { const n = r.a.distanceTo(r.b); if (sum + n > most && sum > most * 0.6) continue; sum += n; out.push(r); if (out.length >= 14) break; } return out;
+  }
+  /** The posts of the porch that stand in front, at most `most` of them; with `round` those of all sides and storeys. */
+  posts(most = 6, round = false): Post[] {
     const all: Post[] = []; const add = (x: number, z: number, y0: number, y1: number, r: number) => { const a = V(x, Math.max(y0, this.floor(x, z, y1 - 1.2)) + 0.32, z), b = V(x, y1 - 0.22, z); if (b.y - a.y > 1.2 && !all.some(p => Math.hypot(p.a.x - x, p.a.z - z) < 0.3 && Math.abs(p.a.y - a.y) < 1) && !this.solid(a.clone().lerp(b, 0.5), 0.09)) all.push({ a, b, r }); };
     for (const r of this.roofs) for (const p of r.posts ?? []) add(p[0], p[1], p[2], under(r, p[0], p[1]) - 0.14, 0.045);
     for (const s of this.home.design.steel ?? []) { const [a, b] = [s.from, s.to], w = s.size ?? 0.15; if (Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.05 && Math.abs(a[1] - b[1]) > 1.9 && w <= 0.2 && w >= 0.06 && s.shape !== 'i') add(a[0], a[2], Math.min(a[1], b[1]), Math.max(a[1], b[1]), w / 2); }
-    const lone = all.filter(p => all.filter(o => o !== p && Math.hypot(o.a.x - p.a.x, o.a.z - p.a.z) < 0.75).length < 1); /* else battens, a screen, a frame */ const front = Math.max(-1e9, ...lone.map(p => p.a.z)); return lone.filter(p => p.a.z > front - 0.8 && p.a.z > 0 && p.a.y < 2).sort((a, b) => a.a.distanceTo(this.hero) - b.a.distanceTo(this.hero)).slice(0, most);
+    const lone = all.filter(p => all.filter(o => o !== p && Math.hypot(o.a.x - p.a.x, o.a.z - p.a.z) < 0.75).length < 1); /* else battens, a screen, a frame */ const front = Math.max(-1e9, ...lone.map(p => p.a.z)); return lone.filter(p => round || p.a.z > front - 0.8 && p.a.z > 0 && p.a.y < 2).sort((a, b) => a.a.distanceTo(this.hero) - b.a.distanceTo(this.hero)).slice(0, most);
   }
 }
 /** A front door: the middle of its threshold on the outside, the way out, half its width. */
