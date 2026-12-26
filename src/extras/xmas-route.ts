@@ -5,7 +5,7 @@ import type { Home } from '../house/home';
 
 const H = 2.896, W = 2.438, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** A straight string. `out` is the way it faces (level), `back` how far behind it a wall stands (99: none), `sag` how deep it hangs between two clips, `clip` the distance of the clips. */
-export interface Run { a: THREE.Vector3; b: THREE.Vector3; out: THREE.Vector3; kind: 'eave' | 'rake' | 'box' | 'rail' | 'ridge'; back: number; sag: number; clip: number; score: number; /** set back by this much once its place is found */ tuck?: number }
+export interface Run { a: THREE.Vector3; b: THREE.Vector3; out: THREE.Vector3; kind: 'eave' | 'rake' | 'box' | 'rail' | 'ridge'; back: number; sag: number; clip: number; score: number; /** set back by this much once its place is found */ tuck?: number; /** the edge is no straight line: moves a point of the line from a to b onto it */ lay?: (p: THREE.Vector3) => THREE.Vector3 }
 /** A post to wrap: its middle at both ends of the wrapping, and half its thickness. */
 export interface Post { a: THREE.Vector3; b: THREE.Vector3; r: number }
 export interface Box { x: number; z: number; x1: number; z1: number; y: number; id: string; tall: boolean; link: boolean; c: any }
@@ -59,6 +59,10 @@ export class Plan {
     /** the edge on a side from u0 to u1 along it, `drop` under the upper face of the roof, `o` outside its plan */
     const edge = (s: Side, kind: Run['kind'], u0: number, u1: number, drop: number, o: number) => { const f = (u: number) => { const x = s === 'east' ? q[2] : s === 'west' ? q[0] : u, z = s === 'south' ? q[3] : s === 'north' ? q[1] : u; return V(x, under(r, x, z) + t - drop, z).addScaledVector(OUT[s], o); }; line(s, kind, f(u0), f(u1)); };
     const span = (s: Side) => s === 'east' || s === 'west' ? [q[1], q[3]] : [q[0], q[2]];
+    if (r.type === 'hat') { // its brim is round at the corners and waves (upright.rs, `brim`): each side takes the edge as far as the middle of the corners
+      const [cx, cz, hx, hz] = [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2, (q[2] - q[0]) / 2, (q[3] - q[1]) / 2], N = 3.6, U = 0.5 ** (1 / N), y = r.y + 0.10;
+      for (const s of SIDES) { const x = s === 'north' || s === 'south', o = OUT[s], f = (u: number) => V(cx + (x ? u * hx : o.x * (hx + e)), y - 0.02, cz + (x ? o.z * (hz + e) : u * hz)); const lay = (p: THREE.Vector3) => { const u = Math.min(1, Math.abs(x ? (p.x - cx) / hx : (p.z - cz) / hz)), w = (1 - u ** N) ** (1 / N), c = Math.sign(p.x - cx) * (x ? u : w) ** (N / 2), k = Math.sign(p.z - cz) * (x ? w : u) ** (N / 2); if (x) p.z = cz + o.z * (hz * w + e); else p.x = cx + o.x * (hx * w + e); p.y += 0.055 * Math.sin(Math.atan2(k, c) * 3 + 0.6); return p; };
+        res.push({ l: { a: f(-U), b: f(U), out: o, kind: 'eave', sag: 0.010, clip: 0, lay }, own: r }); } return res; }
     if (!pitched) { for (const s of SIDES) { const [a, b] = span(s); edge(s, 'eave', a, b, t * 0.62, e); } return res; }
     // the sides where the roof runs level, and the sloping ones
     const level: Side[] = r.type === 'shed' ? [up, ({ north: 'south', south: 'north', east: 'west', west: 'east' } as const)[up]] : ns ? ['east', 'west'] : ['south', 'north'], ends = SIDES.filter(s => !level.includes(s));

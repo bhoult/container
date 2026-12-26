@@ -27,7 +27,8 @@ It needs a browser with WebGL 2 and a graphics card. Chrome is what it was teste
 - **Building plans** (under About this home): where every footing stands and what it carries, how to mark and cut each box, the steel to buy and to cut to length, wiring and plumbing, the order of work and what is dangerous about it. They are drawn from the same model you walk through. `docs/PLANS.md` says how the sizes were found and what was left out.
 - **What it might cost**: an estimate from quantities measured in the model, for several regions, with what you could do yourself, printable for a talk with a builder. `docs/COSTS.md` has every price and where it comes from.
 - **Place**: pine forest, mountain creek, desert, meadow, lake, the Arkansas Ozarks, a river bluff in Arkansas, Colorado aspens, Colorado red rocks, and Hillside, a clearing on a wooded slope.
-- **Parking and Christmas lights**: a gravel place, a carport or a garage made from a container; lights in warm white or colours.
+- **Parking and Christmas lights**: a gravel place, a carport or a garage made from a container; lights in warm white or colours, in three levels: low hangs strings along the front, medium goes all round and adds icicles and lit frames, high adds a lit path, trees of light and deer in the yard.
+- **Ambient light**: a slider makes sky and sun darker or brighter than the hour gives, while lamps and Christmas lights keep theirs.
 - **Season, weather, hour**: summer or winter; clear, cloudy, or rain (snow in winter); morning, midday, evening, dusk or night.
 - **Colours and materials**: repaint the steel outside, change cladding, walls, floors, kitchen and textiles while you walk through a home. Your choice is remembered for each home and travels in the link.
 - **Photo or wireframe**: `V` switches. The wireframe shows structure, windows, furniture, lamps and plants in their own colours.
@@ -70,7 +71,7 @@ The homes follow real container sizes, and stairs, doors, passages and closets w
 | Picture, light, streaming of textures (three.js) | `src/engine`, `src/house` |
 | Places, sky, rain and snow | `src/world` |
 | Tour, walking, collision | `src/camera` |
-| Christmas lights, parking | `src/extras` |
+| Christmas lights (low: `xmas.ts`; medium and high: `xmas-more.ts`), parking | `src/extras` |
 | Building plans | `src/plans`, checked by `tools/plans.mts` |
 | Gallery, controls, estimate | `src/ui`, estimate checked by `tools/costs.mts` |
 | Making models and textures (Blender, Python) | `assets-src`, `tools` |

@@ -12,9 +12,10 @@ mass = {'40': 39e2, '20': 23.5e2}; own = {k: (mass['40'] if l > 7 else mass['20'
 cell = W * H; FD, FL, WALL, DECK, SNOW = 1.0, 1.9, .45, .9, 1.4  # floors, live load, lined and foamed wall, roof terrace, snow on the ground
 storeys = {'A': 4, 'B': 4, 'C': 4, 'D': 2}; HAT, LANT, STAIR = 27., 17., 3.; ROOM = 2 * cell  # the hat weighs 16 kN more or less with slates and frame at 4.9 m, 27 at 6.2 m with its lining; the room in it: floor and people
 hss = 18.2 * G / 1e3; ring = 14.0 * G / 1e3  # kN/m: tube 102 x 102 x 6.4; tube 102 x 102 x 4.8 as beam
+UPPER = 4 * 2.63 * hss + (2 * 5.43 + 3 * 2.08) * ring  # posts and beams in the lookout that carry the hat and its floor
 wallrun = lambda k: 2 * (W + H) - {'A': W + H, 'B': W + H, 'C': W + H, 'D': W + H}[k]  # two sides of every box face the weather
 D = {}
-for k, (x, z, l) in box.items(): n = storeys[k]; D[k] = own[k] + (n - 1 + (0 if k == 'B' else 0)) * cell * FD * (0.25 if k == 'B' else 1) + cell * DECK * (k != 'B') + wallrun(k) * l * WALL + 4 * l * hss + (n + 1) * 2 * (W + H) * ring + (STAIR * 4 if k == 'B' else 0) + ((HAT + LANT) / 2 if k in 'AB' else 0)
+for k, (x, z, l) in box.items(): n = storeys[k]; D[k] = own[k] + (n - 1 + (0 if k == 'B' else 0)) * cell * FD * (0.25 if k == 'B' else 1) + cell * DECK * (k != 'B') + wallrun(k) * l * WALL + 4 * l * hss + (n + 1) * 2 * (W + H) * ring + (STAIR * 5 if k == 'B' else 0) + ((HAT + LANT + UPPER) / 2 + cell * FD * (0.25 if k == 'B' else 1) if k in 'AB' else 0)  # with the floor of the room in the hat; over B most of it is the stair
 DT = sum(D.values()); floor1 = 4 * cell * FD
 LL = {k: cell * FL * (storeys[k] - 1 + (k != 'B')) + (ROOM / 2 * FL if k in 'AB' else 0) for k in box}
 E_D = mass['20'] * G / 1e3 + 6.058 * W * (FD + DECK) + (6.058 * 2 + W) * 2.9 * WALL

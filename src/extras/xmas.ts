@@ -144,7 +144,7 @@ export class Kit {
   /** Bulbs along a run, clipped on one by one at the eaves and hanging in bows from a rail. */
   private string(r: Run) {
     const d = r.b.clone().sub(r.a), len = d.length(), u = d.clone().divideScalar(len), kind = r.kind === 'rail' ? MINI : BIG, n = Math.max(1, Math.round(len / kind.step)), step = len / n, wire: THREE.Vector3[] = []; const down = new THREE.Vector3(0, r.kind === 'ridge' ? 1 : -1, 0), seed = r.a.x * 7.1 + r.a.z * 3.3;
-    const at = (s: number) => { const p = r.a.clone().addScaledVector(u, s), c = r.clip || step, f = r.clip ? (s / c) % 1 : ((s / c + 0.5) % 1); p.y -= 4 * r.sag * f * (1 - f); return p; };
+    const at = (s: number) => { const p = r.a.clone().addScaledVector(u, s); r.lay?.(p); const c = r.clip || step, f = r.clip ? (s / c) % 1 : ((s / c + 0.5) % 1); p.y -= 4 * r.sag * f * (1 - f); return p; };
     for (let i = 0; i < n; i++) { const p = at((i + 0.5) * step), t = seed + i, dir = down.clone().addScaledVector(r.out, 0.35 + 0.25 * (hash(t) - 0.5)).addScaledVector(u, 0.22 * (hash(t + 0.37) - 0.5)); if (r.kind === 'rail') dir.addScaledVector(u, 1.2 * (hash(t + 0.71) - 0.5)).addScaledVector(r.out, 0.8 * hash(t + 0.13)); this.bulbs.push({ p, d: dir.normalize(), size: kind.size, lm: kind.lm, k: i }); }
     const m = r.clip ? Math.ceil(len / 0.10) : n * 4; for (let i = 0; i <= m; i++) wire.push(at(len * i / m)); const line: Line = { a: r.a.clone().addScaledVector(down, r.kind === 'rail' ? r.sag * 0.66 : 0.03).addScaledVector(r.out, 0.012), b: r.b.clone().addScaledVector(down, r.kind === 'rail' ? r.sag * 0.66 : 0.03).addScaledVector(r.out, 0.012), out: r.out, back: r.back, step, lm: kind.lm / step }; this.all.push(line); this.lineOf.set(r, line); return wire;
   }
