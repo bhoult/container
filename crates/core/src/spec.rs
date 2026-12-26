@@ -10,6 +10,7 @@ pub const INSET: f32 = 0.10; // outer face to finished inside face: corrugation,
 pub const FLOOR: f32 = 0.17; // container bottom to finished floor
 pub const CEIL: f32 = 2.676; // container bottom to finished ceiling (2.506 m clear)
 pub const PART_T: f32 = 0.09; // partition thickness
+pub const BASE: f32 = 0.438; // a box standing on end: from its foot to the underside of its first storey. With four storeys the floor on top of a 40 ft box lies level with its upper end
 
 fn yes() -> bool { true }
 fn one() -> f32 { 1.0 }
@@ -37,21 +38,31 @@ pub struct Container {
     #[serde(default)] pub clad: Vec<Cladding>, // timber or other cladding over the steel on some sides
     #[serde(default)] pub open_air: bool, // no inside finish at all (a porch, a carport)
     #[serde(default)] pub skirt: Option<String>, // closes the space down to the ground: a texture set, or "slats"
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub stand: Option<Side>, // the box stands on end, its cargo doors up; its old floor is on this side. x, z, y: the least corner of the foot, 2.896 along this side's axis and 2.438 across. Its storeys are called <id>1, <id>2 and so on, from below
+    #[serde(skip)] pub cell: Option<Cell>, // one storey of such a box
     #[serde(skip)] pub link: Option<[f32; 2]>, // not a container but a glazed passage of this outside size (from `links`)
     #[serde(skip)] pub tall: bool, // a glazed room without a ceiling of its own, open up to the roof over it
 }
+/// A storey of a box on end: which one of `Design::towers`, the storey from 0, how many there are, and the piece of the steel box that belongs to it.
+#[derive(Clone, Copy, Debug)]
+pub struct Cell { pub tower: usize, pub n: u32, pub of: u32, pub y0: f32, pub y1: f32 }
 impl Container {
-    pub fn len(&self) -> f32 { if let Some(l) = self.link { return if self.dir == Dir::X { l[0] } else { l[1] }; } if self.size == 20 { L20 } else { L40 } }
+    pub fn len(&self) -> f32 { if self.stand.is_some() { return H; } if let Some(l) = self.link { return if self.dir == Dir::X { l[0] } else { l[1] }; } if self.size == 20 { L20 } else { L40 } }
     pub fn wid(&self) -> f32 { self.link.map_or(W, |l| if self.dir == Dir::X { l[1] } else { l[0] }) }
     pub fn is_empty(&self) -> bool { false }
     pub fn dx(&self) -> f32 { if self.dir == Dir::X { self.len() } else { self.wid() } }
     pub fn dz(&self) -> f32 { if self.dir == Dir::X { self.wid() } else { self.len() } }
     pub fn x1(&self) -> f32 { self.x + self.dx() }
     pub fn z1(&self) -> f32 { self.z + self.dz() }
+    /// Height of the steel box, and from where to where it goes (of a storey of a box on end: its own piece).
+    pub fn tall_m(&self) -> f32 { if self.stand.is_none() { H } else if self.size == 20 { L20 } else { L40 } }
+    pub fn steel_y(&self) -> [f32; 2] { self.cell.map_or([self.y, self.y + self.tall_m()], |c| [c.y0, c.y1]) }
     pub fn floor(&self) -> f32 { self.y + FLOOR }
     pub fn ceil(&self) -> f32 { self.y + CEIL }
     /// Outer face to finished inside face. Behind closed cargo doors the wall stands further in, clear of their frame.
-    pub fn inset(&self, s: Side) -> f32 { if self.doors == Some(s) && !self.doors_open { 0.20 } else { INSET } }
+    pub fn inset(&self, s: Side) -> f32 { if self.doors == Some(s) && !self.doors_open { 0.20 } else { self.wall(s) } }
+    /// Thickness of a finished wall. On its old floor a box on end keeps its cross members, so the wall there is as thick as a floor.
+    pub fn wall(&self, s: Side) -> f32 { if self.stand == Some(s) { FLOOR } else { INSET } }
     /// The finished inside in plan: x0, z0, x1, z1.
     pub fn inner(&self) -> [f32; 4] { [self.x + self.inset(Side::West), self.z + self.inset(Side::North), self.x1() - self.inset(Side::East), self.z1() - self.inset(Side::South)] }
     /// Outside plane coordinate of a side (z for north/south, x for east/west).
@@ -108,7 +119,7 @@ pub struct PartOpening {
     #[serde(default)] pub open: f32, // slider: how far it stands open
     #[serde(default)] pub entry: bool, // the front door is here
 }
-fn door_head() -> f32 { 2.05 }
+fn door_head() -> f32 { 2.10 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Partition {
@@ -168,6 +179,13 @@ pub struct Deck {
     #[serde(default)] pub rail_style: Option<String>, // steel, glass, cable, timber
     #[serde(default)] pub support: Option<String>, // of a deck higher than 1.2 m that is not on a roof: posts (as a rule), brackets, none
 }
+impl Deck {
+    /// Openings for stairs in the railing of one side, from and to along it. A gap belongs to the side it is nearest to, so that one close to a corner does not open the railing round the corner too.
+    pub fn gaps(&self, s: Side) -> Vec<[f32; 2]> {
+        let r = self.rect; let off = |g: &[f32; 3], s: Side| match s { Side::North => (g[1] - r[1]).abs(), Side::South => (g[1] - r[3]).abs(), Side::West => (g[0] - r[0]).abs(), Side::East => (g[0] - r[2]).abs() };
+        self.rail_gaps.iter().filter(|g| off(g, s) < 0.5 && crate::house::SIDES.iter().all(|o| *o == s || off(g, *o) > off(g, s))).map(|g| { let m = if matches!(s, Side::North | Side::South) { g[0] } else { g[1] }; [m - g[2] / 2.0, m + g[2] / 2.0] }).collect()
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Roof {
@@ -183,7 +201,19 @@ pub struct Roof {
     #[serde(default)] pub soffit_tint: Option<String>,
     #[serde(default)] pub walls: Option<bool>, // gable: walls between the boxes' tops and the roof; yes unless false, where the boxes under it stand side by side without a passage
     #[serde(default)] pub gutter: Option<bool>, // gutters and downpipes at the low eaves of shed, gable and butterfly roofs: yes unless false
+    #[serde(default)] pub solar: Vec<Solar>, // fields of solar panels lying on it
 }
+/// Solar panels on rails a hand above a roof: `cols` side by side along the eave, 1.15 m each, and `rows` up the slope, 1.74 m each. rows x cols is what costs and plans count.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Solar {
+    #[serde(default)] pub side: Option<Side>, // the slope that faces this way; the sunniest one unless given
+    #[serde(default = "one_row")] pub rows: u32,
+    pub cols: u32,
+    #[serde(default)] pub at: Option<[f32; 2]>, // x, z: the middle of the field in plan; the middle of the slope unless given
+    #[serde(default)] pub lying: bool, // panels on their long side, for a slope too short for standing ones
+}
+fn one_row() -> u32 { 1 }
 /// A glazed passage between containers that do not touch. It counts as a container for `c` in rooms, openings and partitions, but not in the number of containers.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -192,6 +222,11 @@ pub struct Link { pub id: String, pub x: f32, pub z: f32, pub y: f32, pub size: 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Steel { pub from: [f32; 3], pub to: [f32; 3], #[serde(default)] pub size: Option<f32>, #[serde(default)] pub shape: Option<String>, #[serde(default)] pub set: Option<String> } // world metres on its centre line; size 0.15; shape box or i; set steel_black (or oak_light and so on for timber posts)
+/// A concrete slab: plan, thickness (its top lies 5 cm above the ground) and the number of anchor bolts that hold the steel down.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Foundation { pub rect: [f32; 4], pub thick: f32, #[serde(default)] pub anchors: u32 }
+pub const SLAB: f32 = 0.05; // top of a slab above the ground
 /// A stop on the tour, inside or out. Everything not given is worked out from the rooms.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -205,7 +240,7 @@ pub struct Stop {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
-pub struct Tour { pub approach: Vec<Stop>, pub inside: Vec<Stop>, pub finale: Vec<Stop> }
+pub struct Tour { pub approach: Vec<Stop>, pub inside: Vec<Stop>, pub finale: Vec<Stop>, #[serde(skip_serializing_if = "Option::is_none")] pub leave: Option<String> } // leave: the terrace from which the tour flies off, instead of going back down
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -239,6 +274,8 @@ pub struct Design {
     #[serde(default)] pub roofs: Vec<Roof>,
     #[serde(default)] pub links: Vec<Link>,
     #[serde(default)] pub steel: Vec<Steel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub foundation: Option<Foundation>, // a slab under the home instead of piers
+    #[serde(skip)] pub towers: Vec<Container>, // the boxes that stand on end, whole; `containers` holds their storeys
     #[serde(default)] pub tour: Tour,
     #[serde(default)] pub hero: Option<Stop>, // the camera of the thumbnail; the tour starts from it
     #[serde(default = "one")] pub plinth: f32,
@@ -246,9 +283,14 @@ pub struct Design {
 impl Design {
     pub fn parse(json: &str) -> Result<Design, String> {
         let mut d: Design = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        for l in &d.links { d.containers.push(Container { id: l.id.clone(), size: 0, x: l.x, z: l.z, y: l.y, dir: if l.size[0] >= l.size[1] { Dir::X } else { Dir::Z }, color: None, doors: None, doors_open: false, clad: vec![], open_air: false, skirt: None, link: Some(l.size), tall: false }); }
+        for c in std::mem::take(&mut d.containers) { let Some(s) = c.stand else { d.containers.push(c); continue }; // a box on end: one container for each storey
+            let whole = Container { dir: if matches!(s, Side::East | Side::West) { Dir::X } else { Dir::Z }, ..c }; let l = whole.tall_m(); let of = ((l - BASE - CEIL) / H).floor() as u32 + 1; let tower = d.towers.len();
+            for n in 0..of { let y = whole.y + BASE + n as f32 * H; let cell = Cell { tower, n, of, y0: if n == 0 { whole.y } else { y }, y1: if n + 1 == of { whole.y + l } else { y + H } }; d.containers.push(Container { id: format!("{}{}", whole.id, n + 1), y, cell: Some(cell), doors: None, skirt: None, ..whole.clone() }); } d.towers.push(whole); }
+        for l in &d.links { d.containers.push(Container { id: l.id.clone(), size: 0, x: l.x, z: l.z, y: l.y, dir: if l.size[0] >= l.size[1] { Dir::X } else { Dir::Z }, color: None, doors: None, doors_open: false, clad: vec![], open_air: false, skirt: None, stand: None, cell: None, link: Some(l.size), tall: false }); }
         for i in 0..d.containers.len() { let c = &d.containers[i]; if d.links.iter().any(|l| l.tall && l.id == c.id) { let q = [(c.x, c.z), (c.x1(), c.z), (c.x, c.z1()), (c.x1(), c.z1())]; let mid = d.roof_over(c, (c.x + c.x1()) / 2.0, (c.z + c.z1()) / 2.0); /* one roof over all of it */ d.containers[i].tall = mid.is_some_and(|m| q.iter().all(|&(x, z)| d.roof_over(c, x, z).is_some_and(|r| std::ptr::eq(r, m)))); } } Ok(d)
     }
+    /// The real boxes: standing ones once, passages not at all.
+    pub fn boxes(&self) -> impl Iterator<Item = &Container> { self.containers.iter().filter(|c| c.link.is_none() && c.cell.is_none()).chain(&self.towers) }
     pub fn container(&self, id: &str) -> Option<&Container> { self.containers.iter().find(|c| c.id == id) }
     /// Floor height of a room: its container's finished floor, or for outdoor rooms the deck under it, else the ground.
     pub fn room_floor(&self, r: &Room) -> f32 {

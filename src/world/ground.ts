@@ -8,6 +8,7 @@ import { libSet } from '../engine/library';
 import type { BiomeDef } from './biomes/types';
 import { clamp, rng } from './noise';
 import type { Relief } from './relief';
+import { PARK, PARK_GLSL } from '../extras/parking-light';
 import { falling, shelter, SHELTER_GLSL, WX_NOISE } from '../engine/surface-weather';
 
 /** Edge lengths (m) of the three painted maps: near, wide, snow; each MAP_N points square, centred on the house. */
@@ -129,13 +130,14 @@ export async function groundShared(d: BiomeDef, relief?: Relief): Promise<Ground
 export function makeGround(d: BiomeDef, sh: GroundShared, o: { displace?: boolean; extra?: (s: THREE.WebGLProgramParametersWithUniforms) => void; key?: string } = {}): GroundMat {
   const base = new THREE.MeshPhysicalMaterial({ name: `land_${d.id}`, roughness: 1, metalness: 0 }); const nl = d.layers.length;
   const m = groundMaterial(base, s => {
-    Object.assign(s.uniforms, sh.uniforms);
+    Object.assign(s.uniforms, sh.uniforms, PARK);
     if (o.displace !== false) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform float uSnow;\n${COMMON(d)}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += gSnowDepth((modelMatrix * vec4(transformed, 1.)).xz).x;');
-    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${PARS(nl, d)}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${PARS(nl, d)}\n${PARK_GLSL}`)
       .replace('#include <map_fragment>', 'Ground g = groundAt(vWp, normalize(vWn)); diffuseColor.rgb = g.albedo;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = g.rough;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(g.n, 0.)).xyz); vec3 nonPerturbedNormal = normalize(vNormal);').replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', /* glsl */`
-        { float ao = g.ao * g.open, sh = gSun(vWp, g.open); reflectedLight.directDiffuse *= sh; reflectedLight.directSpecular *= sh; reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao; reflectedLight.directDiffuse *= mix(1., g.ao, .4); reflectedLight.directSpecular *= g.ao;
+        { vec4 park = pkGround(vWp, normalize(vWn)); /* the roof and the cars of the parking, and its lamps */ reflectedLight.indirectDiffuse *= park.a; reflectedLight.indirectSpecular *= park.a; reflectedLight.indirectDiffuse += park.rgb * BRDF_Lambert(diffuseColor.rgb);
+          float ao = g.ao * g.open, sh = gSun(vWp, g.open); reflectedLight.directDiffuse *= sh; reflectedLight.directSpecular *= sh; reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao; reflectedLight.directDiffuse *= mix(1., g.ao, .4); reflectedLight.directSpecular *= g.ao;
           #if NUM_DIR_LIGHTS > 0
           if (g.snow > .2) { float d = length(vViewPosition); if (d < 14.) { vec2 c = floor(vWp.xz * 260.); vec3 r = fract(sin(vec3(dot(c, vec2(12.99, 78.23)), dot(c, vec2(39.35, 11.13)), dot(c, vec2(73.16, 52.24)))) * 43758.5); vec3 fn = normalize(normal + (r - .5) * 1.3); float k = pow(saturate(dot(fn, normalize(directionalLights[0].direction + normalize(vViewPosition)))), 500.); reflectedLight.directSpecular += reflectedLight.directDiffuse * k * 30. * smoothstep(14., 5., d) * g.snow; } }
           #endif

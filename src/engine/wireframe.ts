@@ -130,7 +130,7 @@ export class Wire implements WireLike {
           const mt = names(o), cat = String(o.userData.cat ?? ''); const kind = /^emit/.test(mt.name) ? KIND.lamp : item ? (/^(plant|cactus)|green_wall/.test(item.m) ? KIND.plant : BUILT.has(this.models[item.m]?.category ?? '') ? KIND.structure : KIND.furniture) : /window|door|glass|opening|frame/.test(cat) || clear(mt) ? KIND.opening : KIND.structure; const room = o.userData.room ?? item?.room ?? -1;
           const key = mover ? `m:${mover.uuid}` : `r:${room}`; put(key, { anchor: mover ?? undefined }, o, mover ? inv.clone().multiply(o.matrixWorld) : o.matrixWorld, kind, !clear(mt), o.geometry, SLOT.get(mt.userData.slot));
         } for (const c of o.children) walk(c, mover, item);
-      }; walk(home.group, null, null);
+      }; walk(home.group, null, null); const park = this.ctx.scene.getObjectByName('parking'); if (park?.children.length) { park.updateMatrixWorld(true); walk(park, null, null); }
     }
     if (world) {
       world.group.updateMatrixWorld(true); const batches = new Set<THREE.InstancedBufferAttribute>(); const walk = (o: THREE.Object3D, cat: string) => {

@@ -14,12 +14,14 @@ export function skyName(s: State) { if (s.weather !== 'sun') return s.hour === '
 export const FADE = 2.5;
 
 /** Ground mist by place: strength per metre and depth in metres on a clear morning. */
-const MIST: Record<Biome, [number, number]> = { forest: [0.009, 9], creek: [0.006, 6], lake: [0.006, 4], meadow: [0.004, 3], desert: [0, 5] };
+const MIST: Record<Biome, [number, number]> = { forest: [0.009, 9], creek: [0.006, 6], lake: [0.006, 4], meadow: [0.004, 3], desert: [0, 5], ozark: [0.0025, 9], buffalo: [0.004, 5], aspen: [0.003, 4], redrock: [0.001, 5] };
 const HOUR_MIST: Record<Hour, number> = { morning: 0.5, noon: 0, golden: 0.3, dusk: 0.45, night: 0.35 };
 interface Aim { snow: number; wet: number; rain: number; snowfall: number; wind: number; night: number; lamps: number; fire: number; az: number; el: number; sun: THREE.Color; sky: THREE.Color[]; clear: number[]; mist: number; depth: number; share: number; glow: number }
 /** The air of a setting: extinction of clear air per metre (red, green, blue: blue goes first, so distance turns blue) and the mist. */
 function airOf(s: State): Pick<Aim, 'clear' | 'mist' | 'depth' | 'share' | 'glow'> {
   const falling = s.weather === 'rain', winter = s.season === 'winter'; let clear = falling ? (winter ? [18, 19, 20] : [5, 5.5, 6.2]) : s.weather === 'cloud' ? [1.5, 1.75, 2.2] : [0.5, 0.8, 1.5]; if (s.biome === 'desert' && !falling) clear = [0.55, 0.7, 1.0];
+  if (s.biome === 'aspen' || s.biome === 'redrock') clear = falling ? (winter ? [9, 9.5, 10] : [1.7, 1.9, 2.2]) : s.weather === 'cloud' ? [0.7, 0.85, 1.1] : [0.26, 0.42, 0.8]; // thin dry air: peaks stay sharp at ten kilometres, and a shower only veils them
+  if ((s.biome === 'ozark' || s.biome === 'buffalo') && s.weather === 'sun') clear = winter ? [0.7, 1.05, 1.8] : [0.95, 1.45, 2.5]; // warm damp air: every ridge bluer than the one before it
   let [mist, depth] = MIST[s.biome]; mist *= HOUR_MIST[s.hour]; if (winter) mist *= 0.6; if (s.weather === 'cloud') { mist = mist * 0.7 + 0.0006; depth = Math.max(depth, 14); } if (falling) { mist = mist * 0.5 + (s.biome === 'forest' ? 0.0045 : 0.0022); depth = 28; }
   return { clear: clear.map(v => v * 1e-4), mist, depth, share: s.biome === 'forest' ? 0.35 : 0.6, glow: s.biome === 'forest' ? 0.55 : 0.8 };
 }
@@ -78,7 +80,7 @@ export class Atmosphere implements AtmosphereLike {
   update(dt: number) {
     const { ctx, sun, dome, conditions: c } = this; let moving = this.dirty; this.dirty = false; if (!this.started) return moving; const level = ctx.quality(); if (level !== this.level) { this.level = level; const q = LOOK[level]; this.shadow.resize(q.shadowMap, q.shadowLand); setSunTaps(q.shadowSearch, q.shadowFilter); }
     if (this.t < 1) { this.t = Math.min(1, this.t + dt * this.rate); const x = this.t; this.blend(x * x * x * (x * (6 * x - 15) + 10)); moving = true; if (this.t >= 1) { this.done?.(); this.done = undefined; } } dome.u.time.value += dt; dome.visible = !ctx.state.wire;
-    const h = ctx.home(); if (h) { const { lo, hi } = h.info; this.box.min.set(lo[0] - 1.2, Math.min(-0.3, lo[1]), lo[2] - 1.2); this.box.max.set(hi[0] + 1.2, hi[1] + 0.6, hi[2] + 1.2); air.set([lo[0], lo[1], lo[2], 1, hi[0], hi[1], hi[2], 0], 16); } else { this.box.min.set(-6, 0, -4); this.box.max.set(6, 4, 4); air[19] = 0; }
+    const h = ctx.home(); if (h) { const { lo, hi } = h.info; this.box.min.set(lo[0] - 1.2, Math.min(-0.3, lo[1]), lo[2] - 1.2); this.box.max.set(hi[0] + 1.2, hi[1] + 0.6, hi[2] + 1.2); air.set([lo[0], lo[1], lo[2], 1, hi[0], hi[1], hi[2], 0], 16); const p = ctx.scene.getObjectByName('parking')?.userData.box as THREE.Box3 | undefined; if (p) this.box.union(p); /* the cars' place gets shadows as fine as the home's */ } else { this.box.min.set(-6, 0, -4); this.box.max.set(6, 4, 4); air[19] = 0; }
     sun.color.copy(c.sun); const m = this.box.getCenter(sun.target.position); sun.position.copy(m).addScaledVector(c.sunDir, 80); this.shadow.aim(c.sunDir, this.box, ctx.camera.position, c.sun.r + c.sun.g + c.sun.b > 1e-4, moving || !dt);
     if (!dt) { const r = ctx.renderer, old = r.getRenderTarget(); r.setRenderTarget(this.speck); r.render(ctx.scene, this.blind); r.setRenderTarget(old); } // settling: the room probes are taken before the first frame is drawn and need shadows
     return moving;

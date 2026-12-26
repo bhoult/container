@@ -1,0 +1,122 @@
+// One sheet for every container: what to cut, where, and in which order. Before them one with the rules that hold for all boxes.
+import { h, type Kid } from '../ui/dom.ts';
+import { beside, both, Draw, fit, flow, ft, head, inch, IN, INCH, list, mm, para, pxPerM, SCALES, scaleText, table, type Scale } from './base.ts';
+import { container, ends, faceName, FRAME, frames, HEADERS, long, patio, postFor, storeysAbove, WIDE, world, type Frame, type Section } from './struct.ts';
+import { LESS } from './glass.ts';
+import { pierced, type Pierced } from './holes.ts';
+import { sheet } from './numbers.ts';
+import { at } from './order.ts';
+import type { BoxFace, BoxPlan, PlanCtx, Sheet } from './types.ts';
+import { stacks, uprightSheet } from './upright.ts';
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1), two = (m: number) => [ft(m), h('small', null, ` ${mm(m)}`)], by = (a: number, b: number) => [ft(a), ' × ', ft(b), h('small', null, ` ${mm(a)} × ${mm(b)}`)];
+/** The section as one says it, and how it lies. */
+export const lies = (s: Section, flat: boolean) => `${s.name}${flat ? ', flat' : ''}`;
+const EDGE = { left: 92, right: 92, top: 60, low: 104 }, uniq = (v: number[]) => v.sort((p, q) => p - q).filter((e, i, l) => !i || e - l[i - 1] > 0.003);
+const lying = (f: BoxFace) => f.face === 'roof' || f.face === 'floor';
+
+/** The chain of sizes over a face, and the room it needs: narrow fields step up one over the other. */
+function chainOf(f: BoxFace, cuts: Frame[], s: Scale) { const k = pxPerM(s), U = uniq(cuts.filter(q => !q.cut.inDoors).flatMap(q => [q.line[0], q.line[2]])), chain = uniq([0, ...U, f.l]), tight = chain.slice(1).map((v, i) => (v - chain[i]) * k < 50); return { U, chain, top: EDGE.top + 21 * tight.reduce((m, _, i) => { let n = 0; while (tight[i + n]) n++; return Math.max(m, n - 1); }, 0) }; }
+/** One face of a box with its cuts. Walls from outside, roof and floor from above. */
+export function faceDrawing(c: PlanCtx, b: BoxPlan, f: BoxFace, cuts: Frame[], small: Pierced[], s: Scale, top = 0, name?: [string, string]): Draw {
+  const k = pxPerM(s), W = f.l * k, H = f.h * k, real = cuts.filter(q => !q.cut.inDoors), { U, chain, top: own } = chainOf(f, cuts, s), M = { ...EDGE, top: Math.max(top, own) }, g = new Draw(M.left + W + M.right, M.top + H + M.low, k, M.left, M.top + H), lie = lying(f), [L, R, B, T] = f.keep, base = lie ? 0 : B, x1 = f.l, y1 = f.h, doors = container(c.d, b.id).doors;
+  // what must stay: posts and rails
+  if (lie) { g.r(0, 0, x1, y1, 'main'); for (const [a0, b0, a1, b1] of [[0, 0, x1, B], [0, y1 - T, x1, y1], [0, B, L, y1 - T], [x1 - R, B, x1, y1 - T]]) g.r(a0, b0, a1, b1, 'thin grey'); if (f.face === 'floor') for (const m of b.members) { for (const e of [m, m + c.core.crossW]) g.l(e, B, e, y1 - T, 'far'); } for (const u of [0, x1 - 0.178]) for (const v of [0, y1 - 0.162]) g.r(u, v, u + 0.178, v + 0.162, 'solid'); }
+  else { g.r(0, 0, x1, y1, 'thin white'); g.r(L, 0.012, x1 - R, B, 'thin grey'); g.r(L, y1 - T, x1 - R, y1 - 0.006, 'thin grey'); for (const [p, q] of [[0, L], [x1 - R, x1]]) { g.r(p, 0, q, y1, 'thin grey'); for (const v of [0, y1 - 0.118]) g.r(p, v, q, v + 0.118, 'solid'); } g.r(0, 0, x1, y1, 'main'); if (f.doors) { g.l(x1 / 2, B, x1 / 2, y1 - T, 'thin'); if (!f.doorsOpen) for (const u of [0.22, 0.4, 0.6, 0.78]) g.l(x1 * u, B, x1 * u, y1 - T, 'far'); } g.l(L, b.floor, x1 - R, b.floor, 'hid soft'); }
+  for (const q of cuts) {
+    const [u0, v0, u1, v1] = q.line, [a0, b0, a1, b1] = q.cut.clear; g.r(u0, v0, u1, v1, q.cut.inDoors ? 'hid white' : 'cut white'); g.l(a0, b0, a1, b1, 'far'); g.l(a0, b1, a1, b0, 'far'); g.r(a0, b0, a1, b1, 'thin'); if (!lie && q.header && !q.flat && q.sides.top) g.r(u0 + (q.sides.left ? c.core.fit : 0), b1, u1 - (q.sides.right ? c.core.fit : 0), v1 - c.core.fit, 'thin grey').text(g.X((a0 + a1) / 2), g.Y((b1 + v1) / 2) + 2.8, (a1 - a0) * k > 90 && (v1 - b1) * k > 9.5 ? q.header.name : '', { size: 8 });
+    g.tag(g.X((a0 + a1) / 2), g.Y((b0 + b1) / 2), String(q.n), 9);
+  }
+  for (const p of small) { const r = Math.max(1.8, p.d / 2 * k); g.ring(g.X(p.u), g.Y(p.v), r, 'main white'); }
+  { const up = small.map(p => g.Y(p.v) + (!lie && p.v > f.h - 0.4 ? 9 : -10)), at = small.map(p => g.X(p.u)); small.forEach((p, i) => g.text(at[i] + (small.some((o, j) => j < i && Math.abs(at[j] - at[i]) < 9 && Math.abs(up[j] - up[i]) < 9) ? 9 : 0), up[i] + 5, p.tag, { size: 9, bold: true })); }
+  // sizes: a chain above, distances from the left end below, heights at both sides
+  g.dimX(chain, M.top - 12, { out: -1, size: 8, from: M.top - 2 });
+  const run = (v: number) => `${ft(v)} (${mm(v)})`; if (U.length) g.runX(U.map(v => ({ v, say: run(v), strong: true })), M.top + H + 2, M.top + H + 16, { lo: M.left + 2, hi: M.left + W + 40 });
+  const V = uniq(real.flatMap(q => [q.line[1], q.line[3]]).filter(v => v > base + 0.003)); if (V.length) g.runY(V.map(v => ({ v, say: run(v - base), strong: true })), M.left - 2, M.left - 16, { lo: M.top - 6, hi: M.top + H });
+  if (!lie && cuts.length) { const F = uniq(cuts.flatMap(q => [q.cut.clear[1], q.cut.clear[3]]).filter(v => v > b.floor + 0.02)); g.runY([{ v: b.floor, say: 'floor' }, ...F.map(v => ({ v, say: run(v - b.floor) }))], M.left + W + 2, M.left + W + 16, { lo: M.top - 6, hi: M.top + H + 4 }); }
+  const [l, r] = name ?? ends(b, f.face), nm = (e: string) => name ? e : `${cap(e)} end${doors === e ? ', cargo doors' : ''}`; g.text(2, M.top + H + M.low - 3, nm(l), { at: 'start', size: 8.5, bold: true }); g.text(M.left + W + M.right - 2, M.top + H + M.low - 3, nm(r), { at: 'end', size: 8.5, bold: true });
+  return g;
+}
+
+const across = (f: BoxFace, b: BoxPlan) => f.face === 'roof' || f.face === 'floor' ? (b.dir === 'x' ? 'south' : 'west') : '';
+function faceTable(F: BoxFace[], b: BoxPlan, cuts: Frame[]) {
+  const f = F[0], lie = lying(f), what = (q: Frame) => `${F.length > 1 ? `${faceName(q.face.face)}: ` : ''}${q.what}${q.room ? `, ${q.room}` : ''}`; return table(['No.', 'What', 'Left edge of the cut', 'Right edge', 'Cut, width × height', lie ? `From the ${across(f, b)} side` : 'Above the rail', 'Clear hole', lie ? 'Along, across' : 'Over it'], cuts.map(q => { const base = lie ? 0 : q.face.keep[2], [u0, v0, u1, v1] = q.line, [a0, b0, a1, b1] = q.cut.clear, x = q.pieces.find(p => p.role === 'cross piece')?.sec; return q.cut.inDoors
+    ? [String(q.n), what(q), 'no cut: in the door frame', '', '', two(b0 - base), by(a1 - a0, b1 - b0), lies(q.header!, q.flat)]
+    : [String(q.n), what(q), two(u0), two(u1), by(u1 - u0, v1 - v0), v0 - base < 0.004 ? 'on the rail' : two(v0 - base), by(a1 - a0, b1 - b0), lie ? `${q.header ? lies(q.header, q.flat) : FRAME.name}${x && x !== q.header ? `, ${x.name}` : ''}` : q.sides.top ? lies(q.header!, q.flat) : 'the rail']; }), { cls: 'cuts' });
+}
+const smallTable = (f: BoxFace, b: BoxPlan, small: Pierced[]) => table(['', 'Small hole', 'Middle from the left end', lying(f) ? `From the ${across(f, b)} side` : 'Above the rail', 'Across', 'Sheet'], small.map(p => [p.tag, p.what, two(p.u), two(p.v - (lying(f) ? 0 : f.keep[2])), inch(p.d), p.from]));
+
+/** A box from above, its holes with their numbers. */
+function key(b: BoxPlan, all: Frame[], s: Scale): Draw {
+  const k = pxPerM(s), E = 34, x = b.dir === 'x', w = x ? b.l : b.w, d = x ? b.w : b.l, g = new Draw(w * k + 2 * E, d * k + 2 * E, k, E, E, -1), t = 0.1; g.r(0, 0, w, d, 'main white'); g.r(t, t, w - t, d - t, 'thin');
+  const spot = (f: Frame): [number, number, number, number] => { const [u0, , u1] = f.cut.clear, F = f.face.face; return F === 'south' ? [u0, d - t, u1, d] : F === 'north' ? [w - u1, 0, w - u0, t] : F === 'east' ? [w - t, d - u1, w, d - u0] : [0, u0, t, u1]; };
+  const far = new Map<string, number[]>(); for (const f of all) { const F = f.face.face; if (F === 'roof' || F === 'floor') { const [u0, v0, u1, v1] = f.cut.clear, r = x ? [u0, d - v1, u1, d - v0] : [v0, u0, v1, u1]; g.r(r[0], r[1], r[2], r[3], F === 'roof' ? 'hid' : 'thin'); const up = all.some(o => o !== f && lying(o.face) && Math.abs(o.cut.clear[0] - u0) + Math.abs(o.cut.clear[1] - v0) < 0.4); g.tag(g.X((r[0] + r[2]) / 2) + (up ? (F === 'roof' ? -10 : 10) : 0), g.Y((r[1] + r[3]) / 2), String(f.n)); continue; }
+    const r = spot(f); g.r(r[0], r[1], r[2], r[3], 'cut white'); const ns = F === 'south' || F === 'north', m = ns ? g.X((r[0] + r[2]) / 2) : g.Y((r[1] + r[3]) / 2), l = far.get(F) ?? []; far.set(F, l); const step = l.some(p => Math.abs(p - m) < 17) ? 26 : 13; l.push(m); if (F === 'south') g.tag(m, g.Y(d) + step, String(f.n)); else if (F === 'north') g.tag(m, g.Y(0) - step, String(f.n)); else if (F === 'east') g.tag(g.X(w) + step, m, String(f.n)); else g.tag(g.X(0) - step, m, String(f.n)); }
+  for (const [px, pz] of [[0, 0], [w, 0], [0, d], [w, d]]) g.box(g.X(px) - 3, g.Y(pz) - 3, g.X(px) + 3, g.Y(pz) + 3, 'solid'); { const lie = all.filter(f => lying(f.face)).map(f => [f.cut.clear[0], f.cut.clear[2]]), at = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9].find(t => lie.every(([p, q]) => { const e = 13 / k; return b.l * t + e < p || b.l * t - e > q; })) ?? 0.5; g.text(g.X(x ? b.l * at : w / 2), g.Y(x ? d / 2 : b.l * at) + 4, b.id, { size: 13, bold: true }); } g.north(g.X(w) + 26, 22, 5); return g;
+}
+
+/** What is left between two holes, or between a hole and a corner post, when it is too narrow to keep. */
+function strips(b: BoxPlan, all: Frame[]): string[] {
+  const out: string[] = []; for (const f of b.faces) { if (lying(f)) continue; const l = all.filter(q => q.face === f && !q.cut.inDoors).sort((p, q) => p.line[0] - q.line[0]); for (const p of l) {
+    for (const q of l) if (q !== p && q.line[0] > p.line[2] - 1e-3 && q.line[0] - p.line[2] < 0.1 && Math.min(p.line[3], q.line[3]) > Math.max(p.line[1], q.line[1])) { const w = q.line[0] - p.line[2]; out.push(w < 1e-3 ? `No. ${p.n} and ${q.n} have one post between them, ${postFor(q.cut.clear[0] - p.cut.clear[2]).name}, in the middle of the ${inch(q.cut.clear[0] - p.cut.clear[2], 8)} between the clear holes. ${p.wide || q.wide ? 'It gets one slot, as wide as it is and 1/8 in more' : 'Cut both as one hole'}. What is left beside the post, ${inch((q.cut.clear[0] - p.cut.clear[2] - postFor(q.cut.clear[0] - p.cut.clear[2]).b * INCH) / 2)} on each side, is filled when the windows or the lining go in.` : `Between no. ${p.n} and ${q.n} only ${inch(w, 8)} of wall is left. ${p.wide || q.wide ? 'It goes when the slots for the posts are cut' : 'Cut it out with them'}: set both posts and close the gap between them with flat bar.`); }
+    for (const [w, at] of [[p.line[0] - f.keep[0], 'left'], [f.l - f.keep[1] - p.line[2], 'right']] as const) if (w > 1e-3 && w < 0.045) out.push(`Between no. ${p.n} and the corner post at the ${at} only ${inch(w, 8)} of wall is left. Grind it off the post and close the gap with flat bar.`); } } return out;
+}
+function boxSheet(c: PlanCtx, b: BoxPlan, i: number): Sheet {
+  const all = frames(c).get(b.id)!, small = pierced(c, b), D = container(c.d, b.id), room = 9.9 * IN - EDGE.left - EDGE.right, sizes: Scale[] = [], up = storeysAbove(c.core, b), lb = all.flatMap(f => f.pieces).reduce((s, p) => s + p.sec.lb * p.n * p.len / 0.3048, 0), wide = all.filter(f => f.wide), twins = all.filter(f => f.cut.to && c.core.boxes.some(o => o.id === f.cut.to));
+  const mate = (f: Frame) => frames(c).get(f.cut.to!)?.find(o => o.cut.to === b.id && Math.abs(o.cut.clear[2] - o.cut.clear[0] - f.cut.clear[2] + f.cut.clear[0]) < 0.02 && Math.abs(mid(o) - mid(f)) < 0.05), mid = (f: Frame) => { const m = (f.cut.clear[0] + f.cut.clear[2]) / 2, q = f.box; return f.face.face === 'south' ? q.x + m : f.face.face === 'north' ? q.x + (q.dir === 'x' ? q.l : q.w) - m : f.face.face === 'west' ? q.z + m : q.z + (q.dir === 'x' ? q.w : q.l) - m; };
+  const pairs = twins.map(f => [f, mate(f)] as const).filter((p): p is readonly [Frame, Frame] => !!p[1]);
+  const cutsOf = (f: BoxFace) => all.filter(q => q.face === f), holesOf = (f: BoxFace) => small.filter(p => p.face === f.face), rows = (n: number) => n ? 28 + 21 * n : 0;
+  /** The largest scale at which drawing and table of the cuts of these faces, side by side, stay on one page. The list of small holes may run over. */
+  const pick = (F: BoxFace[], wide: number) => { const f = F[0], n = rows(F.reduce((s, q) => s + cutsOf(q).length, 0)), from = SCALES.indexOf(fit(f.l, f.h, [wide, 3.6 * IN])); return SCALES.slice(from).find(s => Math.max(...F.map(q => chainOf(q, cutsOf(q), s).top)) + f.h * pxPerM(s) + EDGE.low + 34 + n < 570) ?? SCALES.at(-1)!; };
+  const title = (f: BoxFace) => { const near = f.beside.filter(n => c.core.boxes.some(o => o.id === n.id)).map(n => `box ${n.id}`); return `${cap(faceName(f.face))} of box ${b.id}, ${lying(f) ? 'seen from above' : 'seen from outside'}${near.length ? `, against ${near.join(' and ')}` : ''}`; };
+  const block = (F: BoxFace[], s: Scale) => { sizes.push(s); const top = Math.max(...F.map(f => chainOf(f, cutsOf(f), s).top)), d = F.map(f => [head(title(f)), faceDrawing(c, b, f, cutsOf(f), holesOf(f), s, top).node(`${faceName(f.face)} of box ${b.id}`)]), cuts = F.flatMap(cutsOf); blocks.push(h('div', { class: 'face' }, F.length > 1 ? beside('1fr 1fr', ...d.map(e => h('div', null, e))) : d[0], cuts.length ? faceTable(F, b, cuts.sort((p, q) => p.n - q.n)) : null), ...F.filter(f => holesOf(f).length).flatMap(f => [...(F.length > 1 ? [head(`Small holes, ${faceName(f.face).toLowerCase()}`)] : []), smallTable(f, b, holesOf(f))])); };
+  const used = b.faces.filter(f => cutsOf(f).length || holesOf(f).length), longs = used.filter(f => long(b, f.face)), shorts = used.filter(f => !long(b, f.face)), none = b.faces.filter(f => !used.includes(f)), ls = longs.map(f => pick([f], room)).sort((p, q) => q.k - p.k)[0], blocks: Node[] = [];
+  for (const f of longs.filter(q => !lying(q))) block([f], ls); if (shorts.length) block(shorts, pick(shorts, shorts.length > 1 ? 4.9 * IN - EDGE.left - EDGE.right : room)); for (const f of longs.filter(lying)) block([f], ls);
+  const notes: Kid[] = [
+    none.length ? `Nothing to cut in the ${none.map(f => faceName(f.face).toLowerCase()).join(', ')}.` : null,
+    D.doors && !D.doors_open ? `The cargo doors at the ${D.doors} end stay as they are.` : D.doors ? `The cargo doors at the ${D.doors} end stand open. The wall behind them is a frame set into the door opening, nothing is cut there.` : null,
+    pairs.length ? `These go on through a wall of the next box: ${pairs.map(([f, m]) => `no. ${f.n} with no. ${m.n} of box ${f.cut.to}`).join(', ')}. One way through two walls: mark both from the same end of the home, and hold a level across before you cut.` : null,
+    ...strips(b, all),
+    ...all.filter(f => f.cut.kind === 'stair').map(f => { const at = (q: Frame) => world(q.box, q.face.face, (q.cut.clear[0] + q.cut.clear[2]) / 2, (q.cut.clear[1] + q.cut.clear[3]) / 2), [x, z] = at(f), o = [...frames(c).values()].flat().find(q => q.box !== b && q.cut.kind === 'stair' && q.face !== f.face && Math.hypot(at(q)[0] - x, at(q)[1] - z) < 0.3), n = b.members.filter(m => m + c.core.crossW > f.line[0] && m < f.line[2]).length;
+      return f.face.face === 'floor' ? `No. ${f.n} goes through ${n} cross members. Prop the floor on both sides first. Weld in the two cross pieces from rail to rail, then the trimmers between them, then cut the members and weld their ends to the trimmers.${o ? ` It lies over no. ${o.n} of box ${o.box.id}.` : ''}` : `No. ${f.n}: frame in from below first, then cut the sheet inside it.${o ? ` The well goes on through the floor above, no. ${o.n} of box ${o.box.id}: mark both from the same corner of the home, and check with a plumb line before the second cut.` : ''}`; }),
+    wide.length ? `No. ${wide.map(f => f.n).join(', ')}: posts and header go in first. Leave the wall under the header standing: it keeps the box stiff on the crane. It comes out after crane day, step ${at(c, 'wide') || at(c, 'crane')} of the order of work on S3, ${at(c, 'wide') ? 'with a nibbler or shears, without a disc or a flame: by then there is foam in the floor' : 'before there is any foam'}.` : null,
+    up ? `${up === 1 ? 'One storey stands' : `${up} storeys stand`} on this box. Its corner posts carry them: no cut and no hole in the posts, and no weld on them but the short ones where a frame ends at a post.` : null, patio(c.d, b) ? 'A terrace lies on this roof. The headers in the tables are sized for it.' : null];
+  return { no: `C${i + 1}`, title: `Cutting box ${b.id}`, scale: [...new Set(sizes.map(s => s.k))].length === 1 ? scaleText(sizes[0]) : undefined, body: flow(beside('1.15fr 1fr', h('div', null, key(b, all, fit(b.dir === 'x' ? b.l : b.w, b.dir === 'x' ? b.w : b.l, [5.0 * IN - 68, 4.4 * IN - 68], 24)).node(`Box ${b.id} from above with its holes`, { fit: true }), para(`Box ${b.id}: ${b.size} ft high cube, ${both(b.l)} long, ${both(b.w)} wide, ${both(b.h)} high. ${all.length ? `${all.length} holes, about ${Math.round(lb)} lb of frame steel (S1).` : 'No holes.'}`), all.some(f => lying(f.face)) ? para('Dashed: hole in the roof. Thin line: hole in the floor.') : null), h('div', null, head('In this order'), h('ol', { class: 'steps' }, all.map(f => h('li', null, `${faceName(f.face.face)}: ${f.what}${f.room ? `, ${f.room}` : ''}`))))), notes.some(Boolean) ? list(notes.filter(Boolean)) : null, ...blocks), foot: `Measure along from the left end of the box, up from the top edge of the bottom rail. The heavy line is the cut, the thin one the clear hole inside the frame. Grey stays whole. Rules and allowances: C0. Left is left as you stand in front of the wall${longs.some(lying) ? '; roof and floor are seen from above' : ''}.` };
+}
+
+/** Details at a quarter of their size: the frame in the wall. */
+function jamb(c: PlanCtx): Draw {
+  const s = SCALES[0], k = pxPerM(s), g = new Draw(300, 170, k, 20, 105), D = 0.036, b = FRAME.b * INCH, d = FRAME.d * INCH, e = c.core.fit, x = 0.118;
+  g.poly([[0, 0], [0.012, 0], [0.012 + 0.034, D], [0.012 + 0.034 + 0.036, D], [x, 0.004]].map(([u, v]) => [g.X(u), g.Y(v)]), 'cut'); const x0 = x + e; g.r(x0, -0.004, x0 + b, d - 0.004, 'main grey'); g.r(x0 + 0.0048, 0.0008, x0 + b - 0.0048, d - 0.0088, 'thin white'); g.raw(`<g class="solid"><path d="M${g.X(x - 0.006)} ${g.Y(-0.001)}L${g.X(x0 + 0.004)} ${g.Y(-0.001)}L${g.X(x0)} ${g.Y(-0.009)}z"/></g>`);
+  g.line(g.X(x0 + b), g.Y(-0.03), g.X(x0 + b), g.Y(d + 0.025), 'hid'); g.dimX([x, x0, x0 + b], g.Y(-0.034), { out: 1, size: 8, say: (_, i) => i ? '2″' : '1⁄8″' }); g.dimY([-0.004, d - 0.004], g.X(x0 + b) + 26, { out: 1, size: 8, say: () => '3″' });
+  g.text(g.X(0.03), g.Y(D) - 9, 'wall sheet', { size: 8.5 }); g.text(g.X(x0 + b) + 48, g.Y(d + 0.012), 'clear hole', { size: 8.5, at: 'start' }); g.text(8, 12, 'Frame beside a hole, from above', { size: 9.5, at: 'start', bold: true }); g.text(8, 166, 'outside', { size: 8.5, at: 'start' }); g.text(8, 28, 'inside', { size: 8.5, at: 'start' }); return g;
+}
+function overhead(c: PlanCtx): Draw {
+  const s = SCALES[1], k = pxPerM(s), g = new Draw(300, 230, k, 84, 204), H = c.core.boxes[0]?.h ?? 2.896, top = H, h0 = HEADERS[2], cl = 0.17 + 2.35, y = (v: number) => v - cl, dp = h0.d * INCH, w = h0.b * INCH, e = c.core.fit;
+  g.r(0.004, y(top - 0.066), 0.064, y(top - 0.006), 'main grey'); g.r(0.007, y(top - 0.063), 0.061, y(top - 0.009), 'thin white'); g.l(0.064, y(top - 0.012), 0.42, y(top - 0.008), 'cut'); g.poly([[0.02, y(cl) + dp + e], [0.02, y(top - 0.066)]].map(([u, v]) => [g.X(u), g.Y(v)]), 'cut'); g.r(0.002, 0, 0.002 + w, dp, 'main grey'); g.r(0.008, 0.006, w - 0.004, dp - 0.006, 'thin white'); g.l(-0.05, 0, 0.42, 0, 'hid');
+  g.dimY([0, dp, y(top)], g.X(-0.07), { out: -1, size: 8, say: (v, i) => i ? ft(v) : inch(v) }); const say = (x: number, v: number, t: string) => g.text(g.X(x), g.Y(v) + 3, t, { size: 8.5, at: 'start' }); say(0.1, y(top - 0.036), 'top side rail: never cut'); say(0.1, dp + 0.055, 'wall sheet stays, welded to the header'); say(0.1, dp / 2, 'header on its two posts'); say(0.1, -0.03, 'clear hole'); g.text(8, 12, 'Header over a wide hole, cut through', { size: 9.5, at: 'start', bold: true }); g.text(g.X(0.01), 226, 'outside | inside', { size: 8.5 }); return g;
+}
+function foot(c: PlanCtx): Draw {
+  const s = SCALES[1], k = pxPerM(s), g = new Draw(300, 212, k, 84, 190), b = c.core.boxes[0], fl = b?.floor ?? 0.17, rail = 0.155, w = FRAME.d * INCH;
+  g.poly([[0.044, 0.012], [0.004, 0.012], [0.004, rail], [0.052, rail]].map(([u, v]) => [g.X(u), g.Y(v)]), 'cut'); g.r(0.004, rail, 0.004 + w, rail + 0.2, 'main grey'); g.r(0.009, rail + 0.003, w - 0.001, rail + 0.2, 'thin white'); g.r(0.064, 0.018, 0.42, 0.138, 'thin white'); g.r(0.085, 0.138, 0.42, 0.138 + 0.028, 'thin grey'); g.l(0.085, fl, 0.42, fl, 'main'); g.dimY([0, rail, fl + 0.0], g.X(-0.05), { out: -1, size: 8 });
+  const say = (x: number, v: number, t: string) => g.text(g.X(x), g.Y(v) + 3, t, { size: 8.5, at: 'start' }); say(0.13, rail + 0.15, 'post, welded to the rail'); say(0.13, fl + 0.03, 'finished floor'); say(0.13, 0.078, 'cross member'); g.text(8, 12, 'Post of a hole down to the floor', { size: 9.5, at: 'start', bold: true }); say(0.13, -0.03, 'underside of the castings'); return g;
+}
+function rules(c: PlanCtx): Sheet {
+  const e = c.core.tube + c.core.fit, deep = [...frames(c).values()].flat().some(f => f.header && !f.flat && f.face.face !== 'roof' && f.face.face !== 'floor');
+  return { no: 'C0', title: 'Marking and cutting: rules for every box', scale: `${SCALES[0].us} and ${SCALES[1].us} (1:4 and 1:8)`, body: flow(beside('1fr 1fr', h('div', null,
+    head('Sizes'), list([
+      ['The cut is larger than the clear hole by ', both(e), ' on every side: 2 in of frame tube and 1/8 in to slip it in. The tables have it in them. Add nothing.'],
+      deep ? 'Over holes where the frame tube lying flat is too weak, the header is a deeper tube on edge, and the cut goes up by that much. The column "Over it" names the tube. Also in the tables.' : null,
+      'Next to a corner post or a rail the cut stops at the steel. There the post or the rail is that side of the frame.',
+      [`Order windows and doors ${inch(LESS)} (${mm(LESS)} mm) smaller than the clear hole both ways, or give the maker the clear hole as "rough opening".`, ' Have them on site, and measured, before you cut.'],
+    ].filter(Boolean) as Kid[]), head('Where to hold the tape'), list([
+      'Along: from the left end of the box, the outer face of the corner casting. Every mark from there. Never from the last hole, or small errors add up.',
+      'Up: from the top edge of the bottom rail, where the wall sheet begins. Finished floor is about 5/8 in above it.',
+      'Then measure back from the right end: the chain of sizes above each drawing must close.',
+      'Check that both diagonals of the marked hole are equal. Mark on tape with a straight board screwed over the ribs. A line drawn by hand over the ribs wanders.',
+    ])), h('div', null, head('Never cut, notch, drill or burn'), list([
+      'Corner posts and corner castings: they carry the whole home.', 'Top and bottom side rails, end rails, door sill and door header.', 'Cross members under the floor, except where a sheet shows a stair well with its new steel around it.', 'Where a cut runs along one of these, cut the sheet 1/4 in away from it and grind the rest down to the weld. No mark of the disc may stay in the steel.',
+    ]), head('Measure your own box first'), para('These sheets use a standard 9 ft 6 in high cube: rails, posts and floor as makers build them. Boxes differ. Before the first mark, measure the length, width and height, the width of the posts, the height of both rails, and the step from the bottom rail up to the plywood. Differences over 1/4 in: write your own figure on the sheet and move the hole, not the window. Walls are steel of 1/16 in (1.6 mm), near the ends 5/64 in (2 mm), with ribs 1 7/16 in deep. The floor is 1 1/8 in plywood on cross members about every 12 in.'))),
+    beside('1fr 1fr 1fr', jamb(c).node('Frame beside a hole'), overhead(c).node('Header'), foot(c).node('Post on the bottom rail'))), foot: `These rules are not repeated on the box sheets. The order of work stands on S3, tools and safety on ${sheet(c, 'hand')}.` };
+}
+export function cutting(c: PlanCtx): Sheet[] { return c.core.boxes.length ? [rules(c), ...c.core.boxes.filter(b => (b.storey?.n ?? 1) === 1).map((b, i) => b.storey ? uprightSheet(c, stacks(c).find(q => q[0] === b)!, i + 1) : boxSheet(c, b, i))] : []; }

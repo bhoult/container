@@ -11,14 +11,14 @@ pub struct Light { pub room: i32, pub chart: Option<usize> }
 impl Light { pub fn key(&self, set: &str, tint: Option<&str>, cat: &'static str) -> Key { Key { mat: set.into(), tint: tint.map(Into::into), room: self.room, light: if self.room >= 0 { LIGHT_VOLUME } else if self.chart.is_some() { LIGHT_AO } else { LIGHT_ENV }, mover: -1, cat } } }
 /// Materials of a unit: outside part, inside part, and which mover they ride on.
 #[derive(Clone)]
-struct Mats { o: Key, i: Key, chart: Option<usize>, split: f32 }
+pub(crate) struct Mats { pub o: Key, pub i: Key, pub chart: Option<usize>, pub split: f32 }
 impl Mats { fn on(&self, id: i32) -> Mats { let mut m = self.clone(); m.o.mover = id; m.i.mover = id; m } fn at(&self, split: f32) -> Mats { Mats { split, ..self.clone() } } }
 
 const GLASS_T: f32 = 0.024; // double glazing
 
 impl Gen<'_> {
     /// A bar across the wall's thickness, split where the glass is so that each half gets the right light.
-    fn bar(&mut self, m: &Mats, f: &Frame, a: [f32; 2], y: [f32; 2], d: [f32; 2], r: f32) {
+    pub(crate) fn bar(&mut self, m: &Mats, f: &Frame, a: [f32; 2], y: [f32; 2], d: [f32; 2], r: f32) {
         if a[1] - a[0] < 1e-4 || y[1] - y[0] < 1e-4 { return; }
         if d[0] < m.split - 0.002 { let (lo, hi) = f.cuboid(a[0], a[1], y[0], y[1], d[0], d[1].min(m.split)); self.b.block(&m.o, lo, hi, r, m.chart); } if d[1] > m.split + 0.002 { let (lo, hi) = f.cuboid(a[0], a[1], y[0], y[1], d[0].max(m.split), d[1]); self.b.block(&m.i, lo, hi, r, None); }
     }
@@ -64,6 +64,7 @@ impl Gen<'_> {
     }
 
     pub fn unit(&mut self, u: &Unit) {
+        if u.style.contains("arched") && matches!(u.kind, OpeningKind::Window | OpeningKind::Glass | OpeningKind::Door) { return self.arched(u); } if u.kind == OpeningKind::Window && u.style.contains("round") { return self.round_window(u); }
         let f = &u.f; let trim = self.trim(); let has = |w: &str| u.style.contains(w); let (set, tint) = if has("timber") { ("lib_oak_light", None) } else { ("lib_paint_satin", Some(trim.as_str())) }; let g = 0.052;
         let inner = Light { room: u.room, chart: None }; let mats = |set: &str, tint: Option<&str>| Mats { o: u.outer.key(set, tint, "window"), i: inner.key(set, tint, "window"), chart: u.outer.chart, split: g }; let m = mats(set, tint); let (a, y) = (u.a, u.y); let w = a[1] - a[0]; let door = matches!(u.kind, OpeningKind::Slider | OpeningKind::Door | OpeningKind::Garage); let mid = f.at((a[0] + a[1]) / 2.0, y[0] + 1.0, g);
         self.panes.push(Pane { a: f.at(a[0], y[0], g).into(), b: f.at(a[1], y[1], g).into(), n: f.n.into(), room: u.room, kind: format!("{:?}", u.kind).to_lowercase(), entry: u.entry, top: None });
@@ -80,7 +81,8 @@ impl Gen<'_> {
                 for i in 0..n { let q = a[0] + fw + pw * i as f32; let x = [q + if i > 0 { 0.022 } else { 0.0 }, q + pw - if i + 1 < n { 0.022 } else { 0.0 }]; if i > 0 { self.bar(&m, f, [q - 0.022, q + 0.022], yy, fd, 0.003); }
                     // of several lights the outer ones open and the middle ones are fixed
                     if opens && (n < 3 || i == 0 || i == n - 1) { self.sash(&m, f, [x[0] - 0.008, x[1] + 0.008], [yy[0] - 0.008, yy[1] + 0.008], [0.052; 4], [0.026, 0.092], [1, u.bars], frost); if has("awning") { self.latch(&m.i, f, (x[0] + x[1]) / 2.0, yy[0] + 0.018, 0.092, false); } else { let left = i == 0; self.latch(&m.i, f, if left { x[1] - 0.018 } else { x[0] + 0.018 }, (yy[0] + (yy[1] - yy[0]) * 0.42).max(yy[0] + 0.15), 0.092, true); self.hinge(&m.i, f, if left { x[0] - 0.006 } else { x[1] + 0.006 }, yy, 0.094, None); } }
-                    else { self.pane(&m, f, x, yy, g, frost); for j in 1..u.bars { let h = yy[0] + (yy[1] - yy[0]) * j as f32 / u.bars as f32; for d in [[0.022, g - 0.013], [g + 0.013, 0.076]] { self.bar(&m, f, x, [h - 0.011, h + 0.011], d, 0.003); } } } }
+                    else { self.pane(&m, f, x, yy, g, frost); if !has("leaded") { for j in 1..u.bars { let h = yy[0] + (yy[1] - yy[0]) * j as f32 / u.bars as f32; for d in [[0.022, g - 0.013], [g + 0.013, 0.076]] { self.bar(&m, f, x, [h - 0.011, h + 0.011], d, 0.003); } } } }
+                    if has("leaded") { let e = if opens && (n < 3 || i == 0 || i == n - 1) { 0.044 } else { 0.0 }; let (x, z) = ([x[0] + e, x[1] - e], [yy[0] + e, yy[1] - e]); self.leaded(&m, f, &[Vec2::new(x[0], z[0]), Vec2::new(x[1], z[0]), Vec2::new(x[1], z[1]), Vec2::new(x[0], z[1])], if e > 0.0 { 0.059 } else { g }, has("stained")); } }
             }
             OpeningKind::Slider if has("bifold") => self.bifold(u, &m),
             OpeningKind::Slider => {
@@ -92,7 +94,7 @@ impl Gen<'_> {
             OpeningKind::Garage => self.garage(u, &m),
             OpeningKind::Door => {
                 let fw = 0.045; self.ring(&m, f, a, y, [fw, fw, 0.0, fw], fd, 0.003); let (x0, x1) = (a[0] + fw + 0.004, a[1] - fw - 0.004); let glass = has("glass"); let d = [0.040, 0.088]; let yy = [y[0] + 0.016, y[1] - fw - 0.004]; let c = (x0 + x1) / 2.0; let leaves = if w > 1.25 { vec![([x0, c - 0.002], 1.0f32), ([c + 0.002, x1], -1.0)] } else { vec![([x0, x1], 1.0)] };
-                let ms = if glass { m.clone() } else if has("steel") || has("flush") { mats("lib_paint_satin", Some(&trim)) } else { mats("lib_oak_light", None) }; let style = if has("half") || has("panel") || has("flush") || has("steel") { u.style.as_str() } else { "plank" };
+                let ms = if glass { m.clone() } else if has("steel") || has("flush") { mats("lib_paint_satin", Some(&trim)) } else { mats(if has("walnut") { "lib_walnut" } else { "lib_oak_light" }, None) }; let style = if has("half") || has("panel") || has("flush") || has("steel") { u.style.as_str() } else { "plank" };
                 for (x, s) in leaves { let hx = if s > 0.0 { x[0] } else { x[1] }; let id = self.swing(f, hx, d[1], s, 1.5, mid, u.open); let mm = ms.on(id).at(0.064); if glass { self.sash(&mm, f, x, yy, [0.085, 0.085, 0.15, 0.085], d, [1, u.bars], false); } else { self.door_leaf(&mm, f, x, yy, d, style); self.leaf_occ(f, x, yy, 0.06, id, Vec3::new(0.4, 0.28, 0.16)); }
                     self.lever(&mm, f, if s > 0.0 { x[1] - 0.050 } else { x[0] + 0.050 }, y[0] + 1.02, d, -s); self.hinge(&m.i, f, hx, yy, d[1] + 0.004, None); }
             }
@@ -124,13 +126,13 @@ impl Gen<'_> {
     pub fn windows(&mut self) {
         for o in self.d.openings.clone() { if o.kind == OpeningKind::Open { continue; } let Some(ci) = self.d.containers.iter().position(|c| c.id == o.c) else { continue }; let c = self.d.containers[ci].clone(); let f = Frame::of(&c, o.side); let (r0, r1) = c.range(o.side); let a = [o.span[0].min(o.span[1]).max(r0 + 0.02), o.span[0].max(o.span[1]).min(r1 - 0.02)]; let y = [c.floor() + o.sill, (c.floor() + o.head).min(c.ceil())]; if a[1] - a[0] < 0.15 || y[1] - y[0] < 0.15 { continue; }
             if let Some(gap) = joint(self.d, ci, o.side, a) { self.between(&f, a, &o, c.floor(), gap); continue; }
-            let at = |d: f32| { let p = f.at((a[0] + a[1]) / 2.0, c.floor() + 1.0, d); self.d.room_at(p.x, p.y, p.z) }; let room = at(INSET + 0.1).map_or(-1, |r| r as i32); let beyond = at(-0.3).filter(|r| !self.d.rooms[*r].outdoor); let outer = Light { room: beyond.map_or(-1, |r| r as i32), chart: if beyond.is_some() { None } else { self.outer.get(&(ci, o.side)).copied() } };
-            let recess = if c.doors == Some(o.side) { 0.04 } else { 0.0 }; let f = Frame { plane: f.plane - (f.n.x + f.n.z) * recess, ..f }; let u = Unit { f, a, y, wall: INSET - recess, proud: self.proud(ci, o.side, a) - recess, room, outer, kind: o.kind, style: o.style.clone().unwrap_or_default(), panes: o.panes, bars: o.bars.unwrap_or(1).clamp(1, 12), open: o.open, entry: o.entry, alone: true }; self.unit(&u); if o.canopy { self.canopy(&f, a, y[1], c.y + H - 0.02, u.proud, outer); } }
+            let at = |d: f32| { let p = f.at((a[0] + a[1]) / 2.0, c.floor() + 1.0, d); self.d.room_at(p.x, p.y, p.z) }; let room = at(c.wall(o.side) + 0.1).map_or(-1, |r| r as i32); let beyond = at(-0.3).filter(|r| !self.d.rooms[*r].outdoor); let outer = Light { room: beyond.map_or(-1, |r| r as i32), chart: if beyond.is_some() { None } else { self.outer.get(&(ci, o.side)).copied() } };
+            let recess = if c.doors == Some(o.side) { 0.04 } else { 0.0 }; let f = Frame { plane: f.plane - (f.n.x + f.n.z) * recess, ..f }; let u = Unit { f, a, y, wall: c.wall(o.side) - recess, proud: self.proud(ci, o.side, a) - recess, room, outer, kind: o.kind, style: o.style.clone().unwrap_or_default(), panes: o.panes, bars: o.bars.unwrap_or(1).clamp(1, 12), open: o.open, entry: o.entry, alone: true }; self.unit(&u); if o.canopy { self.canopy(&f, a, y[1], c.y + H - 0.02, u.proud, outer); } }
     }
     /// A door or window in the wall between two containers that touch: an inside door in a deep lining.
     fn between(&mut self, f: &Frame, a: [f32; 2], o: &Opening, fy: f32, gap: f32) {
         let st = o.style.clone().unwrap_or_default(); let kind = match o.kind { OpeningKind::Door if st.contains("barn") => PartKind::Barn, OpeningKind::Door if st.contains("pocket") => PartKind::Pocket, OpeningKind::Door if st.contains("glass") => PartKind::Glass, OpeningKind::Door => PartKind::Door, OpeningKind::Slider => PartKind::Slider, _ => PartKind::Fixed };
-        let q = f.plane + (f.n.x + f.n.z) * gap / 2.0; let t = INSET + gap / 2.0; let along_x = f.a.x > 0.5; let m = (a[0] + a[1]) / 2.0; let on = |d: f32| { let p = if along_x { Vec3::new(m, fy + 1.0, q + d) } else { Vec3::new(q + d, fy + 1.0, m) }; self.d.room_at(p.x, p.y, p.z).map_or(-1, |r| r as i32) }; let rooms = [on(-t - 0.12), on(t + 0.12)];
+        let q = f.plane + (f.n.x + f.n.z) * gap / 2.0; let t = self.d.container(&o.c).map_or(INSET, |c| c.wall(o.side)) + gap / 2.0; let along_x = f.a.x > 0.5; let m = (a[0] + a[1]) / 2.0; let on = |d: f32| { let p = if along_x { Vec3::new(m, fy + 1.0, q + d) } else { Vec3::new(q + d, fy + 1.0, m) }; self.d.room_at(p.x, p.y, p.z).map_or(-1, |r| r as i32) }; let rooms = [on(-t - 0.12), on(t + 0.12)];
         self.part_opening(along_x, q, t, &PartOpening { kind, span: a, sill: o.sill, head: o.head, hinge: o.hinge.clone(), swing: o.swing, style: o.style.clone().filter(|_| kind == PartKind::Door), panes: o.panes, open: o.open, entry: false }, fy, rooms);
     }
     /// A thin steel canopy on two rods.
@@ -151,7 +153,7 @@ impl Gen<'_> {
         for d in [[-0.010, 0.001], [2.0 * t - 0.001, 2.0 * t + 0.010]] { let e = 0.008; for x in [[s[0] + e - arch, s[0] + e], [s[1] - e, s[1] - e + arch]] { self.bar(&m, &f, x, [low, y[1] + arch - e], d, 0.003); } self.bar(&m, &f, [s[0] + e, s[1] - e], [y[1] - e, y[1] - e + arch], d, 0.003); if !floor { self.bar(&m, &f, [s[0] + e, s[1] - e], [low, y[0] + e], d, 0.003); } }
         if matches!(o.kind, PartKind::Open | PartKind::Window) { return; }
         let hb = o.hinge.as_deref() == Some("b"); let sw = if o.swing.unwrap_or(1) >= 0 { 1.0f32 } else { -1.0 }; let style = o.style.clone().unwrap_or(if o.kind == PartKind::Barn { "plank" } else { "panel" }.into()); let framed = o.kind == PartKind::Glass; let glass = framed || style.contains("glazed"); let mid: [f32; 3] = f.at((s[0] + s[1]) / 2.0, fy + 1.0, t).into(); let yy = [y[0] + 0.007, y[1] - l - 0.003]; let al = Vec3::splat(0.6); let dir = if hb { 1.0f32 } else { -1.0 };
-        let (set, tint) = if framed { ("lib_steel_black", None) } else if style.contains("plank") { ("lib_oak_light", None) } else { ("lib_paint_satin", paint) }; let mats = |id: i32, split: f32| Mats { o: half(rooms[0]).key(set, tint, "door"), i: half(rooms[1]).key(set, tint, "door"), chart: None, split }.on(id);
+        let (set, tint) = if framed { ("lib_steel_black", None) } else if style.contains("walnut") { ("lib_walnut", None) } else if style.contains("plank") { ("lib_oak_light", None) } else { ("lib_paint_satin", paint) }; let mats = |id: i32, split: f32| Mats { o: half(rooms[0]).key(set, tint, "door"), i: half(rooms[1]).key(set, tint, "door"), chart: None, split }.on(id);
         let fill = |g: &mut Self, m: &Mats, x: [f32; 2], yy: [f32; 2], d: [f32; 2]| if glass { let w = if framed { 0.040 } else { 0.095 }; g.sash(m, &f, x, yy, [w, w, w * 1.8, w], d, if framed { [1, 4] } else { [2, 1] }, false); } else { g.door_leaf(m, &f, x, yy, d, &style); };
         let slide = |g: &mut Self, amount: f32| g.mover(Mover { kind: "slide", origin: [0.0; 3], axis: a.into(), amount: amount * dir, rest: 0.0, center: mid, auto: true });
         // the floors meet under the leaf or beside it: the strip there is lit from the side that sees it while the door is shut

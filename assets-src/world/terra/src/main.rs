@@ -80,6 +80,45 @@ fn forest(seed: u32) -> Land {
     let (n, cell) = (1024 + 1, 24.0); let mut l = Land::new(n, cell, |x, z| 100.0 + 90.0 * fbm(x / 3000.0, z / 3000.0, 5, 0.5, seed)); let up: Vec<f32> = (0..n * n).map(|k| { let (x, z) = l.xz(k); 0.55 + 0.8 * smooth(-0.4, 0.6, fbm(x / 6000.0, z / 6000.0, 4, 0.5, seed + 3)) }).collect(); let kv: Vec<f32> = (0..n * n).map(|k| { let (x, z) = l.xz(k); (0.9 + 0.8 * fbm(x / 1500.0, z / 1500.0, 4, 0.5, seed + 8)).max(0.25) }).collect();
     for _ in 0..150 { l.rivers(2.5e4, 0.45, |k| up[k] * 3.2e-4, |k, _| 9.0e-6 * kv[k]); l.slides(2, 0.5, |_, _, _| 0.7); l.creep(2, |_| 0.15); } l
 }
+/// The Ozark plateau: a tableland of level beds, cut by winding rivers into long wooded ridges that all end at the same height. The caprock keeps the crests level, harder beds below it leave benches on the slopes.
+fn ozark(seed: u32) -> Land {
+    let (n, cell) = (1024 + 1, 24.0); let mut l = Land::new(n, cell, |x, z| 26.0 * fbm(x / 1500.0, z / 1500.0, 5, 0.55, seed) + 16.0 * fbm(x / 6500.0, z / 6500.0, 2, 0.5, seed + 4)); let top0 = l.h.clone(); let steps = 170; let (rise, dt) = (345.0 / steps as f32, 2.5e4); let (cap, kk) = (0.4, 2.2e-5);
+    let kv: Vec<f32> = (0..n * n).map(|k| { let (x, z) = l.xz(k); (0.9 + 0.7 * fbm(x / 1300.0, z / 1300.0, 4, 0.5, seed + 8)).max(0.3) }).collect(); let top0 = &top0; let xz: Vec<(f32, f32)> = (0..n * n).map(|k| l.xz(k)).collect();
+    for it in 0..steps {
+        let lifted = (it + 1) as f32 * rise; let bed = |k: usize, h: f32| -> f32 { let d = top0[k].min(12.0) * 0.4 + lifted - h + 5.0 * noise(xz[k].0 / 800.0, xz[k].1 / 800.0, seed + 6); if d < 30.0 { cap } else { let r = (d / 78.0).fract(); if r > 0.30 && r < 0.52 { 0.42 } else { 1.0 } } };
+        l.rivers(dt, 0.44, |_| rise / dt, |k, h| kk * kv[k] * bed(k, h)); l.slides(2, 0.5, |k, h, _| if bed(k, h) < 0.5 { 0.62 } else { 0.40 }); l.creep(3, |_| 0.2);
+    } l
+}
+/// A place on a level crest between two valleys. The land is turned so that the ridge runs from west to east.
+fn crest(l: &Land) -> (f32, f32, f32) {
+    let half = (l.n - 1) as f32 * l.cell / 2.0 - 6200.0; let mut best = (f32::MIN, 0.0, 0.0, 0.0); let mut z = -half; while z <= half { let mut x = -half; while x <= half { let h0 = l.at(x, z);
+        for q in 0..12 { let r = q as f32 / 12.0 * std::f32::consts::TAU; let (s, c) = r.sin_cos(); let at = |a: f32, b: f32| l.at(x + a * c - b * s, z + a * s + b * c) - h0;
+            let near: f32 = [(60.0, 0.0), (-60.0, 0.0), (0.0, 45.0), (0.0, -45.0), (120.0, 0.0), (-120.0, 0.0)].iter().map(|p| at(p.0, p.1).abs()).sum::<f32>() / 6.0; let fall = |d: f32, want: f32| ((-at(0.0, d) / want).min(1.0) + (-at(-0.5 * d.abs(), d) / want).min(1.0) + (-at(0.5 * d.abs(), d) / want).min(1.0)) / 3.0;
+            let mut m = [-1f32; 2]; let mut lv = 0.0; for (i, sg) in [-1.0f32, 1.0].iter().enumerate() { for b in 0..7 { let t = (b as f32 - 3.0) * 0.24; let mut top = -1e9f32; let mut d = 700.0; while d < 5000.0 { let h = at(t.sin() * d, sg * t.cos() * d); m[i] = m[i].max(h / d); top = top.max(h); d *= 1.16; } lv += (top.abs() - 25.0).max(0.0); } }
+            let score = -near * 0.22 + 1.6 * (fall(130.0, 22.0) + fall(-130.0, 26.0)) + 2.4 * (fall(420.0, 120.0) + fall(-420.0, 130.0)) + 1.2 * (fall(800.0, 170.0) + fall(-800.0, 190.0)) - 40.0 * ((m[0] - 0.012).abs() + (m[1] - 0.012).abs()) - lv / 14.0 * 0.03; if score > best.0 { best = (score, x, z, r); } }
+        x += 72.0; } z += 72.0; }
+    println!("crest score {:.2} at {:.0}, {:.0} turn {:.0} deg", best.0, best.1, best.2, best.3.to_degrees()); (best.1, best.2, best.3)
+}
+/// The same ridge with the relief of the Boston Mountains: deeper valleys, tops kept level, the far ones a little higher so that they stand behind each other; and a brow that falls away to the north and the south, where one looks out over the trees.
+fn overlook(l: &Land) -> Land {
+    let (x, z, r) = crest(l); let mut m = l.cut(1025, 12.0, x, z, r + 0.384); let h0 = m.at(0.0, 0.0);
+    for k in 0..m.h.len() { let (x, z) = m.xz(k); let d = x.hypot(z); let b = x.atan2(-z).to_degrees(); let off = |c: f32| ((b - c + 540.0).rem_euclid(360.0) - 180.0).abs(); let open = (1.0 - smooth(48.0, 70.0, off(0.0))).max(1.0 - smooth(28.0, 48.0, off(170.0)));
+        let mut q = (m.h[k] - h0) * (1.0 + 0.8 * smooth(100.0, 700.0, d)); let t = (q - 14.0).max(0.0); if t > 0.0 { q = 14.0 + t / (1.0 + t / 46.0); }
+        let brow = -(d - 26.0).max(0.0) * 0.19 * (1.0 - 0.55 * smooth(200.0, 420.0, d)) + (1.0 - (1.0 - smooth(500.0, 1100.0, d)) * open) * 400.0; m.h[k] = q.min(brow) + 1.5e-5 * d * d * (d / 900.0).min(1.0); }
+    m
+}
+/// The bend of the river round the house: x, z. The same points stand in src/world/biomes/buffalo.ts.
+const COURSE: [[f32; 2]; 37] = [[2000.0, -5900.0], [1900.0, -4300.0], [1500.0, -3400.0], [1500.0, -2600.0], [1150.0, -2000.0], [1200.0, -1500.0], [900.0, -1150.0], [560.0, -1000.0], [380.0, -760.0], [420.0, -520.0], [300.0, -330.0], [160.0, -215.0], [60.0, -158.0], [-30.0, -128.0], [-78.0, -88.0], [-104.0, -36.0], [-98.0, 14.0], [-66.0, 50.0], [-14.0, 62.0], [40.0, 58.0], [92.0, 66.0], [138.0, 98.0], [176.0, 160.0], [184.0, 250.0], [160.0, 370.0], [260.0, 520.0], [480.0, 620.0], [640.0, 840.0], [560.0, 1150.0], [760.0, 1500.0], [1200.0, 1700.0], [1500.0, 2200.0], [1400.0, 2900.0], [1800.0, 3600.0], [1700.0, 4500.0], [1900.0, 5300.0], [1950.0, 6200.0]];
+/// A valley in the same land, the river cut into it and a flat floor on both sides. The hills open to the south-east.
+fn buffalo(l: &Land) -> Land {
+    let half = (l.n - 1) as f32 * l.cell / 2.0 - 6200.0; let mut best = (f32::MIN, 0.0, 0.0, 0.0); let mut z = -half; while z <= half { let mut x = -half; while x <= half { let h0 = l.at(x, z); let mut low = 0.0; for i in 0..64 { let (b, d) = (i as f32 * 2.399, 300.0 + 65.0 * i as f32); low += (h0 - 6.0 - l.at(x + b.sin() * d, z + b.cos() * d)).clamp(0.0, 40.0) / 64.0; } /* it is a valley floor: hardly anything round it lies lower */
+        for q in 0..8 { let r = q as f32 / 8.0 * std::f32::consts::TAU; let (s, c) = r.sin_cos(); let at = |a: f32, b: f32| l.at(x + a * c - b * s, z + a * s + b * c) - h0; let mean = |b0: f32, b1: f32, d0: f32, d1: f32| { let mut t = 0.0; for i in 0..4 { for j in 0..4 { let b = (b0 + (b1 - b0) * i as f32 / 3.0).to_radians(); let d = d0 + (d1 - d0) * j as f32 / 3.0; t += at(b.sin() * d, -b.cos() * d); } } t / 16.0 };
+            let score = mean(230.0, 380.0, 350.0, 1100.0).min(190.0) + mean(30.0, 110.0, 500.0, 1300.0).min(120.0) * 0.5 - mean(125.0, 175.0, 300.0, 2600.0).max(20.0) * 0.8 - low * 14.0; if score > best.0 { best = (score, x, z, r); } } x += 120.0; } z += 120.0; }
+    println!("valley score {:.1} at {:.0}, {:.0} turn {:.0} deg", best.0, best.1, best.2, best.3.to_degrees()); let mut m = l.cut(1025, 12.0, best.1, best.2, best.3); let h0 = m.at(0.0, 0.0);
+    let mut line: Vec<[f32; 2]> = vec![]; let p = |i: i32| COURSE[i.clamp(0, COURSE.len() as i32 - 1) as usize]; for i in 0..COURSE.len() as i32 - 1 { let (a, b, c, d) = (p(i - 1), p(i), p(i + 1), p(i + 2)); let k = ((c[0] - b[0]).hypot(c[1] - b[1]) / 8.0).ceil() as i32; for j in 0..k { let t = j as f32 / k as f32; let f = |e: usize| 0.5 * (2.0 * b[e] + (c[e] - a[e]) * t + (2.0 * a[e] - 5.0 * b[e] + 4.0 * c[e] - d[e]) * t * t + (3.0 * b[e] - a[e] - 3.0 * c[e] + d[e]) * t * t * t); line.push([f(0), f(1)]); } }
+    for k in 0..m.h.len() { let (x, z) = m.xz(k); let mut d2 = 1e12f32; for q in &line { let e = (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z); if e < d2 { d2 = e; } } let d = d2.sqrt(); let wide = 78.0 + 34.0 * noise(x / 260.0, z / 260.0, 5); let e = (d - wide).max(0.0); let side = 0.52 * e * e / (e + 60.0); m.h[k] = (m.h[k] - h0).max(0.0).min(side + 2.0 * noise(x / 90.0, z / 90.0, 7) * smooth(0.0, 120.0, e)); }
+    m.slides(6, 0.5, |_, _, _| 0.62); m.creep(2, |_| 0.2); let h0 = m.at(0.0, 0.0); m.h.iter_mut().for_each(|h| *h -= h0); m
+}
 /// Find the best spot for a house and how to turn the land: gentle, falling to the south, ridges at a good distance.
 fn spot(l: &Land, want: [f32; 5]) -> (f32, f32, f32) {
     // want: slope near, rise of horizon south (tangent), rise north, height of the far crest over the house, weight of flatness
@@ -97,14 +136,16 @@ fn main() {
         "desert" => desert(seed),
         "meadow" => { let l = meadow(seed); let (x, z, r) = spot(&l, [0.05, 0.075, 0.05, 280.0, 60.0]); l.cut(1025, 12.0, x, z, r) }
         "forest" => { let l = forest(seed); let (x, z, r) = spot(&l, [0.13, 0.15, 0.2, 430.0, 40.0]); l.cut(1025, 12.0, x, z, r) }
+        "ozark" => overlook(&ozark(seed)),
+        "buffalo" => { let mut l = ozark(seed); l.h.iter_mut().for_each(|h| *h *= 1.6); buffalo(&l) }
         k => panic!("unknown place {k}"),
     }; println!("{kind}: shaped in {:.0} s", t.elapsed().as_secs_f32());
     // the land ends 5.7 km from the house: it sinks away behind the last crests, so that no cut edge shows
     let rim = |l: &mut Land| for k in 0..l.h.len() { let (x, z) = l.xz(k); let r = x.hypot(z); if r > 4700.0 { l.h[k] -= 900.0 * smooth(4700.0 + 350.0 * noise(x / 900.0, z / 900.0, 3), 6000.0, r) } }; let mut l = l;
     // the same land twice as fine: small gullies and ledges for the shading map
     let mut f = l.cut(2049, 6.0, 0.0, 0.0, 0.0); f.base.iter_mut().zip(0..).for_each(|(b, k): (&mut bool, usize)| { if k % 97 == 0 && f.sed[k] < 0.0 { *b = true; } });
-    let amp = match kind { "desert" => 5.0, "meadow" => 1.2, _ => 9.0 }; for k in 0..f.h.len() { let (x, z) = f.xz(k); let s = ((l.at(x + 12.0, z) - l.at(x - 12.0, z)).hypot(l.at(x, z + 12.0) - l.at(x, z - 12.0)) / 24.0).min(1.5); f.h[k] += amp * (0.12 + s) * fbm(x / 95.0, z / 95.0, 5, 0.6, seed + 50); }
-    let (dt, kk, th) = match kind { "desert" => (2.0e3, 7.0e-5, 3.5), "meadow" => (1.5e4, 8.0e-6, 0.6), _ => (2.0e4, 8.0e-6, 0.85) }; for _ in 0..12 { f.rivers(dt, 0.42, |_| 0.0, |_, _| kk); f.slides(3, 0.5, |_, _, loose| if loose { 0.65 } else { th }); if kind == "meadow" { f.creep(2, |_| 0.2); } }
+    let amp = match kind { "desert" => 5.0, "meadow" => 1.2, "ozark" | "buffalo" => 5.0, _ => 9.0 }; for k in 0..f.h.len() { let (x, z) = f.xz(k); let s = ((l.at(x + 12.0, z) - l.at(x - 12.0, z)).hypot(l.at(x, z + 12.0) - l.at(x, z - 12.0)) / 24.0).min(1.5); f.h[k] += amp * (0.12 + s) * fbm(x / 95.0, z / 95.0, 5, 0.6, seed + 50); }
+    let (dt, kk, th) = match kind { "desert" => (2.0e3, 7.0e-5, 3.5), "meadow" => (1.5e4, 8.0e-6, 0.6), "ozark" | "buffalo" => (1.5e4, 6.0e-6, 0.7), _ => (2.0e4, 8.0e-6, 0.85) }; for _ in 0..12 { f.rivers(dt, 0.42, |_| 0.0, |_, _| kk); f.slides(3, 0.5, |_, _, loose| if loose { 0.65 } else { th }); if kind == "meadow" { f.creep(2, |_| 0.2); } }
     rim(&mut l); let o = openness(&f); rim(&mut f); let area: Vec<f32> = f.area.iter().map(|a| (a / 36.0).ln()).collect(); write(&format!("{out}/{kind}_h.f32"), &l.h); write(&format!("{out}/{kind}_f.f32"), &f.h); write(&format!("{out}/{kind}_o.f32"), &o); write(&format!("{out}/{kind}_a.f32"), &area); write(&format!("{out}/{kind}_s.f32"), &f.sed);
     let (lo, hi) = l.h.iter().fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v))); println!("{kind}: {:.0}..{:.0} m, house at {:.1} m, {:.0} s", lo, hi, l.at(0.0, 0.0), t.elapsed().as_secs_f32());
 }

@@ -148,7 +148,7 @@ def colony(rng, A, trunk, step, di, dk, r_tip=.009, pw=2.35, r0=.35, droop=0., w
     for i in range(first, n):
         if r[i] < r_tip * 3.4: T.append((X[i], np.array(D[i])))
     return C, T
-def oak(name, seed, H, Wd, r0, bare=False, fork=.16, nl=5, nt=1500, sz=1.42, na=2400):
+def oak(name, seed, H, Wd, r0, bare=False, fork=.16, nl=5, nt=1500, sz=1.42, na=2400, minr=(.040, .075, .135), biomes=('meadow', 'lake'), bark='bark_oak'):
     """open-grown oak: a short bole that divides into several heavy limbs at once, and a dense rounded crown, as wide as the tree is high, whose skirt hangs low"""
     rng = RNG(seed); f = rng.uniform(0, 6.28, 6); A = []; y0 = H * .56
     while len(A) < na:
@@ -166,7 +166,7 @@ def oak(name, seed, H, Wd, r0, bare=False, fork=.16, nl=5, nt=1500, sz=1.42, na=
         R = R * (1 + .34 * np.exp(-np.clip(P[:, 1] + .1, 0, 9) / (r0 * 1.1))) if limb == 0 else R; ph = (limb * .618) % 1; fl = .10 * (1 - np.sqrt(np.clip(R / r0, 0, 1))) ** 1.5; S.seg.append((P, R, R[-1], 0 if limb == 0 and P[0][1] < 0 else 1 if R[0] > .10 else 2 if R[0] > .035 else 3, fl[0], fl[-1], ph))
     c = V(0, y0 * .8, 0); rng.shuffle(T)
     for p, d in T[:nt]: S.tips.append((p, norm(d + norm(p - c) * .7 + rng.normal(0, .35, 3)), rng.uniform(.8, 1.25), .09, (np.arctan2(p[2], p[0]) / 6.283) % 1))
-    dress(name, S, 'oak', 'veg_bark_oak', sz if not bare else sz * .95, ['meadow', 'lake'], .30, dict(trans=.85, normal=.9, edge=.3, rough=.68, shade=.05, rgb=[1.0, .97, .80, .2]) if not bare else dict(trans=.1, normal=.6, edge=.12, rough=.9), bare, keep=.80 if not bare else .55, k1=.25, k2=.070, minr=(.040, .075, .135), sides=(10, 6, 4, 3), vs=2.0, ut=1.0, g2=.68, dist=5.5, floor=.30)
+    dress(name, S, 'oak', 'veg_' + bark, sz if not bare else sz * .95, list(biomes), .30, dict(trans=.85, normal=.9, edge=.3, rough=.68, shade=.05, rgb=[1.0, .97, .80, .2]) if not bare else dict(trans=.1, normal=.6, edge=.12, rough=.9), bare, keep=.80 if not bare else .55, k1=.25, k2=.070, minr=minr, sides=(10, 6, 4, 3), vs=2.0, ut=1.0, g2=.68, dist=5.5, floor=.30)
 def aspen(name, seed, H, Rm, bare=False, nb=46, clear=.34):
     rng = RNG(seed); P = trunk_path(H, 16, rng, .02, .02); S = Skel(rng); r0 = H * .0088 + .02; S.seg.append((np.r_[P[:1] - V(0, .2, 0), P[1:]], r0, .02, 0, 0, .03, 0)); az = rng.uniform(0, 6)
     for i in range(nb):
@@ -196,6 +196,12 @@ SPEC = dict(
 def later(f): return lambda: f(__import__('desert'))
 SPEC.update(joshua_a=later(lambda d: d.joshua('joshua_a', 601, 5.2, .24, 4, save)), joshua_b=later(lambda d: d.joshua('joshua_b', 602, 3.6, .17, 3, save, .5)), joshua_c=later(lambda d: d.joshua('joshua_c', 605, 2.2, .12, 1, save, .75)), saguaro_a=later(lambda d: d.saguaro('saguaro_a', 611, 6.4, .24, 4, save)), saguaro_b=later(lambda d: d.saguaro('saguaro_b', 612, 4.3, .20, 1, save, 14)), saguaro_c=later(lambda d: d.saguaro('saguaro_c', 613, 1.7, .15, 0, save, 14)),
     cactus_barrel=later(lambda d: d.barrel('cactus_barrel', 621, .62, .24, save)), cactus_barrel_b=later(lambda d: d.barrel('cactus_barrel_b', 622, .36, .19, save, 18)), cactus_prickly_a=later(lambda d: d.pear('cactus_prickly_a', 631, 5, 2, .24, save)), cactus_prickly_b=later(lambda d: d.pear('cactus_prickly_b', 632, 3, 2, .19, save)))
+# the slim, high-crowned trees of a closed aspen grove (Colorado)
+SPEC.update({f'aspen_{q}{x}': (lambda q=q, x=x, z=z: aspen(f'aspen_{q}{x}', *z[:3], bool(x), *z[3:])) for q, z in dict(d=(411, 18.2, 1.75, 34, .50), e=(414, 15.6, 1.5, 30, .54), f=(417, 12.4, 1.2, 25, .46)).items() for x in ('', '_bare')})
+SPEC.update({f'scruboak_{q}{x}': (lambda q=q, x=x, z=z: oak(f'scruboak_{q}{x}', *z[:4], bare=bool(x), fork=.10, nl=8, nt=z[4], sz=z[5], na=z[6], minr=(.010, .022, .045), biomes=('redrock',), bark='bark_juniper')) for q, z in dict(a=(701, 3.7, 4.0, .060, 330, .92, 700), b=(704, 2.5, 3.2, .045, 230, .80, 480)).items() for x in ('', '_bare')})  # Gambel oak: waist to twice head high, many stems, in thickets
+def far(src, name, reach=170, **more):   # a grass for the far side of a meadow: the simplest forms of an existing one, drawn to `reach` metres instead of 45
+    import json, shutil; raw = CACHE / 'raw'; shutil.copy(raw / f'{src}.glb', raw / f'{name}.glb'); j = json.loads((raw / f'{src}.json').read_text()); j.update(name=name, lod=[2, 70, reach], far=reach, **more); (raw / f'{name}.json').write_text(json.dumps(j) + '\n'); print(name, 'from', src)
+SPEC.update(grass_far_a=lambda: far('grass_dry_a', 'grass_far_a'), grass_far_b=lambda: far('grass_tall_a', 'grass_far_b', winter=[.96, .9]), grass_far_c=lambda: far('grass_green_c', 'grass_far_c', winter=[.96, .9]))
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a == ['list']: print(' '.join(SPEC)); sys.exit()

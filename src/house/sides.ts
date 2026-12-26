@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Home } from './home';
 
-export interface Side { name: string; /** picture, and its size in metres */ url: string; w: number; h: number }
+export interface Side { name: string; /** picture, and its size in metres */ url: string; w: number; h: number; /** x or z of the design in the middle of the picture; `h` begins EDGE below the ground */ mid: number }
 const BUILT = new Set(['container', 'stairs', 'foundation', 'structure', 'service']), VIEWS: [string, number, number][] = [['South', 0, 1], ['East', 1, 0], ['North', 0, -1], ['West', -1, 0]];
 export const EDGE = 0.35; const SHARP = 150, LARGEST = 6000; // margin in metres; pixels per metre of the finished picture (300 dpi at 1:80); width of the big one it is made from
 
@@ -34,7 +34,7 @@ export async function fourSides(r: THREE.WebGLRenderer, home: Home, models: Reco
     /* the program draws its own pictures in the pauses between the sides, so its settings are put back after each */ const was = r.getRenderTarget(), auto = r.autoClear, colour = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), px = new Uint8ClampedArray(W * H * 4);
     try { r.autoClear = true; r.setClearColor(new THREE.Color(0, 0, -1), 0); (r as any).setRenderTarget(a); r.getContext().clearColor(0, 0, -1, 0); r.clear(); r.autoClear = false; r.render(scene, cam); draw.uniforms.t.value = a.texture; draw.uniforms.px.value.set(1 / W, 1 / H); draw.uniforms.one.value = k * 1.4; draw.uniforms.ground.value = -low * SHARP * k; r.setRenderTarget(z); r.render(quad, cam); r.readRenderTargetPixels(z, 0, 0, W, H, px); } finally { r.setRenderTarget(was); r.autoClear = auto; r.setClearColor(colour, alpha); a.dispose(); z.dispose(); }
     const big = document.createElement('canvas'); big.width = W; big.height = H; big.getContext('2d')!.putImageData(new ImageData(px, W, H), 0, 0); const small = document.createElement('canvas'); small.width = Math.round(w * SHARP); small.height = Math.round(h * SHARP); const g = small.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.translate(0, small.height); g.scale(1, -1); g.drawImage(big, 0, 0, small.width, small.height);
-    out.push({ name, url: small.toDataURL('image/png'), w, h }); await new Promise(f => setTimeout(f)); if (!here()) return [];
+    out.push({ name, url: small.toDataURL('image/png'), w, h, mid: dx ? c.z : c.x }); await new Promise(f => setTimeout(f)); if (!here()) return [];
   }
   } finally { solid.dispose(); glass.dispose(); quad.geometry.dispose(); draw.uniforms.t.value = null; } return out;
 }

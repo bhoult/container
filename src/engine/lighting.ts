@@ -18,6 +18,10 @@ type Shader = THREE.WebGLProgramParametersWithUniforms;
 /** Weather's hook into every surface that stands outside (modes 1, 3, 4, furniture of outdoor rooms, window and door frames). Set once, before anything loads: `apply` runs last in the
  *  shader patch, `key` goes into the program key. `openSky()` tells how much of the sky a point sees. Materials with userData.noWeather are left alone. */
 export const surface = { key: '', apply: null as null | ((s: Shader, mode: number, m: THREE.Material) => void) };
+/** Strings of small lights outside (src/extras/xmas.ts), as lines that shine: every surface in the open gets their light. With uStrN = 0 it costs one comparison per point, and switching them on compiles nothing.
+ *  A: start and length; B: direction and the distance between bulbs (0: no single bulbs to be seen in the light); O: which way it faces in plan (x, z), how far behind it the wall stands, light per metre. */
+export const STRINGS = 20;
+export const strings = { uStrN: { value: 0 }, uStrA: { value: new Float32Array(STRINGS * 4) }, uStrB: { value: new Float32Array(STRINGS * 4) }, uStrO: { value: new Float32Array(STRINGS * 4) }, uStrLo: { value: new THREE.Vector3() }, uStrHi: { value: new THREE.Vector3() }, /** mean colour of the bulbs times how far they are on */ uStrMean: { value: new THREE.Vector3() }, /** the colours that follow each other along a string, the same times */ uStrPal: { value: new Float32Array(12) } };
 /** For judging the light: 1 shows only the ambient light on white, 2 only the reflections. */
 let view = 0;
 export function lightView(v: 0 | 1 | 2) { view = v; for (const m of cache.values()) m.needsUpdate = true; }
@@ -50,6 +54,26 @@ vec3 volumeLight( vec3 p, vec3 n ) {
 #define SKY_E( N ) vec3( 0.3 )
 #endif
 float lumOf( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+#ifdef STRINGS
+uniform int uStrN; uniform vec4 uStrA[ STRINGS ], uStrB[ STRINGS ], uStrO[ STRINGS ]; uniform vec3 uStrLo, uStrHi, uStrMean, uStrPal[ 4 ];
+/** Light of the strings on a surface: the exact integral over the part of each line that the surface faces. Close to a string its bulbs count one by one, so that they draw pools of light in their colours. */
+vec3 stringLight( vec3 p, vec3 n ) {
+  vec3 e = vec3( 0.0 ); if ( any( lessThan( p, uStrLo ) ) || any( greaterThan( p, uStrHi ) ) ) return e;
+  for ( int i = 0; i < uStrN; i ++ ) {
+    vec4 A = uStrA[ i ], B = uStrB[ i ], O = uStrO[ i ]; vec3 q = A.xyz - p; float s0 = dot( q, B.xyz ), t0 = s0, t1 = s0 + A.w; vec3 h = q - B.xyz * s0; float h2 = dot( h, h ), past = max( 0.0, max( s0, - t1 ) ), far = 1.0 - ( h2 + past * past ) / 40.0; if ( far <= 0.0 ) continue; h2 += 0.0025; // too far from the nearest point of the string
+    float open = smoothstep( - O.z - 0.25, - O.z - 0.06, - dot( q.xz, O.xy ) ); if ( open <= 0.0 ) continue; // behind the wall that the string hangs on
+    float nd = dot( n, B.xyz ), nh = dot( n, h ); if ( nd > 1e-4 ) t0 = max( t0, - nh / nd ); else if ( nd < - 1e-4 ) t1 = min( t1, - nh / nd ); else if ( nh <= 0.0 ) continue; if ( t1 <= t0 ) continue;
+    float a = inversesqrt( h2 + t0 * t0 ), b = inversesqrt( h2 + t1 * t1 ); vec3 c = uStrMean * ( nh / h2 * ( t1 * b - t0 * a ) + nd * ( a - b ) );
+    if ( B.w > 0.0 && h2 < 0.36 ) {
+      float k = floor( - s0 / B.w ), n1 = A.w / B.w - 0.5, u0 = clamp( ( k - 1.0 ) * B.w + s0, t0, t1 ), u1 = clamp( ( k + 2.0 ) * B.w + s0, t0, t1 ), v0 = inversesqrt( h2 + u0 * u0 ), v1 = inversesqrt( h2 + u1 * u1 ); vec3 f = - uStrMean * ( nh / h2 * ( u1 * v1 - u0 * v0 ) + nd * ( v0 - v1 ) );
+      for ( float j = k - 1.0; j < k + 1.5; j ++ ) if ( j > - 0.5 && j < n1 ) { float t = ( j + 0.5 ) * B.w + s0, r = inversesqrt( h2 + t * t ); f += uStrPal[ int( mod( j, 4.0 ) ) ] * ( max( nh + nd * t, 0.0 ) * r * r * r * B.w ); }
+      c += f * smoothstep( 0.36, 0.09, h2 );
+    }
+    e += max( c, 0.0 ) * ( O.w * open * far * far );
+  }
+  return e;
+}
+#endif
 `;
 const maps = /* glsl */`
 #if defined( RE_IndirectDiffuse )
@@ -76,6 +100,9 @@ const maps = /* glsl */`
     ambientE *= uBounce; specOcc = clamp( lumOf( ambientE ) / uProbeLum, 0.0, 1.6 );
   #else
     ambientE = SKY_E( geometryNormal );
+  #endif
+  #ifdef STRINGS
+    if ( uStrN > 0 ) ambientE += stringLight( vWp, wN );
   #endif
   iblIrradiance += ambientE;
 #endif
@@ -160,10 +187,10 @@ export function forgetMaterials(o: Owner) { owners.delete(o); if (owner === o) o
 
 export function patch(m: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial, mode: number, room?: RoomLight, extra?: (s: Shader) => void, extraKey = '', weather = mode === 1 || mode >= 3) {
   const through = mode === 2 ? m.userData.through as number | undefined : 0, pane = mode === 2 && !!m.userData.pane && !room?.outdoor;
-  const wx = weather && surface.apply && !m.userData.noWeather;
+  const wx = weather && surface.apply && !m.userData.noWeather, open = mode === 1 || mode >= 3 || mode === 2 && (!!room?.outdoor || !!wx); // the program key below tells these apart already
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uLm: shared.lm, uLmFire: shared.lmFire, uFlicker: shared.flicker, uTime: shared.time, uWet: shared.wet, uSnow: shared.snow, uProbeLum: room?.probeLum ?? { value: 1 }, uProbeAt: room?.probeAt ?? { value: 1 }, uBounce: room?.bounce ?? { value: new THREE.Color(1, 1, 1) }, uVolR: room?.vol[0] ?? { value: blank() }, uVolG: room?.vol[1] ?? { value: blank() }, uVolB: room?.vol[2] ?? { value: blank() }, uVolLo: { value: room?.volLo ?? new THREE.Vector3() }, uVolSize: { value: room?.volSize ?? new THREE.Vector3(1, 1, 1) }, uVolGrid: { value: room?.volGrid ?? new THREE.Vector3(1, 1, 1) }, uBoxLo: { value: room?.boxLo ?? new THREE.Vector3() }, uBoxHi: { value: room?.boxHi ?? new THREE.Vector3() }, uProbePos: { value: room?.probePos ?? new THREE.Vector3() }, uSkyEnv: shared.sky, uSpotP: room?.spotP ?? none.P, uSpotD: room?.spotD ?? none.D, uSpotI: room?.spotI ?? none.I, uFireN: room?.fireN ?? { value: 0 } });
-    const d = `#define LIGHT_MODE ${mode}\n#define SPOTS ${SPOTS}\n${room?.outdoor ? '#define ROOM_OPEN\n' : ''}${through ? `#define THROUGH ${through.toFixed(2)}\n` : ''}${pane ? '#define PANE\nuniform samplerCube uSkyEnv;\n' : ''}`;
+    if (open) Object.assign(s.uniforms, strings); const d = `#define LIGHT_MODE ${mode}\n#define SPOTS ${SPOTS}\n${open ? `#define STRINGS ${STRINGS}\n` : ''}${room?.outdoor ? '#define ROOM_OPEN\n' : ''}${through ? `#define THROUGH ${through.toFixed(2)}\n` : ''}${pane ? '#define PANE\nuniform samplerCube uSkyEnv;\n' : ''}`;
     s.vertexShader = d + s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec2 vLm; varying vec3 vWn;\n#if LIGHT_MODE < 2\nattribute vec2 lmuv;\n#endif\n#if LIGHT_MODE == 1\nvarying float vGroove;\n#endif')
       .replace('#include <fog_vertex>', /* glsl */`#include <fog_vertex>
         vec4 wp4 = vec4( transformed, 1.0 ); vec3 wn3 = objectNormal;

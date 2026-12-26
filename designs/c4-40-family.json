@@ -2,11 +2,10 @@
  "id": "c4-40-family",
  "name": "The Family House",
  "tagline": "Two storeys, three bedrooms, one big room",
- "description": "A compact two-storey house for a family. Downstairs, two containers open into one room almost sixteen feet deep, with the island kitchen at one end and a stone fireplace at the other, and a mudroom that takes the coats and boots before they reach it. Upstairs are a bunk room, a third bedroom and a family bathroom, and the main bedroom with its own shower room and a balcony over the terrace.",
+ "description": "A compact two-storey house for a family. Downstairs, two containers open into one room almost sixteen feet deep, with the island kitchen at one end and a stone fireplace at the other, and a mudroom that takes the coats and boots before they reach it. Upstairs are a bunk room, a third bedroom and a family bathroom, and the main bedroom with ten feet of closets, its own shower room and a balcony over the terrace. From the balcony a spiral stair goes up to the roof: a patio as large as the living room, behind glass, with a sofa under a pergola of solar panels and a table, and eight more panels beside it.",
  "sleeps": 5,
  "order": 410,
- "cost": [290, 420],
- "palette": {"shell": "#27394a", "trim": "#17191b", "wall": {"set": "plaster", "tint": "#f1ece2"}, "floor": {"set": "floor_oak"}, "ceiling": {"set": "plaster", "tint": "#f6f3ec"}, "item_tints": {"k_": {"a": "#31485a", "b": "#eae6dd", "c": "#b48a4e"}, "sofa_": {"a": "#d9d0c0", "b": "#c4892f", "c": "#efe8da"}, "armchair_": {"a": "#31485a", "b": "#c4892f"}, "bed_": {"a": "#e9e3d7", "b": "#f4f0e8", "c": "#c4892f"}, "dining_chair": {"a": "#31485a"}, "towel": {"c": "#c4892f"}, "bath_mat": {"c": "#d9d0c0"}, "cushion": {"a": "#c4892f"}}},
+ "palette": {"shell": "#27394a", "trim": "#17191b", "wall": {"set": "plaster", "tint": "#f1ece2"}, "floor": {"set": "floor_oak"}, "ceiling": {"set": "plaster", "tint": "#f6f3ec"}, "item_tints": {"closet_":{"a":"#ece8de","b":"#c4892f","c":"#b48a4e"}, "pantry_":{"a":"#31485a","b":"#eae6dd","c":"#b48a4e"}, "k_": {"a": "#31485a", "b": "#eae6dd", "c": "#b48a4e"}, "sofa_": {"a": "#d9d0c0", "b": "#c4892f", "c": "#efe8da"}, "armchair_": {"a": "#31485a", "b": "#c4892f"}, "bed_": {"a": "#e9e3d7", "b": "#f4f0e8", "c": "#c4892f"}, "dining_chair": {"a": "#31485a"}, "towel": {"c": "#c4892f"}, "bath_mat": {"c": "#d9d0c0"}, "cushion": {"a": "#c4892f"}}},
  "containers": [
   {"id":"A","size":40,"x":-6.096,"z":0,"y":0.45,"dir":"x","clad":[{"side":"south","set":"cedar_clad"}]},
   {"id":"B","size":40,"x":-6.096,"z":-2.438,"y":0.45,"dir":"x","clad":[{"side":"north","set":"cedar_clad","span":[-2.86,0.6]}]},
@@ -16,30 +15,30 @@
  "openings": [
   {"c":"A","side":"south","type":"door","span":[-4.25,-3.25],"head":2.15,"entry":true,"canopy":true},
   {"c":"A","side":"south","type":"window","span":[-5.6,-4.7],"sill":0.95,"head":2.15},
-  {"c":"A","side":"south","type":"window","span":[-2.5,-0.5],"sill":0.95,"head":2.15,"panes":2},
+  {"c":"A","side":"south","type":"window","span":[-2.65,-0.8],"sill":0.95,"head":2.15,"panes":2},
   {"c":"A","side":"south","type":"glass","span":[0.85,2.45],"head":2.2,"panes":2},
   {"c":"A","side":"south","type":"slider","span":[3.05,5.65],"head":2.2,"panes":2},
   {"c":"A","side":"east","type":"window","span":[1.1,2.0],"sill":0.35,"head":2.2},
   {"c":"B","side":"north","type":"window","span":[3.3,5.3],"sill":1.15,"head":2.1,"panes":2},
   {"c":"B","side":"north","type":"window","span":[0.85,2.45],"sill":0.95,"head":2.15,"panes":2},
-  {"c":"B","side":"north","type":"window","span":[-5.95,-5.4],"sill":1.5,"head":2.1},
+  {"c":"B","side":"north","type":"window","span":[-5.92,-5.37],"sill":1.5,"head":2.1},
   {"c":"B","side":"north","type":"window","span":[-3.85,-3.2],"sill":0.9,"head":2.15},
   {"c":"A","side":"north","type":"open","span":[-3.95,-3.1],"head":2.1},
   {"c":"A","side":"north","type":"open","span":[-2.88,0.36],"head":2.35},
   {"c":"A","side":"north","type":"open","span":[0.66,5.75],"head":2.35},
-  {"c":"C","side":"south","type":"window","span":[-4.62,-3.38],"sill":0.85,"head":2.15,"panes":2,"style":"casement"},
+  {"c":"C","side":"south","type":"window","span":[-4.73,-3.27],"sill":0.85,"head":2.15,"panes":2,"style":"casement"},
   {"c":"C","side":"south","type":"window","span":[-1.55,-0.65],"sill":1.45,"head":2.15},
-  {"c":"C","side":"south","type":"slider","span":[3.1,5.5],"head":2.2,"panes":2},
+  {"c":"C","side":"south","type":"slider","span":[3.45,5.65],"head":2.2,"panes":2},
   {"c":"D","side":"north","type":"window","span":[-4.45,-3.4],"sill":0.9,"head":2.15,"style":"casement"},
   {"c":"D","side":"north","type":"window","span":[-2.0,-0.4],"sill":0.9,"head":2.15,"panes":2},
   {"c":"D","side":"north","type":"window","span":[2.5,3.05],"sill":1.5,"head":2.15},
   {"c":"D","side":"east","type":"window","span":[-1.95,-0.6],"sill":0.9,"head":2.15},
   {"c":"C","side":"east","type":"window","span":[0.7,1.8],"sill":0.35,"head":2.15},
   {"c":"D","side":"west","type":"window","span":[-1.7,-0.75],"sill":1.2,"head":2.15},
-  {"c":"C","side":"north","type":"open","span":[-2.85,-2.05],"head":2.1},
-  {"c":"C","side":"north","type":"open","span":[-1.1,-0.32],"head":2.1},
-  {"c":"C","side":"north","type":"open","span":[0.5,1.3],"head":2.1},
-  {"c":"C","side":"north","type":"open","span":[1.55,2.35],"head":2.1},
+  {"c":"C","side":"north","type":"open","span":[-2.85,-2.05],"head":2.15},
+  {"c":"C","side":"north","type":"open","span":[-1.1,-0.32],"head":2.15},
+  {"c":"C","side":"north","type":"open","span":[0.5,1.3],"head":2.15},
+  {"c":"C","side":"north","type":"open","span":[1.55,2.35],"head":2.15},
   {"c":"C","side":"north","type":"open","span":[3.42,5.66],"head":2.35}
  ],
  "partitions": [
@@ -54,10 +53,10 @@
   {"c":"C","from":[0.3,0],"to":[0.3,2.438]},
   {"c":"D","from":[1.42,-2.438],"to":[1.42,0]},
   {"c":"D","from":[3.2,-2.438],"to":[3.2,0]},
-  {"c":"C","from":[-2.85,0],"to":[-2.05,0],"h":2.1,"openings":[{"type":"door","span":[-2.82,-2.08],"head":2.0500000000000003,"swing":1,"hinge":"b"}]},
-  {"c":"C","from":[-1.1,0],"to":[-0.32,0],"h":2.1,"openings":[{"type":"door","span":[-1.07,-0.35],"head":2.0500000000000003,"swing":1,"hinge":"b"}]},
-  {"c":"C","from":[0.5,0],"to":[1.3,0],"h":2.1,"openings":[{"type":"door","span":[0.53,1.27],"head":2.0500000000000003,"swing":1,"hinge":"b"}]},
-  {"c":"C","from":[1.55,0],"to":[2.35,0],"h":2.1,"openings":[{"type":"door","span":[1.58,2.32],"head":2.0500000000000003,"swing":-1}]}
+  {"c":"C","from":[-2.85,0],"to":[-2.05,0],"h":2.15,"openings":[{"type":"door","span":[-2.82,-2.08],"head":2.1,"swing":1,"hinge":"b"}]},
+  {"c":"C","from":[-1.1,0],"to":[-0.32,0],"h":2.15,"openings":[{"type":"door","span":[-1.07,-0.35],"head":2.1,"swing":1,"hinge":"b"}]},
+  {"c":"C","from":[0.5,0],"to":[1.3,0],"h":2.15,"openings":[{"type":"door","span":[0.53,1.27],"head":2.1,"swing":1,"hinge":"b"}]},
+  {"c":"C","from":[1.55,0],"to":[2.35,0],"h":2.15,"openings":[{"type":"door","span":[1.58,2.32],"head":2.1,"swing":-1}]}
  ],
  "rooms": [
   {"id":"entry","name":"Entry and mudroom","type":"entry","c":"A","rect":[-6.096,0,-2.95,2.438],"floor":{"set":"floor_slate"},"accent":{"west":{"set":"pine_boards"}}},
@@ -75,7 +74,12 @@
   {"id":"dressing","name":"Dressing","type":"closet","c":"C","rect":[0.3,0,3.2,2.438]},
   {"id":"bed1","name":"Main bedroom","type":"bedroom","c":"D","rect":[3.2,-2.438,6.096,2.438],"accent":{"north":{"set":"shiplap","tint":"#31485a"}}},
   {"id":"terrace","name":"Terrace","type":"deck","c":"A","rect":[-4.7,2.438,6.096,5.338],"outdoor":true},
-  {"id":"balcony","name":"Balcony","type":"deck","c":"C","rect":[2.6,2.438,6.096,3.938],"outdoor":true}
+  {"id":"balcony","name":"Balcony","type":"deck","c":"C","rect":[0.95,2.438,6.096,4.75],"outdoor":true},
+  {"id":"roof","name":"Roof patio","type":"roofdeck","c":"C","rect":[-1.0,-2.438,6.096,2.438],"outdoor":true}
+ ],
+ "roofs":[
+  {"type":"shed","rect":[-0.95,-2.6,4.3,0.1],"y":8.85,"rise":0.35,"high":"north","gutter":false,"set":"steel_black","soffit":"cedar_clad","posts":[[-0.83,-2.48,6.396],[-0.83,-0.02,6.396],[4.18,-2.48,6.396],[4.18,-0.02,6.396]],"solar":[{"side":"south","rows":1,"cols":4}]},
+  {"type":"shed","rect":[-6.42,-2.7,-1.12,2.7],"y":6.262,"rise":0.55,"high":"north","set":"steel_black","solar":[{"side":"south","rows":2,"cols":4}]}
  ],
  "items": [
   {"m":"mudroom_120","p":[-5.996,0,0.75],"r":90,"on":"entry"},{"m":"shoe_rack","p":[-5.836,0,1.8],"r":90,"on":"entry"},{"m":"rug_runner_70x240","p":[-4.4,0,0.75],"r":90,"on":"entry"},{"m":"mirror_arch","p":[-2.995,1.0,0.65],"r":-90,"on":"entry"},
@@ -102,36 +106,43 @@
   {"m":"ceiling_disc","p":[4.4,0,1.22],"on":"living"},{"m":"ceiling_disc","p":[4.4,0,-1.22],"on":"living"},{"m":"plant_small_a","p":[5.78,0.46,-2.12],"on":"living"},
   {"m":"art_f","p":[-1.5,1.15,-0.1],"r":180,"on":"landing"},{"m":"rug_runner_70x240","p":[-1.3,0,-0.84],"r":90,"on":"landing"},{"m":"art_e","p":[1.375,1.2,-1.0],"r":-90,"on":"landing"},{"m":"art_c","p":[0.09,1.25,-0.1],"r":180,"on":"landing"},
   {"m":"ceiling_disc","p":[-1.6,0,-0.78],"on":"landing"},{"m":"ceiling_disc","p":[0.95,0,-1.2],"on":"landing"},
-  {"m":"bunk_bed","p":[-5.446,0,1.22],"on":"bed2"},{"m":"desk_120","p":[-4.0,0,2.028],"r":180,"on":"bed2"},{"m":"kid_chair","p":[-4.05,0,1.6],"on":"bed2"},{"m":"wardrobe_100","p":[-4.2,0,0.1],"on":"bed2"},{"m":"shelf_cube_80","p":[-3.27,0,0.305],"on":"bed2"},
+  {"m":"bunk_bed","p":[-5.446,0,1.22],"on":"bed2"},{"m":"desk_120","p":[-4.0,0,2.028],"r":180,"on":"bed2"},{"m":"kid_chair","p":[-4.05,0,1.6],"on":"bed2"},{"m":"closet_100","p":[-4.2,0,0.1],"on":"bed2"},{"m":"shelf_cube_80","p":[-3.27,0,0.305],"on":"bed2"},
   {"m":"rug_round_160","p":[-3.4,0,1.25],"on":"bed2"},{"m":"toys_box","p":[-2.5,0,2.05],"r":180,"on":"bed2"},{"m":"toy_animals","p":[-3.4,0.8,0.29],"on":"bed2"},{"m":"plant_small_a","p":[-3.0,0.8,0.27],"on":"bed2"},{"m":"art_e","p":[-1.995,1.2,1.5],"r":-90,"on":"bed2"},
-  {"m":"table_lamp_b","p":[-4.45,0.74,2.05],"r":180,"on":"bed2"},{"m":"globe","p":[-3.6,0.74,2.08],"on":"bed2"},{"m":"ceiling_disc","p":[-3.8,0,1.22],"on":"bed2"},{"m":"blind_roller_120","p":[-4.0,2.17,2.338],"r":180,"on":"bed2"},
+  {"m":"table_lamp_b","p":[-4.45,0.74,2.05],"r":180,"on":"bed2"},{"m":"globe","p":[-3.6,0.74,2.08],"on":"bed2"},{"m":"ceiling_disc","p":[-3.8,0,1.22],"on":"bed2"},{"m":"blind_roller_120","p":[-4.0,2.17,2.338],"r":180,"on":"bed2","s":[1.2,1,1]},
   {"m":"bed_single","p":[-5.436,0,-1.228],"on":"bed3"},{"m":"desk_120","p":[-3.69,0,-2.028],"on":"bed3"},{"m":"office_chair","p":[-3.73,0,-1.4],"r":180,"on":"bed3"},{"m":"laptop","p":[-3.73,0.74,-1.98],"on":"bed3"},{"m":"table_lamp_b","p":[-3.28,0.74,-2.1],"on":"bed3"},
-  {"m":"plant_small_a","p":[-4.16,0.74,-2.17],"on":"bed3"},{"m":"wardrobe_100","p":[-4.35,0,-0.1],"r":180,"on":"bed3"},{"m":"rug_120x180","p":[-4.2,0,-1.15],"r":90,"on":"bed3"},{"m":"art_a","p":[-3.075,1.15,-1.55],"r":-90,"on":"bed3"},
+  {"m":"plant_small_a","p":[-4.16,0.74,-2.17],"on":"bed3"},{"m":"closet_100","p":[-4.35,0,-0.1],"r":180,"on":"bed3"},{"m":"rug_120x180","p":[-4.2,0,-1.15],"r":90,"on":"bed3"},{"m":"art_a","p":[-3.075,1.15,-1.55],"r":-90,"on":"bed3"},
   {"m":"ceiling_disc","p":[-4.2,0,-1.22],"on":"bed3"},
   {"m":"bath_170","p":[-1.05,0,2.338],"r":180,"on":"bath"},{"m":"toilet_wall","p":[-1.5,0,0.1],"on":"bath"},{"m":"vanity_60","p":[0.255,0,1.2],"r":-90,"on":"bath"},{"m":"mirror_round_60","p":[0.255,1.2,1.2],"r":-90,"on":"bath"},
   {"m":"bath_mat","p":[-0.75,0,1.25],"on":"bath"},{"m":"towel_rail","p":[0.255,0,0.50],"r":-90,"on":"bath"},{"m":"toilet_roll","p":[-1.905,0.7,0.9],"r":90,"on":"bath"},{"m":"plant_hanging","p":[-0.0,0,2.05],"on":"bath"},
   {"m":"ceiling_disc","p":[-0.8,0,1.0],"on":"bath"},
   {"m":"shower_80x80","p":[1.87,0,-2.338],"on":"ensuite"},{"m":"toilet_wall","p":[2.76,0,-2.338],"on":"ensuite"},{"m":"vanity_60","p":[3.155,0,-0.75],"r":-90,"on":"ensuite"},{"m":"mirror_round_60","p":[3.155,1.2,-0.75],"r":-90,"on":"ensuite"},
   {"m":"bath_mat","p":[1.9,0,-1.1],"on":"ensuite"},{"m":"towel_hooks","p":[1.465,0,-1.2],"r":90,"on":"ensuite"},{"m":"ceiling_disc","p":[2.1,0,-0.9],"on":"ensuite"},
-  {"m":"wardrobe_200","p":[1.38,0,2.338],"r":180,"on":"dressing"},{"m":"rug_runner_70x240","p":[1.63,0,1.0],"r":90,"on":"dressing"},{"m":"ceiling_disc","p":[1.4,0,0.9],"on":"dressing"},{"m":"pouf","p":[2.75,0,1.95],"on":"dressing"},
+  {"m":"closet_open_200","p":[1.35,0,2.338],"r":180,"on":"dressing"},{"m":"rug_runner_70x240","p":[1.63,0,1.0],"r":90,"on":"dressing"},{"m":"ceiling_disc","p":[1.4,0,0.9],"on":"dressing"},
   {"m":"bed_platform_queen","p":[4.62,0,-1.278],"on":"bed1"},{"m":"nightstand_a","p":[3.48,0,-2.1],"on":"bed1"},{"m":"nightstand_a","p":[5.74,0,-2.1],"on":"bed1"},{"m":"table_lamp_a","p":[3.48,0.52,-2.13],"on":"bed1"},
-  {"m":"table_lamp_a","p":[5.74,0.52,-2.13],"on":"bed1"},{"m":"rug_200x300","p":[4.62,0,-0.65],"on":"bed1"},{"m":"armchair_b","p":[5.0,0,1.15],"r":-150,"on":"bed1"},{"m":"side_table_a","p":[5.75,0,0.95],"on":"bed1"},{"m":"curtain_pair_240","p":[4.35,2.35,2.338],"r":180,"on":"bed1"},
+  {"m":"table_lamp_a","p":[5.74,0.52,-2.13],"on":"bed1"},{"m":"rug_200x300","p":[4.62,0,-0.65],"on":"bed1"},{"m":"armchair_b","p":[5.0,0,1.15],"r":-150,"on":"bed1"},{"m":"side_table_a","p":[5.75,0,0.95],"on":"bed1"},{"m":"curtain_pair_240","p":[4.66,2.35,2.338],"r":180,"on":"bed1","s":[0.8,1,1]},
   {"m":"plant_tall_a","p":[5.62,0,1.95],"on":"bed1"},{"m":"art_d","p":[4.62,1.45,-2.338],"on":"bed1"},{"m":"ceiling_disc","p":[4.5,0,1.3],"on":"bed1"},{"m":"books_stack_a","p":[5.75,0.6,0.95],"on":"bed1"},
   {"m":"doormat","p":[-3.72,0,2.788],"on":"terrace"},{"m":"dining_set_out","p":[0.9,0,4.188],"r":90,"on":"terrace"},{"m":"sofa_out_200","p":[4.1,0,4.788],"r":180,"on":"terrace"},{"m":"coffee_table_out","p":[4.1,0,3.788],"on":"terrace"},
   {"m":"lounge_chair_out","p":[5.5,0,3.838],"r":-90,"on":"terrace"},{"m":"bbq","p":[-1.1,0,2.938],"on":"terrace"},{"m":"planter_long_120","p":[-2.48,0,2.838],"on":"terrace"},{"m":"pots_group","p":[-4.25,0,4.738],"on":"terrace"},
   {"m":"lantern_out","p":[-3.05,0,3.388],"on":"terrace"},{"m":"light_wall_out","p":[-3.0,1.7,2.438],"on":"terrace"},{"m":"light_wall_out","p":[2.6,1.7,2.438],"on":"terrace"},{"m":"planter_herbs","p":[0.25,0,2.788],"on":"terrace"},
-  {"m":"lounge_chair_out","p":[3.3,0,3.188],"r":30,"on":"balcony"},{"m":"lounge_chair_out","p":[4.95,0,3.188],"r":-30,"on":"balcony"},{"m":"side_table_b","p":[4.12,0,3.188],"on":"balcony"},{"m":"planter_square","p":[5.7,0,3.588],"on":"balcony"},
+  {"m":"lounge_chair_out","p":[3.75,0,3.55],"r":30,"on":"balcony"},{"m":"lounge_chair_out","p":[5.1,0,3.55],"r":-30,"on":"balcony"},{"m":"side_table_b","p":[4.42,0,3.6],"on":"balcony"},{"m":"planter_square","p":[5.7,0,4.35],"on":"balcony"},
   {"m":"firewood_stack_200","p":[6.716,0,1.45],"r":90,"on":"ground"},{"m":"chopping_block","p":[7.996,0,3.4],"on":"ground"},{"m":"heat_pump","p":[-1.2,0,-2.988],"r":180,"on":"ground"},{"m":"bike","p":[-5.95,0,3.138],"r":4,"on":"ground"},
   {"m":"bike","p":[-6.2,0,3.988],"r":-3,"on":"ground"},{"m":"rain_barrel","p":[-6.596,0,-2.138],"r":-90,"on":"ground"},{"m":"stepping_stones","p":[-3.7,0,7.338],"on":"ground"},{"m":"mailbox","p":[-5.2,0,7.438],"on":"ground"},
-  {"m":"meter_box","p":[-6.096,0,-1.5],"r":-90,"on":"ground"}
+  {"m":"meter_box","p":[-6.096,0,-1.5],"r":-90,"on":"ground"},
+  {"m":"closet_100_mirror","p":[2.855,0,2.338],"r":180,"on":"dressing"}, {"m":"dressing_table_90","p":[2.86,0,0.1],"on":"dressing"},
+  {"m":"pantry_open_120","p":[-0.12,0,2.338],"r":180},
+  {"m":"stair_spiral_140","p":[1.75,0,3.208],"on":"balcony"},
+  {"m":"sofa_out_200","p":[1.65,0,-1.93],"on":"roof"},
+  {"m":"coffee_table_out","p":[1.65,0,-1.08],"on":"roof"},
+  {"m":"lounge_chair_out","p":[0.25,0,-1.18],"r":72,"on":"roof"},
+  {"m":"lounge_chair_out","p":[3.05,0,-1.18],"r":-72,"on":"roof"},
+  {"m":"lantern_out","p":[0.45,0,-2.1],"on":"roof"},
+  {"m":"string_lights_4m","p":[1.65,2.4,-1.2],"on":"roof"}, {"m":"dining_set_out","p":[4.3,0,1.0],"r":90,"on":"roof"}, {"m":"planter_long_120","p":[-0.62,0,0.95],"r":90,"on":"roof"}, {"m":"planter_square","p":[5.65,0,-1.95],"on":"roof"}, {"m":"pots_group","p":[0.1,0,2.0],"on":"roof"}
  ],
  "decks": [
   {"rect":[-4.7,2.438,6.096,5.338],"y":0.6,"steps":["south"]},
-  {"rect":[2.6,2.438,6.096,3.938],"y":3.496,"rail":["south","east","west"],"rail_style":"cable","support":"posts"}
+  {"rect":[0.95,2.438,6.096,4.75],"y":3.496,"rail":["south","east","west"],"rail_style":"cable","support":"posts"},
+  {"rect":[-1.0,-2.438,6.096,2.438],"y":6.396,"on_roof":true,"boards":"x","rail":["north","south","east","west"],"rail_style":"glass","rail_gaps":[[2.19,2.438,0.82]]}
  ],
- "roofs": [
-  {"type":"gable","rect":[-6.446,-2.888,6.446,2.888],"y":6.262,"rise":0.95,"high":"east","set":"steel_black","soffit":"cedar_clad"}
- ],
- "tour": {"inside": [{"room":"ensuite","eye":[1.75,1.6,-0.4],"look":[2.9,1.25,-1.6]}, {"room": "bed2", "eye": [-2.5, 1.6, 1.55], "look": [-5.4, 1.05, 1.0]}]},
- "hero": {"eye": [10.8, 3.2, 13.0], "look": [0.6, 3.0, 0], "fov": 42}
+ "tour":{"inside":[{"room":"ensuite","eye":[1.75,1.6,-0.4],"look":[2.9,1.25,-1.6]},{"room":"bed2","eye":[-2.5,1.6,1.55],"look":[-5.4,1.05,1.0]},{"room":"bath","eye":[-1.0,1.6,0.9],"look":[-0.2,1.1,1.8]},{"room":"roof","eye":[3.1,1.6,0.45],"look":[1.0,1.0,-1.2]}]},
+ "hero": {"eye":[11.2,3.9,14.6],"look":[0.7,3.9,0],"fov":44}
 }

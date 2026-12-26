@@ -1,10 +1,11 @@
 // Place, season, weather and hour as a small visual picker. The same one serves the gallery and the view.
 import { asset } from '../engine-assets';
-import { BIOMES, HOURS, type Biome, type Hour, type Season, type Weather } from '../state';
+import { BIOMES, HOURS, PARKING, XMAS, type Biome, type Hour, type ParkingKind, type Season, type State, type Weather, type Xmas } from '../state';
 import { h, icon, radios, svg } from './dom';
 import type { Setting } from './summary';
 
-export const PLACE: Record<string, string> = { forest: 'Pine forest', desert: 'Desert', creek: 'Mountain creek', meadow: 'Meadow', lake: 'Lake' };
+export const PLACE: Record<string, string> = { forest: 'Pine forest', desert: 'Desert', creek: 'Mountain creek', meadow: 'Meadow', lake: 'Lake', ozark: 'Arkansas Ozarks', buffalo: 'Arkansas river bluff', aspen: 'Colorado aspens', redrock: 'Colorado red rocks' };
+export const LIGHTS: Record<Xmas, string> = { off: 'None', warm: 'Warm white', colour: 'Coloured' }, CARS: Record<ParkingKind, string> = { none: 'As designed', pad: 'Gravel place', carport: 'Carport', garage: 'Garage' };
 export const HOUR: Record<string, string> = { morning: 'Morning', noon: 'Midday', golden: 'Evening', dusk: 'Dusk', night: 'Night' };
 const lc = (s: string) => s.toLowerCase();
 export const weatherName = (w: string, season: string) => w === 'rain' ? (season === 'winter' ? 'Snow' : 'Rain') : w === 'cloud' ? 'Cloud' : 'Clear';
@@ -24,4 +25,10 @@ export function settingPicker(set: (c: Partial<Setting>) => void, first: Setting
   const el = h('div', { class: 'picker' }, place, season, weather, hour);
   const show = (s: Setting) => { place.value = s.biome as Biome; season.value = s.season as Season; weather.value = s.weather as Weather; hour.value = s.hour as Hour; el.dataset.season = s.season; weather.querySelectorAll('label')[2].lastElementChild!.textContent = weatherName('rain', s.season); weather.querySelectorAll('label')[2].title = weatherName('rain', s.season); place.querySelectorAll('img').forEach((img, i) => { const src = asset(`thumbs/place-${BIOMES[i]}-${s.season}.webp`); if (img.src !== src) img.src = src; }); }; show(first);
   return { el, show };
+}
+export type Extras = Pick<State, 'xmas' | 'parking'>;
+/** Christmas lights and parking: what one adds to a home while looking at it. */
+export function extrasPicker(set: (c: Partial<Extras>) => void, first: Extras) {
+  const xmas = radios<Xmas>('xmas', 'Christmas lights', XMAS.map(v => ({ v, label: LIGHTS[v] })), first.xmas, v => set({ xmas: v }), 'seg'), parking = radios<ParkingKind>('parking', 'Parking', PARKING.map(v => ({ v, label: CARS[v] })), first.parking, v => set({ parking: v }), 'seg');
+  const note = h('p', { class: 'fine', hidden: true }); return { el: h('div', { class: 'extras' }, xmas, parking, note), note, show(s: Extras) { xmas.value = s.xmas; parking.value = s.parking; } };
 }

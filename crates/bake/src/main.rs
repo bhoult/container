@@ -1,5 +1,6 @@
 //! Bake the light of designs: `bake [--spp 512] [--force] [--dry] [design-id...]` (all designs when none is named; --dry only says which ones need it).
 //! `bake --check [design-id or path.json...]` bakes nothing and prints what is wrong with the designs instead (crates/core/src/check.rs).
+//! `bake --sums [design-id...]` prints one check sum for each mesh part, the items, lamps, panes and light charts of homes: run it before and after a change of the core and compare.
 //! `bake --tour-check [--trace] [--near metres] [design-id or path.json...]` finds moments in the automatic tours where something close fills much of the picture (closeups.rs).
 //! Reads designs/*.json and public/assets, writes public/assets/bake/<id>.gib.gz.
 mod closeups;
@@ -7,8 +8,9 @@ use container_core::{gi::{self, PROBE, TEXEL}, house, spec::Design};
 use rayon::prelude::*;
 use std::{collections::HashMap, fs, io::Write, time::Instant};
 fn main() {
-    if let Some(a) = std::env::args().skip(1).find(|a| a.starts_with('-') && !["--check", "--spp", "--force", "--dry", "--tour-check", "--trace", "--near"].contains(&a.as_str())) { eprintln!("unknown option {a}. bake [--spp 512] [--force] [--dry] [home ...] makes the light of the homes named, or of all; --dry only says which need it; --check [home ...] looks for faults in a design; --tour-check [--trace] [--near metres] [home ...] for views the tour has too close to the lens"); std::process::exit(2); }
+    if let Some(a) = std::env::args().skip(1).find(|a| a.starts_with('-') && !["--check", "--spp", "--force", "--dry", "--tour-check", "--trace", "--near", "--sums"].contains(&a.as_str())) { eprintln!("unknown option {a}. bake [--spp 512] [--force] [--dry] [home ...] makes the light of the homes named, or of all; --dry only says which need it; --check [home ...] looks for faults in a design; --tour-check [--trace] [--near metres] [home ...] for views the tour has too close to the lens"); std::process::exit(2); }
     if std::env::args().any(|a| a == "--check") { return check(); }
+    if std::env::args().any(|a| a == "--sums") { return sums(); }
     if std::env::args().any(|a| a == "--tour-check") { return closeups::run(); }
     let args: Vec<String> = std::env::args().skip(1).collect(); let spp = args.iter().position(|a| a == "--spp").map_or(512, |i| args[i + 1].parse().expect("--spp number")); let force = args.iter().any(|a| a == "--force"); let dry = args.iter().any(|a| a == "--dry"); let mut names: Vec<String> = args.iter().enumerate().filter(|(i, a)| !a.starts_with("--") && (*i == 0 || args[i - 1] != "--spp")).map(|(_, a)| a.clone()).collect(); let threads = std::env::var("BAKE_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(8); rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
     if names.is_empty() { names = fs::read_dir("designs").unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".json").map(String::from)).filter(|n| n != "index").collect(); names.sort(); }
@@ -30,6 +32,16 @@ const STORE: &str = "assets-src/cache/bake";
 fn keep(to: &std::path::Path, z: &[u8]) {
     let dir = to.parent().unwrap(); let tmp = dir.join(format!(".{}.tmp", std::process::id())); if fs::create_dir_all(dir).is_err() || fs::write(&tmp, z).is_err() || fs::rename(&tmp, to).is_err() { let _ = fs::remove_file(&tmp); return; }
     let mut all: Vec<_> = fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".gib.gz")).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect(); if all.len() > 400 { all.sort(); for (_, p) in &all[..all.len() - 400] { let _ = fs::remove_file(p); } }
+}
+/// Check sums of everything the core builds for a home, one line each, so that `diff` shows what a change of the core did to it.
+fn sums() {
+    let a = "public/assets"; let read = |p: String| fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}")); let lib = house::Library::parse(&read(format!("{a}/textures/index.json")), &read(format!("{a}/models/index.json"))).unwrap();
+    let mut ids: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--")).collect(); if ids.is_empty() { ids = fs::read_dir("designs").unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".json").map(String::from)).filter(|n| n != "index").collect(); ids.sort(); }
+    let sum = |b: &[u8]| b.iter().fold(1469598103934665603u64, |h, x| (h ^ *x as u64).wrapping_mul(1099511628211)); let fl = |v: &[f32]| v.iter().flat_map(|c| c.to_bits().to_le_bytes()).collect::<Vec<u8>>();
+    for n in ids { let p = if n.ends_with(".json") { n.clone() } else { format!("designs/{n}.json") }; let d = match Design::parse(&read(p)) { Ok(d) => d, Err(e) => { println!("{n}: {e}"); continue; } }; let h = house::build(&d, &lib);
+        let mut l: Vec<String> = h.b.parts.iter().map(|(k, b)| { let mut v = fl(&b.pos); for x in [&b.nrm, &b.uv, &b.uv2] { v.extend(fl(x)); } v.extend(b.idx.iter().flat_map(|i| i.to_le_bytes())); format!("{k:?} {} {:016x}", b.idx.len() / 3, sum(&v)) }).collect(); l.sort();
+        let mut o = |what: &str, s: String| l.push(format!("{what} {:016x}", sum(s.as_bytes()))); o("items", format!("{:?}", h.items)); o("lamps", format!("{:?}", h.lamps)); o("panes", format!("{:?}", h.panes)); o("charts", format!("{:?}", h.b.charts)); o("movers", format!("{:?}", h.b.movers)); o("rooms", format!("{:?}", h.rooms)); o("bounds", format!("{:?} {:?} {:?}", h.lo, h.hi, h.atlas)); let occ: String = h.b.occ.iter().map(|t| format!("{:?}{:?}{}{}", t.p, t.albedo, t.chart, t.kind)).collect(); o("light tris", occ);
+        for x in &l { println!("{n} | {x}"); } }
 }
 /// Print the problems of designs in plain English. Exit code 1 when anything but notes was found.
 fn check() {

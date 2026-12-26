@@ -3,13 +3,14 @@
 // Every picture is a stop of the home's own fly-through. Homes are taken three at a time, so that one failure does not lose the rest.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { NAMES } from './places.mjs';
 const a = {}; const av = process.argv.slice(2); for (let i = 0; i < av.length; i += 2) a[av[i].slice(2)] = av[i + 1];
 const out = a.out || 'shots/interiors', size = a.size || '1600x1000'; mkdirSync(out, { recursive: true });
 const ids = a.homes ? a.homes.split(',') : readdirSync('designs').filter(f => /^c.*\.json$/.test(f)).map(f => f.slice(0, -5)).sort();
 const DAY = [['forest', 'summer', 'sun', 'noon'], ['desert', 'summer', 'sun', 'noon'], ['creek', 'summer', 'sun', 'noon'], ['meadow', 'summer', 'sun', 'noon'], ['forest', 'winter', 'sun', 'noon'], ['lake', 'summer', 'rain', 'noon']];
 const EVE = [['forest', 'winter', 'rain', 'dusk'], ['creek', 'summer', 'rain', 'dusk'], ['meadow', 'winter', 'sun', 'dusk'], ['desert', 'summer', 'sun', 'dusk'], ['lake', 'winter', 'rain', 'dusk'], ['forest', 'summer', 'rain', 'dusk']];
 const set = ([biome, season, weather, hour]) => ({ biome, season, weather, hour });
-const words = ([b, s, w, h]) => `${{ forest: 'Pine forest', desert: 'Desert', creek: 'Mountain creek', meadow: 'Meadow', lake: 'Lake' }[b]}, ${s}, ${w === 'sun' ? 'clear' : s === 'winter' ? 'snowfall' : 'rain'}, ${{ golden: 'golden hour', dusk: 'dusk', noon: 'noon', morning: 'morning' }[h]}`;
+const words = ([b, s, w, h]) => `${NAMES[b]}, ${s}, ${w === 'sun' ? 'clear' : s === 'winter' ? 'snowfall' : 'rain'}, ${{ golden: 'golden hour', dusk: 'dusk', noon: 'noon', morning: 'morning' }[h]}`;
 const first = (d, ...types) => d.rooms.filter(r => types.includes(r.type)).map(r => r.id);
 const homes = ids.map((id, i) => {
   const d = JSON.parse(readFileSync(`designs/${id}.json`, 'utf8')); const beds = first(d, 'bedroom').sort((x, y) => (y === 'bed' || y === 'bed1') - (x === 'bed' || x === 'bed1'));

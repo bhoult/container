@@ -1,7 +1,8 @@
 // Facts about a home worked out from its design file. Pure, so that tools/design-index.mjs (Node) and the page share it.
+import { store, type Store } from './storage.ts';
 export type Rect = [number, number, number, number]; // x0 z0 x1 z1
 export type Side = 'north' | 'south' | 'east' | 'west';
-export interface DContainer { id: string; size: 0 | 20 | 40; link?: [number, number]; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; doors_open?: boolean; open_air?: boolean }
+export interface DContainer { id: string; size: 0 | 20 | 40; link?: [number, number]; x: number; z: number; y: number; dir: 'x' | 'z'; color?: string; doors?: Side; doors_open?: boolean; open_air?: boolean; /** it stands on end, its old floor to this side */ stand?: Side; /** one storey of such a box: which box, the storey from 0, how many, and its foot */ cell?: { box: string; n: number; of: number; foot: number } }
 export interface DOpening { c: string; side: Side; type: 'open' | 'window' | 'glass' | 'slider' | 'door' | 'garage'; span: [number, number]; sill?: number; head: number; panes?: number; entry?: boolean; open?: number; style?: string; /** of a door between two boxes, as in a partition */ hinge?: 'a' | 'b'; swing?: number }
 export interface DPartOpening { type: 'open' | 'door' | 'pocket' | 'barn' | 'glass' | 'window' | 'slider' | 'fixed'; panes?: number; entry?: boolean; span: [number, number]; hinge?: 'a' | 'b'; swing?: number }
 export interface DPartition { c: string; from: [number, number]; to: [number, number]; h?: number; t?: number; openings?: DPartOpening[] }
@@ -9,7 +10,7 @@ export interface DRoom { id: string; name: string; type: string; c: string; rect
 export interface DItem { m: string; p: [number, number, number]; r?: number; s?: [number, number, number]; on?: string }
 export interface DDeck { rect: Rect; y: number; boards?: 'x' | 'z'; steps?: Side[]; rail?: Side[]; on_roof?: boolean }
 export interface Design {
-  id: string; name: string; tagline: string; description: string; sleeps?: number; order?: number; cost?: [number, number]; palette: { shell: string }; containers: DContainer[]; openings?: DOpening[]; partitions?: DPartition[]; rooms: DRoom[]; links?: { id: string; x: number; z: number; y: number; size: [number, number] }[]; items?: DItem[]; decks?: DDeck[];
+  id: string; name: string; tagline: string; description: string; sleeps?: number; order?: number; cost?: [number, number]; palette: { shell: string }; containers: DContainer[]; openings?: DOpening[]; partitions?: DPartition[]; rooms: DRoom[]; links?: { id: string; x: number; z: number; y: number; size: [number, number] }[]; items?: DItem[]; decks?: DDeck[]; roofs?: { type: string; rect: Rect; y: number; rise?: number; solar?: { cols: number; rows?: number }[] }[];
   hero?: { eye: [number, number, number]; look: [number, number, number]; fov?: number };
 }
 export interface Setting { biome: string; season: string; weather: string; hour: string }
@@ -17,16 +18,23 @@ export interface Cam { eye: [number, number, number]; look: [number, number, num
 export interface Shot { setting: Setting; cam: Cam; v: string } // how the picture was taken; v changes with the picture
 /** What the gallery needs to know about each home without its whole file. */
 export interface Summary {
-  id: string; name: string; tagline: string; description: string; order: number; n: number; n20: number; n40: number; area: number; outdoor: number; beds: number; baths: number; sleeps: number; levels: number; size: [number, number, number]; cost: [number, number] | null;
-  boxes: { x: number; y: number; z: number; w: number; d: number; color: string; open: boolean; glass: boolean }[]; decks: [number, number, number, number, number][]; shot: Shot | null; every?: Record<string, Shot>; // pictures in every place: 'desert-winter'
+  id: string; name: string; tagline: string; description: string; order: number; n: number; n20: number; n40: number; area: number; outdoor: number; beds: number; baths: number; sleeps: number; levels: number; size: [number, number, number]; cost: [number, number] | null; /** the estimate for each region (cost.ts), dollars; tools/design-index.mjs adds it */ est?: Record<string, [number, number]>;
+  boxes: { x: number; y: number; z: number; w: number; d: number; color: string; open: boolean; glass: boolean; /** height, of a box on end */ h?: number }[]; /** a pointed roof: its brim, height and rise */ hat?: [number, number, number, number, number, number]; decks: [number, number, number, number, number][]; shot: Shot | null; every?: Record<string, Shot>; // pictures in every place: 'desert-winter'
+  store: Store; // closets and pantry
 }
-export const W = 2.438, H = 2.896, L20 = 6.058, L40 = 12.192, INSET = 0.1, FLOOR = 0.17;
+export const W = 2.438, H = 2.896, L20 = 6.058, L40 = 12.192, INSET = 0.1, FLOOR = 0.17, BASE = 0.438;
+/** A box that stands on end becomes one container for each storey, as in Design::parse (spec.rs): <id>1, <id>2 and so on from below. */
+export function storeys<T extends { containers: DContainer[] }>(d: T): T {
+  if (d.containers.some(c => c.stand && !c.cell)) d.containers = d.containers.flatMap(c => { if (!c.stand || c.cell) return [c]; const L = c.size === 20 ? L20 : L40, of = Math.floor((L - BASE - 2.676) / H) + 1; return Array.from({ length: of }, (_, n) => ({ ...c, id: `${c.id}${n + 1}`, y: c.y + BASE + n * H, dir: (c.stand === 'east' || c.stand === 'west' ? 'x' : 'z') as 'x' | 'z', doors: undefined, cell: { box: c.id, n, of, foot: c.y } })); }); return d;
+}
+/** Real boxes, each one once: of a box on end its lowest storey. */
+export const boxes = <C extends DContainer>(d: { containers: C[] }) => d.containers.filter(c => c.size && !c.cell?.n);
 /** Glazed passages between containers count as containers in everything but their number. Call once on a file just read. */
-export function ready(d: Design): Design { for (const l of d.links ?? []) if (!d.containers.some(c => c.id === l.id)) d.containers.push({ id: l.id, size: 0, link: l.size, x: l.x, z: l.z, y: l.y, dir: 'x' }); return d; }
-export const cw = (c: DContainer) => c.link ? c.link[0] : c.dir === 'x' ? (c.size === 20 ? L20 : L40) : W;
-export const cd = (c: DContainer) => c.link ? c.link[1] : c.dir === 'x' ? W : (c.size === 20 ? L20 : L40);
+export function ready(d: Design): Design { storeys(d); for (const l of d.links ?? []) if (!d.containers.some(c => c.id === l.id)) d.containers.push({ id: l.id, size: 0, link: l.size, x: l.x, z: l.z, y: l.y, dir: 'x' }); return d; }
+export const cw = (c: DContainer) => c.link ? c.link[0] : c.dir === 'x' ? (c.stand ? H : c.size === 20 ? L20 : L40) : W;
+export const cd = (c: DContainer) => c.link ? c.link[1] : c.dir === 'x' ? W : c.stand ? H : (c.size === 20 ? L20 : L40);
 /** How far a finished wall stands in from the container's outer face. Behind cargo doors that stay shut there is a second wall. */
-export const inset = (c: DContainer, s: Side) => c.doors === s && !c.doors_open ? 2 * INSET : INSET;
+export const inset = (c: DContainer, s: Side) => c.doors === s && !c.doors_open ? 2 * INSET : c.stand === s ? FLOOR : INSET;
 export const rectArea = (r: Rect) => Math.abs((r[2] - r[0]) * (r[3] - r[1]));
 /** A room between its walls. The design's own rectangles run to the outside of the containers and to the middle of partitions; furniture only has what lies inside. */
 export function clear(d: Design, r: DRoom): Rect {
@@ -53,12 +61,14 @@ export function summary(d: Design, shot: Shot | null = null): Summary {
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const c of cs) { [c.x, 0, c.z].forEach((v, i) => lo[i] = Math.min(lo[i], v)); [c.x + cw(c), c.y + H, c.z + cd(c)].forEach((v, i) => hi[i] = Math.max(hi[i], v)); }
   const r2 = (v: number) => Math.round(v * 100) / 100;
   return {
-    id: d.id, name: d.name, tagline: d.tagline, description: d.description, order: d.order ?? 0, n: cs.filter(c => c.size).length, n20: cs.filter(c => c.size === 20).length, n40: cs.filter(c => c.size === 40).length, area: r2(area), outdoor: r2((d.decks?.length ? d.decks : d.rooms.filter(r => r.outdoor)).reduce((s, r) => s + rectArea(r.rect), 0)),
+    id: d.id, name: d.name, tagline: d.tagline, description: d.description, order: d.order ?? 0, n: boxes(d).length, n20: boxes(d).filter(c => c.size === 20).length, n40: boxes(d).filter(c => c.size === 40).length, area: r2(area), outdoor: r2((d.decks?.length ? d.decks : d.rooms.filter(r => r.outdoor)).reduce((s, r) => s + rectArea(r.rect), 0)),
     beds: has('bedroom') + has('kids'), baths: has('bath'), sleeps: d.sleeps ?? 0, levels: new Set(cs.map(c => Math.round(c.y / H))).size, size: [r2(hi[0] - lo[0]), r2(hi[2] - lo[2]), r2(hi[1])], cost: d.cost ?? null,
-    boxes: cs.map(c => ({ x: c.x, y: c.y, z: c.z, w: cw(c), d: cd(c), color: c.color ?? d.palette.shell, open: !!c.open_air, glass: !!c.link })), decks: (d.decks ?? []).map(k => [...k.rect.map(r2), k.y] as [number, number, number, number, number]), shot,
+    boxes: cs.filter(c => !c.cell?.n).map(c => ({ x: c.x, y: c.cell?.foot ?? c.y, z: c.z, w: cw(c), d: cd(c), color: c.color ?? d.palette.shell, open: !!c.open_air, glass: !!c.link, ...(c.cell ? { h: c.size === 20 ? L20 : L40 } : {}) })), ...hat(d), decks: (d.decks ?? []).map(k => [...k.rect.map(r2), k.y] as [number, number, number, number, number]), shot,
+    store: store(d),
   };
 }
 
+const hat = (d: Design): Pick<Summary, 'hat'> => { const r = (d.roofs ?? []).find(r => r.type === 'hat'); return r ? { hat: [...r.rect, r.y, r.rise ?? 4] } : {}; };
 export const FT = 0.3048;
 export const ft2 = (m2: number) => `${Math.round(m2 / FT / FT / 5) * 5 >= 1000 ? (Math.round(m2 / FT / FT / 5) * 5).toLocaleString('en-US') : Math.round(m2 / FT / FT / 5) * 5} ft²`;
 export const m2 = (a: number) => `${a < 100 ? a.toFixed(1) : Math.round(a)} m²`;
@@ -73,5 +83,3 @@ export const bedsText = (s: { beds: number }) => s.beds ? plural(s.beds, 'bedroo
 /** "One 40 ft and two 20 ft containers" */
 export function makeup(s: { n20: number; n40: number }) { const a: string[] = []; if (s.n40) a.push(`${word(s.n40)} 40 ft`); if (s.n20) a.push(`${word(s.n20)} 20 ft`); return `${cap(a.join(' and '))} container${(s.n20 || s.n40) === 1 ? '' : 's'}`; }
 /** What the range holds and leaves out: docs/DESIGNS.md, "Cost". */
-export const COST_NOTE = 'Our own guess, not a quote, for the finished home on its foundations. Land, design, permits, driveway, well or septic and furniture are extra. Get quotes before you plan with it.';
-export const costText = (c: [number, number] | null) => c ? `$${c[0]},000 to $${c[1]},000` : 'Not worked out yet';

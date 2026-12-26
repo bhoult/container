@@ -23,6 +23,7 @@ Eighteen more homes, so that there are 36: seven of one container, eight of two,
 | `c5-20-lighthouse` | The Lighthouse | 535 | 5 x 20 | Three storeys on a small plot: entrance and kitchen, two bedrooms above, and on top one room of glass and a deck all round | flat with a lantern roof | white, with a red top storey |
 | `c5-40-ranch` | The Ranch | 540 | 5 x 40 | One floor, four bedrooms, a room 24 ft wide in the middle and a porch along the whole front | broad low gables | cream and saddle brown, black windows |
 | `c5-40-20-wintergarden` | The Winter Garden | 515 | 5, 40 and 20 | Rooms on all sides of a high glass hall with trees in it: garden, dining room and fireplace in January | glass hall higher than everything round it, green roofs below | deep plum brown and glass |
+| `c5-40-20-tower` | The Wizard's Tower | 550 | 3 x 40 and 1 x 20 on end, 1 x 20 lying | A tower of standing boxes for two and their books: one room to a floor round a square stair, a lookout for the stars on top. `docs/TOWER.md` is its structure | a crooked hat of slates with a copper band | dark violet, black hoops, brass and stained glass |
 
 ## What each needs
 - Everything in `docs/DESIGNS.md`: the numbers, the American house rules, and "What makes a home".
@@ -31,3 +32,9 @@ Eighteen more homes, so that there are 36: seven of one container, eight of two,
 - The same finish as the existing homes: 90 to 200 items according to size, a palette of its own with `item_tints`, lamps for the evening, things lying about that tell who lives there, planting and seats outside.
 - Only models, textures and pieces that exist. If a home needs a small addition to the generator, say so and work round it.
 - `hero`: the picture in the gallery and the first frame; it must show the idea at one glance.
+
+## Two more, on request
+- `c3-40-simple`, The Three-Box: three equal 40 ft boxes side by side, for people who want to build it themselves. Few and equal holes, all water in the middle box, one plain gable over two boxes, the third one carries the terrace.
+- `c5-40-20-tower`, The Wizard's Tower: containers standing on end, which nobody should do lightly. `docs/TOWER.md` has the sums that hold it up.
+
+All homes got closets, a pantry and, where the roof allows it, a terrace with solar panels at the same time (`docs/STORAGE-MODELS.md`).

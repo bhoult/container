@@ -35,5 +35,8 @@ impl Home {
     /// Light volumes of all rooms in a row: 12 half floats per probe (r, g, b, each with 4 SH terms).
     pub fn volumes(&self) -> Vec<u16> { self.light.as_ref().map_or(vec![], |l| l.vol.clone()) }
 }
+/// JSON for the building plans: every cut, pier and flue of a design (plan.rs). Cheap: nothing is built.
+#[wasm_bindgen]
+pub fn plan(design: &str, models: &str) -> Result<String, JsError> { let d = Design::parse(design).map_err(|e| JsError::new(&e))?; let lib = house::Library::parse("{}", models).map_err(|e| JsError::new(&e))?; Ok(json!(crate::plan::plan(&d, &lib)).to_string()) }
 #[wasm_bindgen]
 pub fn light_modes() -> Vec<u8> { vec![mesh::LIGHT_MAP, mesh::LIGHT_AO, mesh::LIGHT_VOLUME, mesh::LIGHT_ENV] }

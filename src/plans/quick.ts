@@ -1,0 +1,37 @@
+// The walls' cut lists and the piers once more without wasm and without a page: the estimate (src/ui/cost.ts) is worked out in plain Node and before the 3D core is there. The sheets take the core's own numbers (core.ts).
+// Line by line what crates/core/src/{plan,house}.rs do; tools/plans.mts holds both against each other over all homes, so change them together. Left out, because no price asks for them: holes in floors and roofs, flues, cross members, posts of decks.
+import { cd, cw, FLOOR, H, type DContainer, type Design, type Side } from '../ui/summary.ts';
+import type { BoxFace, Core, Cut } from './types.ts';
+
+const CEIL = 2.676, TUBE = 0.05, FIT = 0.004, PIER = 0.35, LONG = { post: 0.17, bot: 0.155, top: 0.066 }, END = { post: 0.12, bot: 0.15, top: 0.11 }, CARGO = [0.05, 0.05, 0.14, H - 2.755] as const; export const OPP: Record<Side, Side> = { north: 'south', south: 'north', east: 'west', west: 'east' };
+type Q = [number, number, number, number]; interface Full { containers: (DContainer & { doors_open?: boolean })[]; openings?: Design['openings'] }
+const r = (v: number) => Math.round(v * 1e4) / 1e4, r4 = (q: readonly number[]) => q.map(r) as Q;
+const range = (c: DContainer, s: Side): [number, number] => s === 'north' || s === 'south' ? [c.x, c.x + cw(c)] : [c.z, c.z + cd(c)], plane = (c: DContainer, s: Side) => s === 'north' ? c.z : s === 'south' ? c.z + cd(c) : s === 'west' ? c.x : c.x + cw(c);
+/** Boxes and links whose wall stands against this one, and the stretch they share. */
+const beside = (d: Full, c: DContainer, s: Side) => { const [r0, r1] = range(c, s); return d.containers.flatMap(o => { if (o === c || Math.abs(o.y - c.y) > 0.1 || Math.abs(plane(o, OPP[s]) - plane(c, s)) > 0.15) return []; const [q0, q1] = range(o, s), a = Math.max(r0, q0), b = Math.min(r1, q1); return b - a > 0.05 ? [{ o, a, b }] : []; }); };
+/** The line to cut round a clear hole: tube and gap, and never into a post or a rail. */
+function line(q: Q, low: boolean, k: readonly number[], l: number, h: number): Q { const e = TUBE + FIT, near = (v: number, stop: number) => v - e < stop && v >= stop - 0.0005 ? stop : v - e; return [near(q[0], k[0]), low ? k[2] : near(q[1], k[2]), l - near(l - q[2], k[1]), h - near(h - q[3], k[3])]; }
+/** A hole written down for both boxes counts once, and two holes with only a post between them meet in the middle of it. */
+function tidy(v: { c: Cut; q: Q }[], k: readonly number[], l: number, h: number): Cut[] {
+  const holds = (a: Q, b: Q) => a[0] < b[0] + 0.006 && a[1] < b[1] + 0.006 && a[2] > b[2] - 0.006 && a[3] > b[3] - 0.006, all: { c: Cut; q: Q; e: Q }[] = []; for (const { c, q } of [...v].sort((a, b) => a.q[0] - b.q[0])) { const o = all.find(p => holds(p.q, q) || holds(q, p.q)); if (!o) all.push({ c, q, e: q }); else if (!holds(o.q, q)) { c.to ??= o.c.to; o.c = c; o.q = q; } } for (const o of all) o.e = line(o.q, o.c.low, k, l, h);
+  for (const a of all) for (const b of all) if (a !== b && b.q[0] >= a.q[2] && a.e[2] > b.e[0] && a.q[1] < b.q[3] && b.q[1] < a.q[3]) a.e[2] = b.e[0] = (a.q[2] + b.q[0]) / 2; return all.map(o => ({ ...o.c, clear: r4(o.q), line: r4(o.e) }));
+}
+/** Piers under the lowest storey, four along each side of a 40 ft box, two along a 20 ft one; boxes side by side share them as long as each corner still stands wholly on one. */
+function piers(d: Full): Core['piers'] {
+  type V = [number, number, number]; const all: { p: V; on: { q: V; way: [number, number] }[] }[] = [], base = Math.min(...d.containers.map(c => c.y)), e = PIER / 2, whole = (p: V, l: { q: V; way: [number, number] }[]) => l.every(({ q, way }) => { const [x, z] = [(p[0] - q[0]) * way[0], (p[2] - q[2]) * way[1]]; return x > -0.002 && x < 0.177 && z > -0.002 && z < 0.177; });
+  for (const c of d.containers) { if (c.link || c.cell || c.y <= 0.12 || c.y >= base + 0.12 || c.y >= 1.4) continue; const X = c.dir === 'x', len = X ? cw(c) : cd(c), wid = X ? cd(c) : cw(c), n = c.size === 40 ? 4 : 2; for (let i = 0; i < n; i++) for (const w of [e, wid - e]) { const t = e + (len - 2 * e) * i / (n - 1), p: V = X ? [c.x + t, c.y, c.z + w] : [c.x + w, c.y, c.z + t], mine = i && i < n - 1 ? [] : [{ q: p, way: [Math.sign(p[0] - c.x - cw(c) / 2), Math.sign(p[2] - c.z - cd(c) / 2)] as [number, number] }]; let done = false;
+    for (const q of all) { if (Math.hypot(q.p[0] - p[0], q.p[1] - p[1], q.p[2] - p[2]) >= 0.46) continue; const on = [...q.on, ...mine], m = ([q.p.map((v, j) => (v + p[j]) / 2) as V, q.p, p]).find(m => whole(m, on)); if (m) { q.p = m; q.on = on; done = true; break; } } if (!done) all.push({ p, on: mine }); } }
+  return all.map(q => q.p.map(r) as V);
+}
+/** Boxes with the holes in their walls, and the piers. The design must be `ready` (its glass links among the containers). */
+export function quick(design: Design): Core {
+  const d = design as Full, boxes = d.containers.filter(c => !c.link).map(c => { const X = c.dir === 'x', l = X ? cw(c) : cd(c), w = X ? cd(c) : cw(c);
+    const faces = (['north', 'south', 'east', 'west'] as Side[]).map((s): BoxFace => { const [r0, r1] = range(c, s), cargo = c.doors === s, t = X === (s === 'north' || s === 'south') ? LONG : END, sole = c.stand, near = (s === 'north' || s === 'east') === (sole === 'east' || sole === 'south'), keep = c.cell && sole ? [s === sole ? 0.05 : s === OPP[sole] || !near ? LONG.top : LONG.bot, s === sole ? 0.05 : s === OPP[sole] || near ? LONG.top : LONG.bot, 0.152, 0] : cargo ? CARGO : [t.post, t.post, t.bot, t.top], nb = beside(d, c, s), u = (v: number) => s === 'south' || s === 'west' ? v - r0 : r1 - v, v: { c: Cut; q: Q }[] = [];
+      const add = (o: NonNullable<Design['openings']>[number], op: number, lo: number, hi: number) => { const a = Math.max(Math.min(...o.span), lo), b = Math.min(Math.max(...o.span), hi); if (b - a <= 0.02) return; const y0 = FLOOR + (o.sill ?? 0), y1 = Math.min(FLOOR + o.head, CEIL), to = nb.map(n => ({ id: n.o.id, l: Math.min(b, n.b) - Math.max(a, n.a) })).filter(n => n.l > 0.02).reduce<{ id: string; l: number } | null>((m, n) => m && m.l > n.l ? m : n, null); v.push({ c: { clear: [0, 0, 0, 0], line: [0, 0, 0, 0], kind: o.type, op, to: to?.id ?? null, low: y0 < FLOOR + 0.02, inDoors: cargo }, q: [Math.min(u(a), u(b)), y0, Math.max(u(a), u(b)), y1] }); };
+      d.openings?.forEach((o, i) => { if (o.c === c.id && o.side === s) add(o, i, r0 + 0.02, r1 - 0.02); }); for (const n of nb) d.openings?.forEach((o, i) => { if (o.c === n.o.id && o.side === OPP[s]) add(o, i, n.a, n.b); }); return { face: s, l: r(r1 - r0), h: H, keep: r4(keep), doors: cargo, doorsOpen: cargo && !!c.doors_open, cuts: tidy(v, keep, r1 - r0, H), beside: [] }; });
+    return { id: c.id, size: c.size === 20 ? 20 as const : 40 as const, x: r(c.x), y: r(c.y), z: r(c.z), dir: c.dir, l: r(l), w: r(w), h: H, floor: FLOOR, ceil: CEIL, openAir: !!c.open_air, storey: c.cell && c.stand ? { of: c.cell.box, size: c.size, n: c.cell.n + 1, all: c.cell.of, stand: c.stand } : undefined, members: [], faces }; });
+  return { boxes, piers: piers(d), posts: [], flues: [], pier: PIER, tube: TUBE, fit: FIT, cross: 0.305, crossW: 0.045 };
+}
+
+/** Indoor units of the heat pump in a house of `ft2`: one for the living space and one for every bedroom, since the code wants 68 °F in each of them with the door shut; a house under 400 ft² is one room for this. The estimate and the wiring sheets both count with it. */
+export const heatZones = (ft2: number, bedrooms: number) => ft2 < 400 ? 1 : Math.max(1 + bedrooms, Math.round(ft2 / 370));

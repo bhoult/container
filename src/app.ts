@@ -15,7 +15,9 @@ import { Atmosphere } from './world/atmosphere';
 import { Precipitation } from './world/weather';
 import { loadWorld } from './world/world';
 import { Director } from './camera/director';
-import { DEFAULTS, type Ctx, type Pin, type PrecipitationLike, type State, type WireLike, type WorldLike } from './state';
+import { Christmas } from './extras/xmas';
+import { Parking } from './extras/parking';
+import { DEFAULTS, type Ctx, type ExtraLike, type Pin, type PrecipitationLike, type State, type WireLike, type WorldLike } from './state';
 
 /** How a change arrives. false: with crossfades. true: everything settled and complete, for pictures and tests. 'view': settled as far as the present view and the first seconds of the tour show it; the rest follows. 'ahead': only loaded and lit, by prepare(). */
 export type Snap = boolean | 'view' | 'ahead';
@@ -23,14 +25,14 @@ export type Snap = boolean | 'view' | 'ahead';
 const PICTURES = (q => q.has('noui') && !q.has('stream'))(new URLSearchParams(location.search));
 export class App {
   state: State = { ...DEFAULTS }; renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 1, 0.05, 6000);
-  post: Post; probes: RoomProbes; staging: Staging; home: Home | null = null; world: WorldLike | null = null; air: Atmosphere; falling: PrecipitationLike; director: Director; wire: Wire; quality: QualityControl; ctx: Ctx; pinned = false; paused = false; frames = 0; lightAge = 1e9;
+  post: Post; probes: RoomProbes; staging: Staging; home: Home | null = null; world: WorldLike | null = null; air: Atmosphere; falling: PrecipitationLike; director: Director; wire: Wire; quality: QualityControl; ctx: Ctx; /** what a visitor adds to a home: the cars' place first, since lights may hang on it */ extras: ExtraLike[]; pinned = false; paused = false; /** who keeps the view still for a while besides `paused`, which opening and loading switch: the building plans, a picture being saved */ rests = new Set<string>(); frames = 0; lightAge = 1e9;
   private subs = new Map<string, Set<(v?: any) => void>>(); private last = 0; private relit = false; private probeWait = 0; private busy: Promise<unknown> = Promise.resolve();
   constructor(public canvas: HTMLCanvasElement) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.debug.checkShaderErrors = import.meta.env.DEV; /* asking the driver for errors makes the page wait for it */ thrift(r.getContext() as WebGL2RenderingContext); initLoaders(r, true);
     this.ctx = { renderer: r, scene: this.scene, camera: this.camera, canvas, state: this.state, home: () => this.home, world: () => this.world, quality: () => this.quality.level, on: (w, f) => { let s = this.subs.get(w); if (!s) this.subs.set(w, s = new Set()); s.add(f); return () => s!.delete(f); }, emit: (w, v) => this.subs.get(w)?.forEach(f => f(v)) };
-    this.quality = new QualityControl(this.ctx); this.post = new Post(this.ctx); this.probes = new RoomProbes(r, this.ctx); this.staging = new Staging(r, this.scene, this.camera); this.air = new Atmosphere(this.ctx); this.falling = new Precipitation(this.ctx); this.director = new Director(this.ctx); this.director.onCut = () => this.post.snap(); this.wire = new Wire(this.ctx, this.post); this.resize(); addEventListener('resize', () => this.resize());
+    this.quality = new QualityControl(this.ctx); this.post = new Post(this.ctx); this.probes = new RoomProbes(r, this.ctx); this.staging = new Staging(r, this.scene, this.camera); this.air = new Atmosphere(this.ctx); this.falling = new Precipitation(this.ctx); this.director = new Director(this.ctx); this.director.onCut = () => this.post.snap(); this.wire = new Wire(this.ctx, this.post); this.extras = [new Parking(this.ctx), new Christmas(this.ctx, this.director as never)]; for (const e of this.extras) this.scene.add(e.group); this.resize(); addEventListener('resize', () => this.resize());
   }
-  async start() { await loadLibrary(); const f = (t: number) => { requestAnimationFrame(f); if (this.paused || this.holding) { this.last = t; return; } if (!this.quality.wants(t)) return; /* the time of a skipped frame counts in the next one */ this.frame(Math.min(0.1, Math.max(0.001, (t - this.last) / 1000))); this.last = t; }; requestAnimationFrame(f); if (Warmup.wanted()) this.warmup = new Warmup(this); }
+  async start() { await loadLibrary(); const f = (t: number) => { requestAnimationFrame(f); if (this.paused || this.holding || this.rests.size) { this.last = t; return; } if (!this.quality.wants(t)) return; /* the time of a skipped frame counts in the next one */ this.frame(Math.min(0.1, Math.max(0.001, (t - this.last) / 1000))); this.last = t; }; requestAnimationFrame(f); if (Warmup.wanted()) this.warmup = new Warmup(this); }
   /** A new home or place is in the scene but its shaders are not ready: nothing is drawn, and the canvas keeps its last picture. Drawing would compile every shader one after the other and block the page for seconds. */
   private holding = false; private resized = false;
   private release() { if (!this.holding) return; this.holding = false; if (this.resized) { this.resized = false; this.resize(); } }
@@ -73,10 +75,11 @@ export class App {
   private async apply(change: Partial<State> & Pin, snap: Snap) {
     const { eye, look, fov, ...rest } = change; const before = { ...this.state }; if (rest.design !== undefined && rest.design !== before.design) rest.finish ??= ''; Object.assign(this.state, rest); const s = this.state; const newWorld = !this.world || this.world.biome !== s.biome || !(await (this.world.suits?.(s.design) ?? true)), newHome = s.design !== before.design || (!!s.design && (this.home?.design.id !== s.design || (!!rest.design && !this.home.whole))); // also after a failed or incomplete download
     const mark = (n: string) => performance.mark('open:' + n); /* tools/perf.mjs load prints these */ mark('start');
-    if (s.design && newHome) { this.ctx.emit('loading', 0); const [home, world] = await this.fetch(s, true, newWorld); if (!home) return; s.finish = await home.finishes.wear(s.finish, true); mark('loaded'); this.along(1, 0); this.holding = true; if (this.home) { this.scene.remove(this.home.group); this.home.dispose(); } this.home = home; this.scene.add(home.group); if (newWorld) this.swapWorld(world); this.world?.setHome(home); this.falling.setHome(home); this.director.setHome(home, this.world); this.ctx.emit('home', home); }
-    else if (newWorld && (s.design || this.home)) { const [, world] = await this.fetch(s, false, true); this.holding = true; this.swapWorld(world); this.world!.setHome(this.home); this.director.setHome(this.home, this.world); }
+    if (s.design && newHome) { this.ctx.emit('loading', 0); const [home, world] = await this.fetch(s, true, newWorld); if (!home) return; s.finish = await home.finishes.wear(s.finish, true); mark('loaded'); this.along(1, 0); this.holding = true; if (this.home) { this.scene.remove(this.home.group); this.home.dispose(); } this.home = home; this.scene.add(home.group); if (newWorld) this.swapWorld(world); this.fit(); this.ctx.emit('home', home); }
+    else if (newWorld && (s.design || this.home)) { const [, world] = await this.fetch(s, false, true); this.holding = true; this.swapWorld(world); this.fit(false); }
+    const parked = !newHome && !newWorld && !!this.home && !!this.world && s.parking !== before.parking; if (parked) { this.holding = true; this.fit(); }
     if (this.home && !newHome && s.finish !== before.finish) { s.finish = await this.home.finishes.wear(s.finish, !!snap); this.relit = true; this.probeWait = 0; }
-    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, !!snap); const fresh = !!this.world && (newHome || newWorld || this.raw); if (fresh && snap !== 'ahead') this.wire.refresh();
+    if (s.mode !== before.mode) { this.director.setMode(s.mode); this.ctx.emit('mode', s.mode); } if (s.wire !== before.wire) this.wire.set(s.wire, !!snap); const fresh = !!this.world && (newHome || newWorld || parked || this.raw); if (fresh || s.xmas !== before.xmas) { /* a home opens without its lights or cars when a file of theirs does not arrive */ await Promise.all(this.extras.map(e => e.show(s, !!snap || fresh).catch(x => { console.warn('extras', x); this.ctx.emit('missing', null); }))); this.relit = true; this.probeWait = 0; } if (fresh && snap !== 'ahead') this.wire.refresh();
     // solving the light takes 40 to 95 ms: only when something changed that gives light
     const light = snap === true || fresh || (['season', 'weather', 'hour', 'lamps', 'fire'] as const).some(k => s[k] !== before[k]);
     if (this.world && light) { await this.air.target(s, this.world, !!snap || fresh); if (this.home) await this.home.relight(this.air.conditions.light); this.relit = true; } this.quality.apply(this.post); mark('light');
@@ -84,6 +87,8 @@ export class App {
     this.raw = snap === 'ahead'; if (this.raw) return;
     if (snap || fresh) { await this.falling.prepare?.(); mark('snow'); if (snap && s.wire) await (this.wire as WireLike).ready?.(); if (snap === 'view' && !fresh) { this.post.snap(); for (let i = 0; i < 5; i++) this.frame(0.016); } else await this.settle(snap, mark); if (this.home) this.ripe = true; mark('settled'); } this.ctx.emit('loading', 1); this.ctx.emit('state', this.state);
   }
+  /** The land makes room for the home and what was added to it, and the tour is planned round both. */
+  private fit(rain = true) { const h = this.home, w = this.world; w?.setHome(h); for (const e of this.extras) e.setHome(h, w); if (rain) this.falling.setHome(h); this.director.setHome(h, w); }
   private swapWorld(w: WorldLike | null) { if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.world = w; if (w) this.scene.add(w.group); }
   /** Bring reflections, exposure and moving things to rest. The graphics driver sometimes drops draws of a new material without an error; only a repeat a moment later is safe
    *  (BRIEF.md, "Found on the way"), so the reflections are taken again: at once for pictures (`snap`), else little by little while the program runs. */
@@ -109,6 +114,6 @@ export class App {
   frame(dt: number) {
     this.frames++; this.renderer.info.reset(); shared.time.value += dt; this.quality.tick(dt, this.post); if (!this.pinned) this.director.update(dt); this.camera.updateMatrixWorld(); const moving = this.air.update(dt), c = this.air.conditions;
     if (moving && this.home) { void this.home.relight(c.light); this.relit = true; this.probeWait = 0; } if (this.home?.finishes.update(dt)) { this.relit = true; this.probeWait = 0; } if (this.relit && !moving && this.home && ++this.probeWait > 3) { this.probes.request(this.home.rooms, this.camera.position); this.relit = false; }
-    shared.wet.value = c.wet; shared.snow.value = c.snow; this.world?.update(dt, c); this.falling.update(dt, c); this.home?.update(dt, this.camera, c); if (this.probes.pending || this.staging.left) holdQuality(0.5); /* one-time work after opening says nothing about the card */ if (this.probes.pending && this.frames % 2 === 0 && !this.state.wire) this.probes.step(this.scene, 1); this.wire.update(dt); if (!this.wire.render(dt)) this.post.render(dt); if (this.staging.left) this.staging.tick(this.post.composer.inputBuffer);
+    shared.wet.value = c.wet; shared.snow.value = c.snow; this.world?.update(dt, c); this.falling.update(dt, c); this.home?.update(dt, this.camera, c); for (const e of this.extras) e.update(dt, c); if (this.probes.pending || this.staging.left) holdQuality(0.5); /* one-time work after opening says nothing about the card */ if (this.probes.pending && this.frames % 2 === 0 && !this.state.wire) this.probes.step(this.scene, 1); this.wire.update(dt); if (!this.wire.render(dt)) this.post.render(dt); if (this.staging.left) this.staging.tick(this.post.composer.inputBuffer);
   }
 }

@@ -89,6 +89,7 @@ def fir(name, H, seed, Rm=None, per=8.5, y0=.35, r0=None, droop=1.0, tris=1.0):
     finish(T, dict(veg_leaf=.5), 1.0, .62, dist=3.5, cell=.3, up=.2, extra=dict(biomes=['forest', 'creek', 'lake'], kind='tree', mat=dict(veg_leaf_fir=dict(normal=1.1, edge=.14, rgb=[.88, 1.05, 1.0, .2]))))
 SPEC = dict(
     pine_a=lambda: pine('pine_a', 25.5, 101, .46, 3.3, 50), pine_b=lambda: pine('pine_b', 21.5, 102, .52, 3.0, 46), pine_c=lambda: pine('pine_c', 17.5, 103, .58, 2.7, 42, lean=.03), pine_d=lambda: pine('pine_d', 23.0, 104, .34, 2.4, 34, r0=.23, stubs=22),
+    ponderosa_a=lambda: pine('ponderosa_a', 19.5, 121, .70, 3.5, 62, r0=.33, stubs=7), ponderosa_b=lambda: pine('ponderosa_b', 14.0, 122, .78, 3.1, 54, r0=.25, stubs=4, lean=.02), ponderosa_c=lambda: pine('ponderosa_c', 24.0, 123, .60, 3.9, 62, r0=.41, stubs=9),  # open-grown: thick bole, deep crown
     fir_a=lambda: fir('fir_a', 19.5, 201, 3.0, 7.4), fir_b=lambda: fir('fir_b', 14.5, 202, 2.6, 9.0), fir_c=lambda: fir('fir_c', 11.0, 203, 2.3, 10.5), fir_d=lambda: fir('fir_d', 8.0, 204, 1.8, 12.5))
 if __name__ == '__main__':
     for n in (SPEC if sys.argv[1] == 'all' else sys.argv[1:]): SPEC[n]()

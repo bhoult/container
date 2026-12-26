@@ -27,17 +27,17 @@ gl_Position = projectionMatrix * viewMatrix * p; }`;
 const FS = /* glsl */`varying float vY; varying vec2 vL; uniform highp sampler2D uTop; uniform float uPeel; void main() { if ( uPeel > 0.0 && vY > texelFetch( uTop, ivec2( gl_FragCoord.xy ), 0 ).r - uPeel ) discard; gl_FragColor = vec4( vY, vL, 1.0 ); }`;
 
 export class Shelter {
-  private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private scene = new THREE.Scene(); private cover?: THREE.WebGLRenderTarget; private fall?: THREE.WebGLRenderTarget; private group: THREE.Object3D | null = null; box = new THREE.Box3(); private slope = new THREE.Vector2(1e9, 0);
+  private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private scene = new THREE.Scene(); private cover?: THREE.WebGLRenderTarget; private fall?: THREE.WebGLRenderTarget; private group: THREE.Object3D | null = null; private more: THREE.Object3D[] = []; box = new THREE.Box3(); private slope = new THREE.Vector2(1e9, 0);
   private uni = { uTop: { value: null as THREE.Texture | null }, uPeel: { value: 0 } }; private mat = this.material({}); private matLm = this.material({ LMUV: '' });
-  constructor(private r: THREE.WebGLRenderer) { this.scene.matrixWorldAutoUpdate = false; this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; }
+  /** `rules` false: only for scans, it does not say where the rain falls. */ constructor(private r: THREE.WebGLRenderer, private rules = true) { this.scene.matrixWorldAutoUpdate = false; this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; }
   private material(defines: Record<string, string>) { return new THREE.ShaderMaterial({ defines, vertexShader: VS, fragmentShader: FS, uniforms: this.uni, side: THREE.DoubleSide, blending: THREE.NoBlending }); }
-  /** Look at a new home (its group must be placed). null: open sky everywhere. */
-  set(group: THREE.Object3D | null) {
-    this.group = group; this.slope.x = 1e9; if (!group) { shelter.uCoverRect.value.set(1e6, 1e6, 1, 1); shelter.uFallRect.value.set(1e6, 1e6, 1, 1); return; }
-    group.updateMatrixWorld(true); this.box.makeEmpty(); const b = new THREE.Box3(); group.traverse(o => { if (!(o instanceof THREE.Mesh) || !o.layers.isEnabled(0)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox || g.boundingBox.isEmpty()) return; this.box.union(b.copy(g.boundingBox).applyMatrix4(o.matrixWorld)); }); if (this.box.isEmpty()) { this.set(null); return; } this.box.min.y = Math.min(this.box.min.y, 0);
-    this.look(); this.again = 0.15;
+  /** Look at a new home (its group must be placed) and at what else stands there. null: open sky everywhere. */
+  set(group: THREE.Object3D | null, more: THREE.Object3D[] = []) {
+    this.group = group; this.more = more; if (!this.rules && !group) return; this.slope.x = 1e9; if (!group) { shelter.uCoverRect.value.set(1e6, 1e6, 1, 1); shelter.uFallRect.value.set(1e6, 1e6, 1, 1); return; }
+    this.box.makeEmpty(); const b = new THREE.Box3(); for (const g of [group, ...more]) { g.updateMatrixWorld(true); g.traverse(o => { if (!(o instanceof THREE.Mesh) || !o.layers.isEnabled(0)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox || g.boundingBox.isEmpty()) return; this.box.union(b.copy(g.boundingBox).applyMatrix4(o.matrixWorld)); }); } if (this.box.isEmpty()) { this.set(null); return; } this.box.min.y = Math.min(this.box.min.y, 0);
+    if (!this.rules) return; this.look(); this.again = 0.15;
   }
-  private look() { this.cover = this.shoot(this.cover, 0, 0, THREE.HalfFloatType, 0.018, 1536, shelter.uCoverRect.value); shelter.uCover.value = this.cover.texture; this.setSlope(shelter.uFallSlope.value.x, shelter.uFallSlope.value.y, true); }
+  private look() { this.cover = this.shoot(this.cover, 0, 0, THREE.HalfFloatType, 0.018, this.more.length ? 2048 : 1536, shelter.uCoverRect.value); shelter.uCover.value = this.cover.texture; this.setSlope(shelter.uFallSlope.value.x, shelter.uFallSlope.value.y, true); }
   /** The graphics driver sometimes drops the very first draw of a new material, and a map drawn once would keep the hole: so look again a little later. */
   private again = 0; update(dt: number) { if (this.again > 0 && (this.again -= dt) <= 0 && this.group) this.look(); }
   /** Tell how the rain slants; looks again when that changed enough to matter. */
@@ -50,7 +50,7 @@ export class Shelter {
     const c = this.cam, top = y + 1, bot = b.min.y - 1; c.matrixWorldInverse.set(1, sx, 0, 0, 0, sz, 1, 0, 0, 1, 0, -top, 0, 0, 0, 1); c.matrixWorld.copy(c.matrixWorldInverse).invert(); c.left = ax; c.right = ax + w * s; c.bottom = az; c.top = az + h * s; c.near = 0; c.far = top - bot; c.updateProjectionMatrix(); this.draw(rt, mat); return rt;
   }
   private draw(rt: THREE.WebGLRenderTarget, mat: THREE.Material) {
-    const r = this.r, old = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), au = r.autoClear, sh = r.shadowMap.autoUpdate, s = this.scene; r.shadowMap.autoUpdate = false; r.autoClear = false; s.children.length = 0; s.children.push(this.group!); s.overrideMaterial = mat;
+    const r = this.r, old = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), au = r.autoClear, sh = r.shadowMap.autoUpdate, s = this.scene; r.shadowMap.autoUpdate = false; r.autoClear = false; s.children.length = 0; s.children.push(this.group!, ...this.more); s.overrideMaterial = mat;
     r.setRenderTarget(rt); r.setClearColor(new THREE.Color(-1000, -1, -1), 1); r.clear(); r.render(s, this.cam); s.children.length = 0; r.setClearColor(cc, ca); r.autoClear = au; r.shadowMap.autoUpdate = sh; r.setRenderTarget(old);
   }
   /** Read the house back from above, `step` metres per sample. null when the home changed meanwhile. */

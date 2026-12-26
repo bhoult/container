@@ -17,7 +17,7 @@ function matching(a: TourStop[], i: number, b: TourStop[]): number {
   return all.length ? all[Math.min(nth, all.length - 1)] : i === a.length - 1 ? b.length - 1 : Math.min(i, b.length - 1);
 }
 interface Leaf { mover: number; hinge: [number, number, number]; edge: [number, number, number]; turn: number; /** how far it can open before it meets a thing, as built and the other way: 1 is fully open */ free: [number, number]; side: number }
-interface World extends WorldLike { waterAt?(x: number, z: number): number; obstacles?(): Float32Array }
+interface World extends WorldLike { waterAt?(x: number, z: number): number; obstacles?(): Float32Array; /** Keeps a flying camera out of a roof that is not the home's. */ lid?(p: { x: number; y: number; z: number }): void }
 type Free = 'walk' | 'orbit' | 'fly';
 
 export class Director implements DirectorLike {
@@ -200,7 +200,7 @@ export class Director implements DirectorLike {
   private bounds(c: Pose) { const r = Math.hypot(c.x, c.z); if (r > FAR) { c.x *= FAR / r; c.z *= FAR / r; } c.y = Math.min(HIGH, Math.max(this.low(c.x, c.z) + CLEAR, c.y)); }
   private fly(dt: number, w: Wish) {
     this.turn(w, dt); const c = this.now, sp = (this.indoors(c) ? 1.6 : 4.5) * (w.hurry ? 3 : 1); const f = this.ahead(c), k = Math.cos(c.yaw), s = Math.sin(c.yaw); const e = 1 - Math.exp(-dt * 4.5); const go = new THREE.Vector3(f.x * w.ahead + k * w.right, f.y * w.ahead + w.up, f.z * w.ahead - s * w.right).multiplyScalar(sp); this.vel.lerp(go, e); const g = w.zoom * 9 + 0; this.vel.addScaledVector(f, g); this.vel.x += (-k * w.panX) * 14; this.vel.z += s * w.panX * 14; this.vel.y += w.panY * 14; this.vel.clampLength(0, 22);
-    let left = dt * this.vel.length(); const d = this.vel.clone().normalize(); while (left > 1e-5) { const q = Math.min(left, 0.12); left -= q; c.x += d.x * q; c.y += d.y * q; c.z += d.z * q; if (!w.ghost && this.walker) { const r = this.walker.push(c.x, c.y, c.z, 0.2); c.x = r[0]; c.y = r[1]; c.z = r[2]; } } this.bounds(c);
+    let left = dt * this.vel.length(); const d = this.vel.clone().normalize(); while (left > 1e-5) { const q = Math.min(left, 0.12); left -= q; c.x += d.x * q; c.y += d.y * q; c.z += d.z * q; if (!w.ghost && this.walker) { const r = this.walker.push(c.x, c.y, c.z, 0.2); c.x = r[0]; c.y = r[1]; c.z = r[2]; this.land?.lid?.(c); } } this.bounds(c);
   }
   /** Always round the whole home: the middle stays within its walls, and comes back to the centre as one draws away. */
   private orbit(dt: number, w: Wish) {

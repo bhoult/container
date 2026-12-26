@@ -3,34 +3,38 @@ import type * as THREE from 'three';
 import type { Home } from './house/home';
 import type { SkyLight } from './world/sky';
 
-export type Biome = 'forest' | 'desert' | 'creek' | 'meadow' | 'lake';
+export type Biome = 'forest' | 'desert' | 'creek' | 'meadow' | 'lake' | 'ozark' | 'buffalo' | 'aspen' | 'redrock';
 export type Season = 'summer' | 'winter';
 export type Weather = 'sun' | 'cloud' | 'rain'; // rain falls as snow in winter
 export type Hour = 'morning' | 'noon' | 'golden' | 'dusk' | 'night';
 export type Mode = 'gallery' | 'tour' | 'walk' | 'orbit' | 'fly';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
-export const BIOMES: Biome[] = ['forest', 'desert', 'creek', 'meadow', 'lake'];
+/** Strings of lights outside: none, warm white, or coloured. */ export type Xmas = 'off' | 'warm' | 'colour';
+/** Where the cars stand: as the design has it, a gravel place, under a roof on posts, or in a closed bay between two 20 ft containers. */ export type ParkingKind = 'none' | 'pad' | 'carport' | 'garage';
+export const XMAS: Xmas[] = ['off', 'warm', 'colour'], PARKING: ParkingKind[] = ['none', 'pad', 'carport', 'garage'];
+/** The same list for the tools: tools/places.mjs. */ export const BIOMES: Biome[] = ['forest', 'desert', 'creek', 'meadow', 'lake', 'ozark', 'buffalo', 'aspen', 'redrock'];
 export const HOURS: Hour[] = ['morning', 'noon', 'golden', 'dusk', 'night'];
 /** What an address may say. It can come from anywhere, so nothing else is taken from it. */
-const KNOWN: Record<string, readonly string[]> = { biome: BIOMES, season: ['summer', 'winter'], weather: ['sun', 'cloud', 'rain'], hour: HOURS, mode: ['tour', 'walk', 'orbit', 'fly'], lamps: ['auto', 'on', 'off'], fire: ['auto', 'on', 'off'], quality: ['auto', 'low', 'medium', 'high', 'ultra'] };
+const KNOWN: Record<string, readonly string[]> = { biome: BIOMES, season: ['summer', 'winter'], weather: ['sun', 'cloud', 'rain'], hour: HOURS, mode: ['tour', 'walk', 'orbit', 'fly'], lamps: ['auto', 'on', 'off'], fire: ['auto', 'on', 'off'], quality: ['auto', 'low', 'medium', 'high', 'ultra'], xmas: XMAS, parking: PARKING };
 export const known = (k: string, v: string | null): v is string => v !== null && (KNOWN[k]?.includes(v) ?? true);
 
 export interface State {
   design: string | null; biome: Biome; season: Season; weather: Weather; hour: Hour;
   lamps: 'auto' | 'on' | 'off'; fire: 'auto' | 'on' | 'off'; wire: boolean; quality: Quality | 'auto'; mode: Mode;
   /** Colours and materials other than the design's, like "steel-rust,floor-walnut" (house/finishes.ts); '' is as designed. It belongs to the home: another design starts with '' unless it is given along with it. */ finish: string;
+  /** Extras that a visitor adds to any home. They are no part of the design and change nothing in its baked light. */ xmas: Xmas; parking: ParkingKind;
 }
 /** Only for tests and thumbnails: pin the camera. Coordinates are world metres. */
 export interface Pin { eye?: [number, number, number]; look?: [number, number, number]; fov?: number }
-export const DEFAULTS: State = { design: null, biome: 'forest', season: 'summer', weather: 'sun', hour: 'morning', lamps: 'auto', fire: 'auto', wire: false, quality: 'auto', mode: 'gallery', finish: '' };
+export const DEFAULTS: State = { design: null, biome: 'forest', season: 'summer', weather: 'sun', hour: 'morning', lamps: 'auto', fire: 'auto', wire: false, quality: 'auto', mode: 'gallery', finish: '', xmas: 'off', parking: 'none' };
 
 /** What every module gets to work with. */
 export interface Ctx {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; canvas: HTMLCanvasElement; state: State;
   home: () => Home | null; world: () => WorldLike | null; quality: () => Quality;
   /** Listen to changes of the state. Returns a function that stops listening. */
-  on(what: 'state' | 'home' | 'loading' | 'stop' | 'mode', f: (v?: any) => void): () => void;
-  emit(what: 'state' | 'home' | 'loading' | 'stop' | 'mode', v?: any): void;
+  on(what: 'state' | 'home' | 'loading' | 'stop' | 'mode' | 'missing', f: (v?: any) => void): () => void;
+  emit(what: 'state' | 'home' | 'loading' | 'stop' | 'mode' | 'missing', v?: any): void;
 }
 /** How the outside looks right now; moves smoothly from one setting to the next. */
 export interface Conditions { snow: number; wet: number; rain: number; snowfall: number; wind: number; night: number; sunDir: THREE.Vector3; sun: THREE.Color; light: SkyLight; haze: THREE.Color; hazeDensity: number }
@@ -69,5 +73,7 @@ export interface DirectorLike {
   stops: TourStop[]; progress: number; duration: number; playing: boolean; speed: number;
   play(): void; pause(): void; seek(t: number): void; goRoom(id: string): void; setMode(m: Mode): void; update(dt: number): void;
 }
+/** Something added to a home at the visitor's wish (src/extras). `group` is in the scene all the time; `setHome` runs after the land has been fitted to the home, `show` after every change of the state (snap: at once, without a transition; it resolves when all is loaded). */
+export interface ExtraLike { group: THREE.Group; setHome(home: Home | null, world: WorldLike | null): void; show(state: State, snap: boolean): Promise<void>; update(dt: number, c: Conditions): void }
 /** Wireframe. src/engine/wireframe.ts exports class Wire. */
 export interface WireLike { set(on: boolean, snap: boolean): void; refresh(): void; update(dt: number): void; /** Resolves when the lines of everything loaded exist. */ ready?(): Promise<unknown>; /** Draws the frame instead of the normal post chain when it returns true. */ render(dt: number): boolean }

@@ -75,6 +75,7 @@ export class Finishes {
   add(slot: SlotId | null, m: THREE.Material, base: THREE.Material, set: string, tint?: string | null) {
     if (!slot || this.coats.has(m) || !(m instanceof THREE.MeshPhysicalMaterial || m instanceof THREE.MeshStandardMaterial)) return; const c = m as THREE.MeshPhysicalMaterial; m.userData.slot = slot;
     this.coats.set(m, { slot, m: c, base: base as THREE.MeshPhysicalMaterial, set: set.replace(/^lib_/, ''), tint: tint ?? undefined, text: !set.startsWith('lib_'), from: c.color.clone(), to: c.color.clone(), sheenFrom: c.sheenColor?.clone() ?? new THREE.Color(), sheenTo: c.sheenColor?.clone() ?? new THREE.Color() });
+    const o = this.worn.get(slot); if (o) { /* built after the choice was made (extras/parking.ts) */ const q = this.coats.get(m)!, to = this.look(q, o); redress(c, to); c.color.copy(to.color); q.from.copy(to.color); q.to.copy(to.color); }
   }
   /** A surface that takes part in a room's light: its size in square metres. */
   surface(room: number, area: number, slot: SlotId | null, mat: string, tint?: string | null) { if (room < 0) return; const set = mat.replace(/^lib_/, ''); this.areas.push({ room, area, slot, set, tint: tint ?? undefined }); if (/^(floor|tile|wood)/.test(set) && slot === 'floor') this.areas.push({ room, area: area * 0.6, slot: null, set: 'things' }); /* furniture, roughly: it swallows light too */ }

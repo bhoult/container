@@ -5,7 +5,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib, fnmatch, bpy, math
 from kit import *; import kit
 MODELS = {}
-for mod in ('base', 'units', 'things', 'laundry'):
+for mod in ('base', 'units', 'things', 'laundry', 'pantry'):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), mod + '.py')): MODELS.update(importlib.import_module(mod).MODELS)
 av = sys.argv[sys.argv.index('--') + 1:]; opt = {}; pats = []; i = 0
 while i < len(av):

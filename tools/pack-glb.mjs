@@ -1,9 +1,9 @@
 // Turn a raw .glb/.gltf into the shipped form: cleaned, texture-resized, KTX2 textures, meshopt geometry, plus a GI/collision proxy and measured size.
-//   node tools/pack-glb.mjs in.glb public/assets/models/name.glb [--tex 1024] [--ratio 0.5] [--error 0.002] [--proxy 500] [--no-proxy] [--uastc]
+//   node tools/pack-glb.mjs in.glb public/assets/models/name.glb [--tex 1024] [--ratio 0.5] [--error 0.002] [--soft clothes,palette: thin only these materials] [--proxy 500] [--no-proxy] [--uastc]
 // Writes name.glb, name.prx and merges {size,min,tris} into name.json (create that sidecar yourself first; see BRIEF.md).
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
-import { dedup, prune, weld, simplify, resample, join as joinPrims, flatten, textureCompress, meshopt, getBounds, unweld } from '@gltf-transform/functions';
+import { dedup, prune, weld, simplify, simplifyPrimitive, resample, join as joinPrims, flatten, textureCompress, meshopt, getBounds, unweld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { buildProxy, writeProxy } from './proxy.mjs';
 import sharp from 'sharp';
@@ -18,7 +18,9 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(inp);
 const tex = Number(opt.tex || 1024);
 await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepAttributes: true }), weld());
-if (opt.ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: Number(opt.ratio), error: Number(opt.error || 0.002) }));
+const thin = { simplifier: MeshoptSimplifier, ratio: Number(opt.ratio), error: Number(opt.error || 0.002) }, soft = opt.soft && opt.soft.split(',');
+if (opt.ratio && soft) { for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) if (soft.some(s => p.getMaterial()?.getName().startsWith(s))) simplifyPrimitive(p, { ...thin, lockBorder: true }); } // boards keep their corners: a bevel that is thinned away takes the shading of the whole face with it
+else if (opt.ratio) await doc.transform(simplify(thin));
 await doc.transform(prune({ keepAttributes: true }));
 // --- proxy (before compression): coarse triangles with average colour, for light baking and collision
 const root = doc.getRoot(); const scene = root.getDefaultScene() || root.listScenes()[0];

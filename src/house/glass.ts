@@ -2,11 +2,14 @@
 import * as THREE from 'three';
 import type { PaneInfo } from './types';
 
+/** What coloured glass lets through, red, green, blue. */ const DYE: Record<string, [number, number, number]> = { red: [0.72, 0.05, 0.04], blue: [0.06, 0.16, 0.68], green: [0.08, 0.46, 0.14], violet: [0.34, 0.07, 0.52], teal: [0.05, 0.42, 0.44], gold: [0.85, 0.52, 0.10] };
 /** Clear or frosted glass and mirror glass by name; undefined for other names. Light lost and reflections are worked out per angle in lighting.ts (PANE) or here for loose glass. */
 export function glassMaterial(name: string, window: boolean): THREE.MeshPhysicalMaterial | undefined {
   if (name.startsWith('mirror')) { const m = new THREE.MeshPhysicalMaterial({ name, color: 0xeef1f0, roughness: 0.02, metalness: 1 }); m.userData.mirror = true; return m; }
-  if (!name.startsWith('glass')) return undefined; const frost = name.startsWith('glassfrost'), amber = name === 'glass_amber';
-  const m = new THREE.MeshPhysicalMaterial({ name, color: frost ? 0xcfd6d4 : amber ? 0x2a1204 : 0x050706, roughness: frost ? 0.5 : 0.02, metalness: 0, ior: window ? 1.8 : 1.5, opacity: frost ? 0.6 : amber ? 0.6 : name === 'glass_door' ? 0.12 : 0.05, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  if (!name.startsWith('glass')) return undefined; const dye = DYE[name.slice(6)];
+  if (dye && window) { const m = new THREE.MeshBasicMaterial({ name, color: new THREE.Color(...dye), transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.userData = { glass: true, noWeather: true }; return m as unknown as THREE.MeshPhysicalMaterial; } /* stained glass lies on the clear pane and only takes colours away from what is behind it */
+  const frost = name.startsWith('glassfrost'), amber = name === 'glass_amber';
+  const m = new THREE.MeshPhysicalMaterial({ name, color: dye ? new THREE.Color(...dye).multiplyScalar(0.16) : frost ? 0xcfd6d4 : amber ? 0x2a1204 : 0x050706, roughness: frost ? 0.5 : 0.02, metalness: 0, ior: window ? 1.8 : 1.5, opacity: dye ? 0.72 : frost ? 0.6 : amber ? 0.6 : name === 'glass_door' ? 0.12 : 0.05, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   m.defines = { ...m.defines, AIR_PREMULTIPLIED: '' }; m.userData = { glass: true, pane: window, through: frost ? 0.9 : undefined, noWeather: true }; return m; // ior 1.8 stands for the two panes of double glazing
 }
 

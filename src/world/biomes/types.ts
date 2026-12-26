@@ -16,6 +16,8 @@ export interface BiomeDef {
   /** The natural land, metres; any scale from centimetres to mountains. Must be near 0 around the origin: it is pulled down to exactly 0 on the pad, over `blend` metres outside it. */
   height(x: number, z: number, relief: Relief[]): number;
   blend?: number;
+  /** Level ground round the footprint, metres, where it is not 15 m all round: a house on a slope. +z is the front. The land is then moved along z so that the slope begins at every home's front. */ pad?: { side: number; back: number; front: number };
+  /** Earthworks instead of `blend`: the pad's edge falls or rises as a bank this steep (rise per metre) until it meets the hill. */ bank?: number;
   /** Last word on the height, after the pad has been flattened: channels, lake beds, banks. */
   carve?(x: number, z: number, h: number): number;
   /** True for cells of the shared mesh to leave out, because the biome brings its own finer mesh there (use terrain.material on it: everything is mapped by world position). Called with the cell's rectangle. */
