@@ -37,6 +37,7 @@ pub struct Container {
     #[serde(default)] pub doors_open: bool, // leaves swung open, showing whatever opening is cut in that end
     #[serde(default)] pub clad: Vec<Cladding>, // timber or other cladding over the steel on some sides
     #[serde(default)] pub open_air: bool, // no inside finish at all (a porch, a carport)
+    #[serde(default)] pub store: bool, // a closed store for goods: bare steel that nobody walks into or sees from inside. Counts as `open_air` for everything about rooms
     #[serde(default)] pub skirt: Option<String>, // closes the space down to the ground: a texture set, or "slats"
     #[serde(default, skip_serializing_if = "Option::is_none")] pub stand: Option<Side>, // the box stands on end, its cargo doors up; its old floor is on this side. x, z, y: the least corner of the foot, 2.896 along this side's axis and 2.438 across. Its storeys are called <id>1, <id>2 and so on, from below
     #[serde(skip)] pub cell: Option<Cell>, // one storey of such a box
@@ -222,7 +223,7 @@ pub struct Link { pub id: String, pub x: f32, pub z: f32, pub y: f32, pub size: 
 /// A visible steel member: column, beam or raking strut.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Steel { pub from: [f32; 3], pub to: [f32; 3], #[serde(default)] pub size: Option<f32>, #[serde(default)] pub shape: Option<String>, #[serde(default)] pub set: Option<String> } // world metres on its centre line; size 0.15; shape box or i; set steel_black (or oak_light and so on for timber posts)
+pub struct Steel { pub from: [f32; 3], pub to: [f32; 3], #[serde(default)] pub size: Option<f32>, #[serde(default)] pub shape: Option<String>, #[serde(default)] pub set: Option<String> } // world metres on its centre line; size 0.15; shape box, i or candy (a round post striped red and white); set steel_black (or oak_light and so on for timber posts)
 /// A concrete slab: plan, thickness (its top lies 5 cm above the ground) and the number of anchor bolts that hold the steel down.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -287,7 +288,8 @@ impl Design {
         for c in std::mem::take(&mut d.containers) { let Some(s) = c.stand else { d.containers.push(c); continue }; // a box on end: one container for each storey
             let whole = Container { dir: if matches!(s, Side::East | Side::West) { Dir::X } else { Dir::Z }, ..c }; let l = whole.tall_m(); let of = ((l - BASE - CEIL) / H).floor() as u32 + 1; let tower = d.towers.len();
             for n in 0..of { let y = whole.y + BASE + n as f32 * H; let cell = Cell { tower, n, of, y0: if n == 0 { whole.y } else { y }, y1: if n + 1 == of { whole.y + l } else { y + H } }; d.containers.push(Container { id: format!("{}{}", whole.id, n + 1), y, cell: Some(cell), doors: None, skirt: None, ..whole.clone() }); } d.towers.push(whole); }
-        for l in &d.links { d.containers.push(Container { id: l.id.clone(), size: 0, x: l.x, z: l.z, y: l.y, dir: if l.size[0] >= l.size[1] { Dir::X } else { Dir::Z }, color: None, doors: None, doors_open: false, clad: vec![], open_air: false, skirt: None, stand: None, cell: None, link: Some(l.size), tall: false, crown: false }); }
+        for c in &mut d.containers { c.open_air |= c.store; }
+        for l in &d.links { d.containers.push(Container { id: l.id.clone(), size: 0, x: l.x, z: l.z, y: l.y, dir: if l.size[0] >= l.size[1] { Dir::X } else { Dir::Z }, color: None, doors: None, doors_open: false, clad: vec![], open_air: false, store: false, skirt: None, stand: None, cell: None, link: Some(l.size), tall: false, crown: false }); }
         for i in 0..d.containers.len() { let c = &d.containers[i]; let m = ((c.x + c.x1()) / 2.0, (c.z + c.z1()) / 2.0); if d.links.iter().any(|l| l.tall && l.id == c.id) && d.roofs.iter().any(|r| r.kind == "hat" && (r.y - c.y).abs() < 0.6 && m.0 > r.rect[0] && m.0 < r.rect[2] && m.1 > r.rect[1] && m.1 < r.rect[3]) { d.containers[i].crown = true; continue; }
             if d.links.iter().any(|l| l.tall && l.id == c.id) { let q = [(c.x, c.z), (c.x1(), c.z), (c.x, c.z1()), (c.x1(), c.z1())]; let mid = d.roof_over(c, (c.x + c.x1()) / 2.0, (c.z + c.z1()) / 2.0); /* one roof over all of it */ d.containers[i].tall = mid.is_some_and(|m| q.iter().all(|&(x, z)| d.roof_over(c, x, z).is_some_and(|r| std::ptr::eq(r, m)))); } } Ok(d)
     }

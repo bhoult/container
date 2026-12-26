@@ -78,14 +78,14 @@ impl Gen<'_> {
             if c.clad.iter().any(|cl| cl.side == s && cl.span.is_none()) { continue; }
             hr.extend(c.clad.iter().filter(|cl| cl.side == s).filter_map(|cl| cl.span).map(|q| [q[0].min(q[1]) + 0.01, y0 - 1.0, q[0].max(q[1]) - 0.01, y1 + 1.0]));
             let pts = if long { wave(a0, a1, 0.278, [0.072, 0.068, 0.070, 0.068], 0.036, 0.007) } else { wave(a0, a1, 0.250, [0.110, 0.018, 0.104, 0.018], 0.045, 0.006) }; self.sheet(&f, &k, id, &pts, [y0 + bot - 0.01, y1 - top + 0.01], 0.010, &hr, true);
-            if c.open_air { self.bare_wall(&f, &k, &pts, [r0, r1], [c.floor(), y1 - 0.06], &hr, al); }
+            if c.open_air && !c.store { self.bare_wall(&f, &k, &pts, [r0, r1], [c.floor(), y1 - 0.06], &hr, al); }
         }
         // corner posts, except where the door frame brings its own
         for (ei, end) in (if c.dir == Dir::X { [Side::West, Side::East] } else { [Side::North, Side::South] }).into_iter().enumerate() { if c.doors == Some(end) { continue; }
             for (si, side) in (if c.dir == Dir::X { [Side::North, Side::South] } else { [Side::West, Side::East] }).into_iter().enumerate() { let Some(&id) = self.outer.get(&(ci, end)).or(self.outer.get(&(ci, side))) else { continue }; let l = if ei == 0 { [0.004, POST_L] } else { [c.len() - POST_L, c.len() - 0.004] }; let w = if si == 0 { [0.004, POST_W] } else { [W - POST_W, W - 0.004] };
                 let thin = |r: [f32; 2], low: bool| if c.open_air { r } else if low { [r[0], r[0] + INSET - 0.010] } else { [r[1] - INSET + 0.010, r[1]] };
                 for (l, w) in if c.open_air { vec![(l, w)] } else { vec![(l, thin(w, si == 0)), (thin(l, ei == 0), w)] } { let (lo, hi) = if c.dir == Dir::X { (Vec3::new(c.x + l[0], y0 + 0.116, c.z + w[0]), Vec3::new(c.x + l[1], y1 - 0.116, c.z + w[1])) } else { (Vec3::new(c.x + w[0], y0 + 0.116, c.z + l[0]), Vec3::new(c.x + w[1], y1 - 0.116, c.z + l[1])) }; self.b.block(&k, lo, hi, 0.012, Some(id)); } } }
-        self.roof_sheet(ci, &k, al); self.underside(ci); if c.open_air { self.bare_box(ci, &k, al); }
+        self.roof_sheet(ci, &k, al); self.underside(ci); if c.open_air && !c.store { self.bare_box(ci, &k, al); }
     }
     /// A corrugated sheet on a side, cut round `holes`; `d0` = depth of its outer face. Seen from outside, or from the room (`out` = false). Its normals are shorter in the grooves: their length is the share of sky light (engine/lighting.ts).
     pub fn sheet(&mut self, f: &Frame, k: &Key, id: usize, pts: &[(f32, f32, Vec2)], y: [f32; 2], d0: f32, holes: &[[f32; 4]], out: bool) {
