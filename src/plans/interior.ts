@@ -1,6 +1,6 @@
 // The inside walls: every storey with their numbers, then box by box with sizes, doors and the wood that has to go into the walls before the drywall.
 import { h, type Kid } from '../ui/dom.ts';
-import { inset, type Rect, type Side } from '../ui/summary.ts';
+import { vast, inset, type Rect, type Side } from '../ui/summary.ts';
 import { beside, both, Draw, fit, floor, floorSheet, flow, ft, head, inch, IN, INCH, list, mm, para, pxPerM, SCALES, scaleText, table, wide, type Scale } from './base.ts';
 import { container, frames, SIDE, world } from './struct.ts';
 import { BOARD, hangs, hots, inBox, lay, walls, type Hang, type Leaf, type Wall } from './inner.ts';
@@ -64,7 +64,7 @@ function boxSheet(c: PlanCtx, b: BoxPlan, W: Wall[], H: Hang[], no: string): She
     leaves.length ? table(['Door', 'In', 'What', 'Hole, width × height', 'It begins', 'It ends', 'Measured from', 'Leaf', 'How it opens'], leaves.map(l => { const [a, e] = doorAt(b, l), cross = l.wall.p.along !== b.dir; return [l.tag, l.wall.tag, `${KIND[l.g.kind]}${l.g.kind === 'open' || l.g.kind === 'window' ? '' : l.g.style ? `, ${l.g.style}` : ''}`, by(l.w, l.h), two(a), two(e), cross ? `${way.v0} side` : `${way.u0} end`, l.leaf ? `${l.leaf} in` : '', said(l)]; }), { cls: 'doors' }) : null,
     H.length ? h('div', null, head('Wood in the walls before the drywall'), table(['', 'For', 'On', 'From', 'To', 'Measured from', 'Over the floor', 'What'], H.map((x, i) => { const [a, e] = at(x), alongU = (x.side === 'north' || x.side === 'south') === (b.dir === 'x'); return [ABC(i), `${x.what}, ${x.room}`, x.on, ft(a, 2), ft(e, 2), alongU ? `${way.u0} end` : `${way.v0} side`, `${inch(x.lo, 2)} to ${inch(x.hi, 2)}`, x.need]; }), { cls: 'wood' })) : null,
     hot.length ? h('div', null, head('Fire'), list(hot.map(q => `${q.what}, ${q.room}: ${q.near.map(n => `${ft(n.d, 2)} to ${n.on.startsWith('W') ? n.on : `the ${n.on}`}`).join(', ')}. The distance that the maker's papers ask for decides; without them it is 36 in to anything that burns. On these stretches use steel studs and cement board, and set a sheet metal or cement board shield 1 in off the wall, open below and above.`))) : null),
-    foot: `Every size begins at the outside of the steel, at the ${way.u0} end and the ${way.v0} side: the same corner as the floor on sheet C${c.core.boxes.indexOf(b) + 1}. The finished wall inside stands ${inch(I[0])} further in at the ${way.u0} end and ${inch(I[1])} at the ${way.v0} side. Faces are finished faces: the studs begin ${inch(BOARD)} behind them.` };
+    foot: `Every size begins at the outside of the steel, at the ${way.u0} end and the ${way.v0} side${vast(c.d) ? '' : `: the same corner as the floor on sheet C${c.core.boxes.indexOf(b) + 1}`}. The finished wall inside stands ${inch(I[0])} further in at the ${way.u0} end and ${inch(I[1])} at the ${way.v0} side. Faces are finished faces: the studs begin ${inch(BOARD)} behind them.` };
 }
 
 /** Cuts at a quarter of their size: a wall with its board, and its end at the lining. */

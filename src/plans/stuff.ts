@@ -1,7 +1,7 @@
 // Materials for the inside by quantity: the areas are the estimate's own counts (src/ui/cost.ts), so list and money agree; pieces follow from them.
 import { h } from '../ui/dom.ts';
 import { estimate, type Counts } from '../ui/cost.ts';
-import { INSET } from '../ui/summary.ts';
+import { vast, INSET } from '../ui/summary.ts';
 import { flow, ft, FT, head, inch, list, para, table } from './base.ts';
 import { units } from './glass.ts';
 import { BOARD, walls } from './inner.ts';
@@ -27,7 +27,7 @@ export function stuff(c: PlanCtx, from: number): Sheet[] {
   if (!c.core.boxes.length) return []; const k = estimate(c.d).counts, W = walls(c), leaves = W.flatMap(w => w.leaves), U = units(c), round = (w: number, hh: number, door: boolean) => door ? 2 * hh + w : 2 * (w + hh), casing = leaves.reduce((s, l) => s + 2 * round(l.w, l.h, true), 0) + U.reduce((s, u) => s + round(u.w, u.h, u.sill < 0.05), 0), q = needs(k, { casing, doors: leaves.length }), m = room(), drawn = W.reduce((s, w) => s + Math.max(0, (w.p.b - w.p.a) * (w.p.y1 - w.p.y0) - w.p.gaps.reduce((t, g) => t + (g.b - g.a) * (g.head - g.sill), 0)), 0);
   type Laid = { floor?: { set?: string } }; const tiled = c.d.rooms.filter(r => !r.outdoor && TILE.test((r as Laid).floor?.set ?? (c.d.palette as Laid).floor?.set ?? '')).map(r => r.name), G = slides(c), waste = (set: string) => TILE.test(set) ? 1.15 : 1.1, fin = k.finish.filter(f => f.set !== 'plaster').sort((a, b) => ['floor', 'wall', 'ceiling'].indexOf(a.on) - ['floor', 'wall', 'ceiling'].indexOf(b.on) || b.m2 - a.m2);
   return [{ no: `A${from}`, title: 'Materials for the inside', body: flow(
-    para(h('b', null, 'Counted from the areas in the estimate, '), 'so this list and the money agree. Windows, doors and frames to order stand on the sheets before this one, steel on the C and S sheets.'),
+    para(h('b', null, 'Counted from the areas in the estimate, '), 'so this list and the money agree. Windows, doors and frames to order stand on the sheets before this one', vast(c.d) ? '.' : ', steel on the C and S sheets.'),
     table(['What', 'For', 'Area counted', 'To buy, with waste'], [
       ['Closed-cell spray foam', `walls full, ${n0(k.goods.walls * F2)} board feet; floor ${inch(MEMBER + z.under * IN)}, ${n0(k.goods.floor * F2)}; roof ${inch(z.foam * IN)}, ${n0(k.goods.roof * F2)}`, `${n0(k.goods.foam * F2)} ft² × 1 in`, `${n0(q.foam)} board feet, sprayed by a firm`],
       ...(k.goods.clad > 0.5 ? [['Mineral wool board, stiff', `outside behind the cladding, ${inch(z.out * IN)}`, sq(k.goods.clad), `${n0(q.board)} ft², and screws ${inch(z.out * IN)} longer`]] : []),

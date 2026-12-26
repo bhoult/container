@@ -43,11 +43,11 @@ export class Plot {
   /** footprints at ground level */ solid: Rect[] = [[-6.1, -1.22, 6.1, 1.22]]; decks: Rect[] = []; /** one slab under the whole home */ slab: Rect | null = null; /** garden furniture */ stuff: Rect[] = [];
   lo = { x: -6.1, z: -1.3 }; hi = { x: 6.1, z: 4 };
   /** the place for the cars that a visitor has added (extras/parking.ts) */ park: Parked | null = null;
-  /** where the way to the front door ends, and the direction it comes from */ door = { x: 0.3, z: 4.8, dx: 0, dz: 1 }; hero = { eye: [9.5, 2.1, 10.5], look: [0.5, 1.6, 0] }; /** so tall that one looks at it from far off */ high = false;
+  /** where the way to the front door ends, and the direction it comes from */ door = { x: 0.3, z: 4.8, dx: 0, dz: 1 }; hero = { eye: [9.5, 2.1, 10.5], look: [0.5, 1.6, 0] }; /** so tall that one looks at it from far off */ high = false; /** where its tour begins and ends, for a tall home */ from: [number, number] | null = null;
   constructor(home: Home | null) {
     if (!home) return; const d = home.design; this.id = d.id; const box = (c: any): Rect => { const L = c.stand ? 2.896 : c.size === 20 ? 6.058 : 12.192; return c.dir === 'x' ? [c.x, c.z, c.x + L, c.z + 2.438] : [c.x, c.z, c.x + 2.438, c.z + L]; };
     this.solid = d.containers.filter((c: any) => c.y < 1.8).map(box); const decks = (d.decks ?? []).filter((k: any) => k.y < 1.8 && !k.on_roof); this.decks = decks.map((k: any) => [...k.rect] as Rect); this.slab = d.foundation ? [...d.foundation.rect] as Rect : null;
-    this.lo = { x: home.info.lo[0], z: home.info.lo[2] }; this.high = home.info.hi[1] > 24; this.hi = { x: home.info.hi[0], z: home.info.hi[2] }; if (d.hero) this.hero = { eye: d.hero.eye, look: d.hero.look };
+    this.lo = { x: home.info.lo[0], z: home.info.lo[2] }; this.high = home.info.hi[1] > 24; this.from = d.hero && this.high ? [d.hero.eye[0], d.hero.eye[2]] : null; this.hi = { x: home.info.hi[0], z: home.info.hi[2] }; if (d.hero) this.hero = { eye: d.hero.eye, look: d.hero.look };
     for (const it of d.items ?? []) if (it.on === 'ground') this.stuff.push([it.p[0] - 0.8, it.p[2] - 0.8, it.p[0] + 0.8, it.p[2] + 0.8]);
     const inside = [...this.solid, ...(d.links ?? []).map((k: any) => [k.x, k.z, k.x + k.size[0], k.z + k.size[1]] as Rect)], within = (x: number, z: number) => inside.some(r => rectDist(x, z, r) < -0.02);
     const out = (q: any) => { const c = d.containers.find((e: any) => e.id === q.c); if (!c) return null; const b = box(c), m = (q.span[0] + q.span[1]) / 2, [dx, dz] = N[q.side]; return { dx, dz, x: dx > 0 ? b[2] : dx < 0 ? b[0] : m, z: dz > 0 ? b[3] : dz < 0 ? b[1] : m }; }, open = (q: any) => { const e = out(q); return !!e && !within(e.x + e.dx * 0.3, e.z + e.dz * 0.3); }, all: any[] = d.openings ?? [];
