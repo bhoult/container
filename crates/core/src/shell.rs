@@ -184,7 +184,7 @@ impl Gen<'_> {
     }
     /// A glazed link: slim steel posts and edge beams, flat panels where it is not glass, a thin roof.
     fn link(&mut self, ci: usize) {
-        let c = self.d.containers[ci].clone(); let trim = self.trim(); let steel = Finish { set: "steel_painted".into(), tint: Some(trim) }; let al = self.lib.albedo(&steel); let k = self.key(&steel, -1, LIGHT_AO, "shell"); let (y0, y1) = (c.y, c.y + if c.tall { H } else { CEIL + 0.12 });
+        let c = self.d.containers[ci].clone(); if c.crown { return; } let trim = self.trim(); let steel = Finish { set: "steel_painted".into(), tint: Some(trim) }; let al = self.lib.albedo(&steel); let k = self.key(&steel, -1, LIGHT_AO, "shell"); let (y0, y1) = (c.y, c.y + if c.tall { H } else { CEIL + 0.12 });
         for s in SIDES { let f = Frame::of(&c, s); let (r0, r1) = c.range(s); let nb = neighbours(self.d, ci, s); let hid: Vec<[f32; 2]> = nb.iter().map(|n| [n.1, n.2]).collect(); let mut hr: Vec<[f32; 4]> = holes(self.d, ci, s).iter().map(|h| [h.a[0], h.y[0], h.a[1], h.y[1]]).collect(); let glazed = hr.clone(); hr.extend(hid.iter().map(|h| [h[0], y0 - 1.0, h[1], y1 + 1.0]));
             let mut ch = f.chart(r0, r1, y0, y1, 0.0, true, -1, 0.12); for r in cut([r0, y0, r1, y1], &hr) { let q = cell(&ch, &f, r[0], r[2], r[1], r[3]); ch.cells.push(q); } if ch.cells.is_empty() { continue; } let id = self.b.panel(&k, ch, al, false); self.outer.insert((ci, s), id);
             for h in glazed { if !hid.iter().any(|q| h[0] < q[1] && h[2] > q[0]) { self.tube(&f, h, -0.006, &k, id, h[1] < c.floor() + 0.02); } }

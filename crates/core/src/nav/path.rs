@@ -53,7 +53,7 @@ pub fn band(v: &mut [Pt], s: &Solid, m: &Map, g: &Ground, ajar: &[Ajar], rounds:
     let y: Vec<f32> = v.iter().map(|q| q.p.y).collect(); let mut h = y.clone(); let w = 6; for _ in 0..3 { let c = h.clone(); for i in 1..n - 1 { let r = w.min(i).min(n - 1 - i); h[i] = c[i - r..=i + r].iter().sum::<f32>() / (2 * r + 1) as f32; } } for i in 0..n { v[i].p.y = h[i]; }
 }
 /// Is a point inside one of the closed containers (or within `m` of it)?
-pub fn indoors(h: &House, p: Vec3, m: f32) -> bool { h.design.containers.iter().any(|c| !c.open_air && p.x > c.x - m && p.x < c.x1() + m && p.z > c.z - m && p.z < c.z1() + m && p.y > c.y - m && p.y < if c.tall { h.design.ceil_at(c, p.x, p.z) } else { c.y + H } + m) }
+pub fn indoors(h: &House, p: Vec3, m: f32) -> bool { h.design.containers.iter().any(|c| !c.open_air && p.x > c.x - m && p.x < c.x1() + m && p.z > c.z - m && p.z < c.z1() + m && p.y > c.y - m && p.y < if c.tall || c.crown { h.design.ceil_at(c, p.x, p.z) } else { c.y + H } + m) }
 
 /// A way through the open air round the house, not through it. Coarse A*, then shortened.
 pub fn air(h: &House, s: &Solid, g: &Ground, a: Vec3, b: Vec3) -> Option<Vec<Vec3>> {

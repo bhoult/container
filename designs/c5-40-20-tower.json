@@ -1,8 +1,8 @@
 {
  "id": "c5-40-20-tower",
  "name": "The Wizard's Tower",
- "tagline": "Four containers on end, a stair round a shaft, and a room for the stars under a crooked hat",
- "description": "Three long containers stand on end, back to back, with a short one beside them and a kitchen lying at their foot. You come in through a round-headed door, pass the potion pantry and climb: a library and a fire on the second floor, a study and a bath under a round window on the third, the bedroom on the fourth, and at the top a lookout with glass on all sides, a brass telescope and a door to the highest terrace. Two more terraces lie on the way, one over the kitchen with a sofa and a roof of solar panels. The black bands round the outside, the posts in the corners of every room and the struts at the back are not decoration: they are what lets a container stand on end, and a slab of concrete holds it all down in the wind. It is tall and slim, with sixty steps, so it needs an engineer, sprinklers and a town that allows it.",
+ "tagline": "Four containers on end, a stair round a shaft, a room for the stars and another in the crooked hat",
+ "description": "Three long containers stand on end, back to back, with a short one beside them and a kitchen lying at their foot. You come in through a round-headed door, pass the potion pantry and climb: a library and a fire on the second floor, a study and a bath under a round window on the third, the bedroom on the fourth, and at the top a lookout with glass on all sides, a brass telescope and a door to the highest terrace. One more turn of the stair leads up into the hat itself: a round blue room with ribs of walnut, gold stars, a daybed and a round window on either side. Two more terraces lie on the way, one over the kitchen with a sofa and a roof of solar panels. The black bands round the outside, the posts in the corners of every room and the struts at the back are not decoration: they are what lets a container stand on end, and a slab of concrete holds it all down in the wind. It is tall and slim, with seventy-five steps, so it needs an engineer, sprinklers and a town that allows it.",
  "sleeps": 2,
  "order": 550,
  "palette": {"shell": "#282340", "trim": "#1b1920", "wall": {"set": "plaster", "tint": "#e8dcc6"}, "floor": {"set": "floor_walnut"}, "ceiling": {"set": "plaster", "tint": "#efe5d3"}, "item_tints": {"closet_": {"a": "#2f4a46", "b": "#b9a58a", "c": "#b08a4a"}, "k_": {"a": "#2f4a46", "b": "#efe8da", "c": "#b08a4a"}, "sofa_160": {"a": "#4d1724", "b": "#b98a3c", "c": "#e6d9bd"}, "sofa_out": {"b": "#d9cdb4", "c": "#4d1724"}, "armchair_a": {"a": "#2f4a46", "b": "#b98a3c"}, "window_seat": {"a": "#332c4c", "b": "#e6d9bd", "c": "#b98a3c"}, "ottoman": {"a": "#4d1724"}, "pouf": {"a": "#b98a3c"}, "daybed": {"a": "#332c4c", "b": "#b98a3c", "c": "#e6d9bd"}, "bed_": {"a": "#332c4c", "b": "#efe8da", "c": "#b98a3c"}, "rug_": {"a": "#cdbb95", "b": "#4a2440"}, "rug_runner": {"a": "#cdbb95", "b": "#4a2440"}, "bookshelf": {"b": "#4d1724"}, "vanity_60": {"a": "#2f4a46"}, "towel": {"c": "#4d1724", "b": "#d9cdb4"}, "bath_mat": {"c": "#d9cdb4"}, "curtain_": {"a": "#4d1724"}, "office_chair": {"a": "#4d1724"}, "table_lamp": {"a": "#4d1724"}, "throw_": {"a": "#b98a3c"}, "cushion_a": {"a": "#b98a3c"}, "cushion_b": {"a": "#4d1724", "b": "#e6d9bd"}, "cushion_c": {"a": "#2f4a46"}, "adirondack": {"c": "#332c4c"}, "lounge_chair_out": {"b": "#d9cdb4"}, "pendant_a": {"a": "#1b1920"}, "side_table_a": {"a": "#1b1920"}, "cabinet_low": {"a": "#2f4a46"}}},
@@ -14,7 +14,8 @@
   {"id": "E", "size": 20, "x": -1.1, "z": 2.438, "y": 0.538, "dir": "x"}
  ],
  "links": [
-  {"id": "O", "x": -2.896, "z": -2.438, "y": 12.122, "size": [5.792, 2.438]}
+  {"id": "O", "x": -2.896, "z": -2.438, "y": 12.122, "size": [5.792, 2.438]},
+  {"id": "P", "x": -2.896, "z": -2.438, "y": 15.018, "size": [5.792, 2.438], "tall": true}
  ],
  "openings": [
   {"c": "C1", "side": "south", "type": "door", "span": [-2.55, -1.55], "head": 2.5, "entry": true, "style": "arched plank walnut leaded stained", "canopy": false},
@@ -81,6 +82,7 @@
   {"id": "dressing", "name": "Closets", "type": "closet", "c": "A4", "rect": [-2.896, -2.438, 0, -1.06], "wall": {"set": "plaster", "tint": "#26304f"}},
   {"id": "stair4", "name": "Fourth floor stair", "type": "hall", "c": "B4", "rect": [0, -2.438, 2.896, 0]},
   {"id": "lookout", "name": "Lookout", "type": "living", "c": "O", "rect": [-2.896, -2.438, 2.896, 0], "ceiling": {"set": "plaster", "tint": "#28305a"}},
+  {"id": "hat", "name": "Inside the hat", "type": "living", "c": "P", "rect": [-2.896, -2.438, 2.896, 0], "wall": {"set": "plaster", "tint": "#4f5f9c"}},
   {"id": "porch", "name": "Front step", "type": "deck", "c": "C1", "rect": [-2.9, 2.5, -1.18, 4.05], "outdoor": true},
   {"id": "patio", "name": "Patio over the kitchen", "type": "roofdeck", "c": "D2", "rect": [-1.04, 2.52, 4.9, 4.82], "outdoor": true},
   {"id": "terrace", "name": "Astronomer's terrace", "type": "roofdeck", "c": "B3", "rect": [0.05, 0.05, 2.84, 2.38], "outdoor": true},
@@ -211,9 +213,8 @@
   {"m": "telescope_brass", "p": [-0.55, 0, -1.55], "r": 195, "on": "lookout"},
   {"m": "star_ceiling", "p": [-1.45, 0, -1.22], "on": "lookout"},
   {"m": "sconce_b", "p": [-1.46, 1.72, -2.338], "on": "lookout"},
-  {"m": "sconce_b", "p": [1.46, 1.72, -2.338], "on": "lookout"},
+  {"m": "stair_tower", "p": [1.483, 0, -1.219], "on": "lookout"},
   {"m": "sconce_b", "p": [-1.61, 1.72, -0.1], "r": 180, "on": "lookout"},
-  {"m": "sconce_b", "p": [1.46, 1.72, -0.1], "r": 180, "on": "lookout"},
   {"m": "rug_persian_160x230", "p": [-1.25, 0, -1.15], "r": 90, "on": "lookout", "s": [0.85, 1, 0.8]},
   {"m": "sofa_out_200", "p": [3.75, 0, 3.1], "on": "patio"},
   {"m": "coffee_table_out", "p": [3.75, 0, 4.05], "on": "patio"},
@@ -226,6 +227,16 @@
   {"m": "planter_square", "p": [0.5, 0, 1.98], "on": "terrace"},
   {"m": "lantern_out", "p": [2.6, 0, 2.1], "on": "terrace"},
   {"m": "light_wall_out", "p": [1.4, 2.0, 0.0], "on": "terrace"},
+  {"m": "daybed", "p": [-1.98, 0, -1.22], "r": 90, "on": "hat"},
+  {"m": "rug_round_160", "p": [-0.75, 0, -1.22], "on": "hat"},
+  {"m": "pouf", "p": [-0.55, 0, -0.5], "r": 20, "on": "hat"},
+  {"m": "pillow_floor", "p": [-0.95, 0, -1.6], "r": 35, "on": "hat"},
+  {"m": "books_stack_a", "p": [-1.28, 0, -2.0], "r": 15, "on": "hat"},
+  {"m": "books_stack_b", "p": [-1.27, 0.136, -2.0], "r": -20, "on": "hat"},
+  {"m": "owl_perch", "p": [-0.28, 0, -2.0], "r": 25, "on": "hat"},
+  {"m": "star_lantern", "p": [-0.45, 3.3, -1.22], "on": "hat"},
+  {"m": "floor_lamp_b", "p": [-1.24, 0, -0.34], "r": 215, "on": "hat"},
+  {"m": "lantern_floor", "p": [-0.1, 0, -0.35], "on": "hat"},
   {"m": "adirondack", "p": [-2.05, 0, 1.55], "r": 160, "on": "top"},
   {"m": "adirondack", "p": [-0.85, 0, 1.6], "r": 200, "on": "top"},
   {"m": "lantern_out", "p": [-1.45, 0, 1.75], "on": "top"},
@@ -247,10 +258,19 @@
   {"rect": [-2.84, 0.06, -0.06, 2.38], "y": 12.278, "on_roof": true, "boards": "x", "rail": ["south", "east", "west"], "rail_style": "steel"}
  ],
  "roofs": [
-  {"type": "hat", "rect": [-3.35, -2.84, 3.35, 0.42], "y": 14.93, "rise": 4.9, "tint": "#3b3454"},
+  {"type": "hat", "rect": [-3.52, -3.06, 3.52, 0.62], "y": 14.93, "rise": 6.2, "tint": "#3b3454"},
   {"type": "canopy", "rect": [-0.75, 2.55, 5.15, 5.49], "y": 6.02, "posts": [[-0.62, 4.72, 3.59], [2.1, 4.72, 3.59], [4.8, 4.72, 3.59], [4.8, 2.68, 3.59]], "set": "steel_painted", "tint": "#1b1920", "soffit": "cedar_clad", "solar": [{"cols": 3, "rows": 2, "lying": true}]}
  ],
  "steel": [
+  {"from": [-2.766, 12.17, -2.308], "to": [-2.766, 14.8, -2.308], "size": 0.1},
+  {"from": [-2.766, 12.17, -0.13], "to": [-2.766, 14.8, -0.13], "size": 0.1},
+  {"from": [2.766, 12.17, -2.308], "to": [2.766, 14.8, -2.308], "size": 0.1},
+  {"from": [2.766, 12.17, -0.13], "to": [2.766, 14.8, -0.13], "size": 0.1},
+  {"from": [-2.716, 14.75, -2.308], "to": [2.716, 14.75, -2.308], "size": 0.1},
+  {"from": [-2.716, 14.75, -0.13], "to": [2.716, 14.75, -0.13], "size": 0.1},
+  {"from": [-2.766, 14.75, -2.258], "to": [-2.766, 14.75, -0.18], "size": 0.1},
+  {"from": [0.09, 14.75, -2.258], "to": [0.09, 14.75, -0.18], "size": 0.1},
+  {"from": [2.766, 14.75, -2.258], "to": [2.766, 14.75, -0.18], "size": 0.1},
   {"from": [-2.766, 0.125, -2.308], "to": [-2.766, 3.434, -2.308], "size": 0.1},
   {"from": [-2.766, 0.125, -0.13], "to": [-2.766, 3.434, -0.13], "size": 0.1},
   {"from": [-0.2, 0.125, -2.308], "to": [-0.2, 3.434, -2.308], "size": 0.1},

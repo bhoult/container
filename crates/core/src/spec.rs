@@ -41,6 +41,7 @@ pub struct Container {
     #[serde(default, skip_serializing_if = "Option::is_none")] pub stand: Option<Side>, // the box stands on end, its cargo doors up; its old floor is on this side. x, z, y: the least corner of the foot, 2.896 along this side's axis and 2.438 across. Its storeys are called <id>1, <id>2 and so on, from below
     #[serde(skip)] pub cell: Option<Cell>, // one storey of such a box
     #[serde(skip)] pub link: Option<[f32; 2]>, // not a container but a glazed passage of this outside size (from `links`)
+    #[serde(skip)] pub crown: bool, // the room inside a hat: no walls or ceiling of its own, the hat brings a round lining (upright.rs)
     #[serde(skip)] pub tall: bool, // a glazed room without a ceiling of its own, open up to the roof over it
 }
 /// A storey of a box on end: which one of `Design::towers`, the storey from 0, how many there are, and the piece of the steel box that belongs to it.
@@ -286,8 +287,9 @@ impl Design {
         for c in std::mem::take(&mut d.containers) { let Some(s) = c.stand else { d.containers.push(c); continue }; // a box on end: one container for each storey
             let whole = Container { dir: if matches!(s, Side::East | Side::West) { Dir::X } else { Dir::Z }, ..c }; let l = whole.tall_m(); let of = ((l - BASE - CEIL) / H).floor() as u32 + 1; let tower = d.towers.len();
             for n in 0..of { let y = whole.y + BASE + n as f32 * H; let cell = Cell { tower, n, of, y0: if n == 0 { whole.y } else { y }, y1: if n + 1 == of { whole.y + l } else { y + H } }; d.containers.push(Container { id: format!("{}{}", whole.id, n + 1), y, cell: Some(cell), doors: None, skirt: None, ..whole.clone() }); } d.towers.push(whole); }
-        for l in &d.links { d.containers.push(Container { id: l.id.clone(), size: 0, x: l.x, z: l.z, y: l.y, dir: if l.size[0] >= l.size[1] { Dir::X } else { Dir::Z }, color: None, doors: None, doors_open: false, clad: vec![], open_air: false, skirt: None, stand: None, cell: None, link: Some(l.size), tall: false }); }
-        for i in 0..d.containers.len() { let c = &d.containers[i]; if d.links.iter().any(|l| l.tall && l.id == c.id) { let q = [(c.x, c.z), (c.x1(), c.z), (c.x, c.z1()), (c.x1(), c.z1())]; let mid = d.roof_over(c, (c.x + c.x1()) / 2.0, (c.z + c.z1()) / 2.0); /* one roof over all of it */ d.containers[i].tall = mid.is_some_and(|m| q.iter().all(|&(x, z)| d.roof_over(c, x, z).is_some_and(|r| std::ptr::eq(r, m)))); } } Ok(d)
+        for l in &d.links { d.containers.push(Container { id: l.id.clone(), size: 0, x: l.x, z: l.z, y: l.y, dir: if l.size[0] >= l.size[1] { Dir::X } else { Dir::Z }, color: None, doors: None, doors_open: false, clad: vec![], open_air: false, skirt: None, stand: None, cell: None, link: Some(l.size), tall: false, crown: false }); }
+        for i in 0..d.containers.len() { let c = &d.containers[i]; let m = ((c.x + c.x1()) / 2.0, (c.z + c.z1()) / 2.0); if d.links.iter().any(|l| l.tall && l.id == c.id) && d.roofs.iter().any(|r| r.kind == "hat" && (r.y - c.y).abs() < 0.6 && m.0 > r.rect[0] && m.0 < r.rect[2] && m.1 > r.rect[1] && m.1 < r.rect[3]) { d.containers[i].crown = true; continue; }
+            if d.links.iter().any(|l| l.tall && l.id == c.id) { let q = [(c.x, c.z), (c.x1(), c.z), (c.x, c.z1()), (c.x1(), c.z1())]; let mid = d.roof_over(c, (c.x + c.x1()) / 2.0, (c.z + c.z1()) / 2.0); /* one roof over all of it */ d.containers[i].tall = mid.is_some_and(|m| q.iter().all(|&(x, z)| d.roof_over(c, x, z).is_some_and(|r| std::ptr::eq(r, m)))); } } Ok(d)
     }
     /// The real boxes: standing ones once, passages not at all.
     pub fn boxes(&self) -> impl Iterator<Item = &Container> { self.containers.iter().filter(|c| c.link.is_none() && c.cell.is_none()).chain(&self.towers) }
@@ -298,16 +300,18 @@ impl Design {
             return self.decks.iter().filter(|d| cx >= d.rect[0] && cx <= d.rect[2] && cz >= d.rect[1] && cz <= d.rect[3] && (d.y - base).abs() < 1.6 || (d.on_roof && cx >= d.rect[0] && cx <= d.rect[2] && cz >= d.rect[1] && cz <= d.rect[3] && r.kind == "roofdeck")).map(|d| d.y).fold(None, |a: Option<f32>, y| Some(a.map_or(y, |v| v.max(y)))).unwrap_or(0.0); }
         self.container(&r.c).map_or(0.0, |c| c.floor())
     }
-    pub fn room_ceil(&self, r: &Room) -> f32 { self.container(&r.c).map_or(3.0, |c| if c.tall { let q = r.rect; [(q[0], q[1]), (q[2], q[1]), (q[0], q[3]), (q[2], q[3]), ((q[0] + q[2]) / 2.0, (q[1] + q[3]) / 2.0)].iter().map(|&(x, z)| self.ceil_at(c, x, z)).fold(f32::MAX, f32::min) } else { c.ceil() }) } // under a slope: its lowest point
+    pub fn room_ceil(&self, r: &Room) -> f32 { self.container(&r.c).map_or(3.0, |c| if c.crown { c.floor() + 3.6 } else if c.tall { let q = r.rect; [(q[0], q[1]), (q[2], q[1]), (q[0], q[3]), (q[2], q[3]), ((q[0] + q[2]) / 2.0, (q[1] + q[3]) / 2.0)].iter().map(|&(x, z)| self.ceil_at(c, x, z)).fold(f32::MAX, f32::min) } else { c.ceil() }) } // under a slope: its lowest point
     /// The roof straight over a point of a container, clear of its top.
     pub fn roof_over(&self, c: &Container, x: f32, z: f32) -> Option<&Roof> { let h = |r: &Roof| crate::outside::roof_h(r, x, z); let find = |e: f32| self.roofs.iter().filter(|r| x > r.rect[0] - e && x < r.rect[2] + e && z > r.rect[1] - e && z < r.rect[3] + e && h(r) > c.y + H - 0.1).min_by(|a, b| h(a).total_cmp(&h(b))); find(0.0).or_else(|| find(0.01)) /* a roof that ends exactly at the walls covers them too */ }
+    /// The hat over the room inside it.
+    pub fn hat_of(&self, c: &Container) -> Option<&Roof> { self.roofs.iter().find(|r| c.crown && r.kind == "hat" && (r.y - c.y).abs() < 0.6) }
     /// Height of the ceiling over a point: the container's own flat one, or for a tall glazed room the underside of the roof.
-    pub fn ceil_at(&self, c: &Container, x: f32, z: f32) -> f32 { if c.tall { self.roof_over(c, x, z).map_or(c.ceil(), |r| crate::outside::roof_h(r, x, z) - crate::outside::roof_sag(r) - 0.010) } else { c.ceil() } }
+    pub fn ceil_at(&self, c: &Container, x: f32, z: f32) -> f32 { if c.crown { self.hat_of(c).map_or(c.ceil(), |r| crate::upright::Crown::new(r, true).height(x, z).max(c.floor())) } else if c.tall { self.roof_over(c, x, z).map_or(c.ceil(), |r| crate::outside::roof_h(r, x, z) - crate::outside::roof_sag(r) - 0.010) } else { c.ceil() } }
     /// Height of the ceiling over a point of a room that may run through several boxes and links of one storey.
     pub fn room_ceil_at(&self, r: &Room, x: f32, z: f32) -> Option<f32> { let own = self.container(&r.c)?; let over = self.containers.iter().filter(|c| (c.y - own.y).abs() < 0.1 && !c.open_air && x > c.x && x < c.x1() && z > c.z && z < c.z1()); Some(over.map(|c| self.ceil_at(c, x, z)).max_by(f32::total_cmp).unwrap_or_else(|| self.ceil_at(own, x, z))) }
     /// The room that holds a point (height in world metres), rooms indoors first.
     pub fn room_at(&self, x: f32, y: f32, z: f32) -> Option<usize> {
-        let hit = |r: &Room| { let f = self.room_floor(r); x >= r.rect[0] && x <= r.rect[2] && z >= r.rect[1] && z <= r.rect[3] && y > f - 0.3 && y < self.container(&r.c).filter(|c| c.tall && !r.outdoor).map_or(f + 2.7, |c| self.ceil_at(c, x, z)) };
+        let hit = |r: &Room| { let f = self.room_floor(r); x >= r.rect[0] && x <= r.rect[2] && z >= r.rect[1] && z <= r.rect[3] && y > f - 0.3 && y < self.container(&r.c).filter(|c| (c.tall || c.crown) && !r.outdoor).map_or(f + 2.7, |c| self.ceil_at(c, x, z)) };
         self.rooms.iter().position(|r| !r.outdoor && hit(r)).or_else(|| self.rooms.iter().position(|r| r.outdoor && hit(r)))
     }
 }

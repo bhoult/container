@@ -10,13 +10,13 @@ SLAB = (-4.95, -4.50, 5.20, 5.20, .40)  # x0 z0 x1 z1 thick
 # --- dead load
 mass = {'40': 39e2, '20': 23.5e2}; own = {k: (mass['40'] if l > 7 else mass['20']) * G / 1e3 for k, (_, _, l) in box.items()}
 cell = W * H; FD, FL, WALL, DECK, SNOW = 1.0, 1.9, .45, .9, 1.4  # floors, live load, lined and foamed wall, roof terrace, snow on the ground
-storeys = {'A': 4, 'B': 4, 'C': 4, 'D': 2}; HAT, LANT, STAIR = 16., 17., 3.
+storeys = {'A': 4, 'B': 4, 'C': 4, 'D': 2}; HAT, LANT, STAIR = 27., 17., 3.; ROOM = 2 * cell  # the hat weighs 16 kN more or less with slates and frame at 4.9 m, 27 at 6.2 m with its lining; the room in it: floor and people
 hss = 18.2 * G / 1e3; ring = 14.0 * G / 1e3  # kN/m: tube 102 x 102 x 6.4; tube 102 x 102 x 4.8 as beam
 wallrun = lambda k: 2 * (W + H) - {'A': W + H, 'B': W + H, 'C': W + H, 'D': W + H}[k]  # two sides of every box face the weather
 D = {}
 for k, (x, z, l) in box.items(): n = storeys[k]; D[k] = own[k] + (n - 1 + (0 if k == 'B' else 0)) * cell * FD * (0.25 if k == 'B' else 1) + cell * DECK * (k != 'B') + wallrun(k) * l * WALL + 4 * l * hss + (n + 1) * 2 * (W + H) * ring + (STAIR * 4 if k == 'B' else 0) + ((HAT + LANT) / 2 if k in 'AB' else 0)
 DT = sum(D.values()); floor1 = 4 * cell * FD
-LL = {k: cell * FL * (storeys[k] - 1 + (k != 'B')) for k in box}
+LL = {k: cell * FL * (storeys[k] - 1 + (k != 'B')) + (ROOM / 2 * FL if k in 'AB' else 0) for k in box}
 E_D = mass['20'] * G / 1e3 + 6.058 * W * (FD + DECK) + (6.058 * 2 + W) * 2.9 * WALL
 sl = (SLAB[2] - SLAB[0]) * (SLAB[3] - SLAB[1]); SW = sl * SLAB[4] * 24
 print(f"dead load above the slab: " + ', '.join(f'{k} {v:.0f}' for k, v in D.items()) + f" = {DT:.0f} kN; box E {E_D:.0f} kN; ground floor {floor1:.0f}; slab {sl:.0f} m2 x {SLAB[4]} = {sl*SLAB[4]:.1f} m3, {SW:.0f} kN; live {sum(LL.values()):.0f} kN")
@@ -28,10 +28,10 @@ def wind(width, low_w, lant, hat, name):
     for i in range(n): z = YB + L40 * (i + .5) / n; parts.append((q(z) * .85 * 1.3 * width * L40 / n, z)) # 0.8 before it, 0.5 behind
     if low_w: parts += [(q(3) * .85 * 1.3 * low_w * 6, 3.1)]
     parts.append((q(13.8) * .85 * 1.3 * lant * 2.8, 13.7))
-    hh = 4.9; n = 10
+    hh = 6.6; n = 10
     for i in range(n): f = (i + .5) / n; z = 15.0 + hh * f; parts.append((q(z) * .85 * 1.3 * hat * (1 - f) * hh / n, z))
     F = sum(p[0] for p in parts); M = sum(p[0] * (p[1]) for p in parts); print(f"wind {name}: q = {q(5):.2f} kPa at 5 m, {q(12.2):.2f} at 12.2 m, {q(17):.2f} at 17 m; base shear {F:.0f} kN, moment about the slab's top {M:.0f} kNm (strength level; service 0.6: {F*.6:.0f}, {M*.6:.0f})"); return F, M, parts
-FN, MN, pN = wind(2 * H, 0, 2 * H, 6.6, 'north or south, on the 5.79 m side'); FE, ME, pE = wind(2 * W, 0, W, 3.2, 'east or west, on the 4.88 m side')
+FN, MN, pN = wind(2 * H, 0, 2 * H, 6.9, 'north or south, on the 5.79 m side'); FE, ME, pE = wind(2 * W, 0, W, 3.7, 'east or west, on the 4.88 m side')
 # --- posts as a group fixed by the walls and rings: N/n +- M c / I. Weight goes to the posts of its own box
 def group(MN, ME, fac, struts=False):
     P = [(k, x, z, 1.) for k, x, z in posts]

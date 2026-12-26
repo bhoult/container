@@ -351,6 +351,8 @@ The split between labour and materials, and so the four rows of numbers, are our
 | garageDoor | $4,300 each | 25 % | 0 % | own: glazed sectional door |
 | glassIn | $48 / ft² | 35 % | 0 % | own |
 | canopy | $750 each | 40 % | 20 % | own |
+| crown | $24 / ft² | 70 % | 0 % | own: insulation, bent battens and plaster on a curve, walnut ribs |
+| porthole | $1,900 each | 35 % | 0 % | own: a round window of 0.84 m in a deep copper frame |
 | seam | $11 / ft² | 50 % | 0 % | standing seam, steel |
 | frameRoof | $9.5 / ft² | 58 % | 3 % | own: rafters or purlins, short walls on the rails, ledgers, edges, gutters |
 | soffit | $6.5 / ft² | 50 % | 20 % | own: boards under the roof |

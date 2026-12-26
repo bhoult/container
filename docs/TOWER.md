@@ -2,7 +2,7 @@
 
 `c5-40-20-tower`: three 40 ft high-cube boxes on end, one 20 ft box on end beside them, one 20 ft box lying at their foot. This page is the structure on paper, made before the model. The sums are in `tools/tower-sums.py` (run it: it prints every number used here).
 
-**This is a planning check, not a design.** It shows that the shape is reasonable and how big the pieces are. A structural engineer licensed where the tower stands has to design it, and the building official has to agree: four storeys and a lookout are more than the house code (IRC, three storeys) covers, so the building code (IBC) and sprinklers are likely, and many places stop houses at 35 ft. The tower is 49 ft to the hat's brim and 67 ft to the star on its tip.
+**This is a planning check, not a design.** It shows that the shape is reasonable and how big the pieces are. A structural engineer licensed where the tower stands has to design it, and the building official has to agree: four storeys and a lookout are more than the house code (IRC, three storeys) covers, so the building code (IBC) and sprinklers are likely, and many places stop houses at 35 ft. The tower is 49 ft to the hat's brim and 71 ft to the star on its tip.
 
 ## The plan
 North is up; metres; the four standing boxes share the corner at 0, 0.
@@ -39,7 +39,7 @@ A lying box carries its load to four corner posts. On end these posts lie flat, 
 | Roof terraces | 0.9 kPa |
 | People and furniture | 1.9 kPa (40 psf), also on the terraces |
 | Snow | 1.4 kPa at most; people on a terrace weigh more, so they decide |
-| Hat 16 kN, lookout 17 kN, stair 3 kN a storey | |
+| Hat with its lining 27 kN, lookout 17 kN, stair 3 kN a storey | |
 | Wind (ASCE 7-22) | 115 mph, open country (exposure C), Kd 0.85, G 0.85, 0.8 before and 0.5 behind |
 | Ground | carries 72 kPa (1500 psf), the least the code gives without a soil test |
 | Not looked at | earthquake, swaying in gusts, uneven settling, lifting the boxes |
@@ -47,18 +47,18 @@ A lying box carries its load to four corner posts. On end these posts lie flat, 
 ## Results
 | What | Load | Holds | |
 | --- | --- | --- | --- |
-| Everything above the slab | 514 kN, with people 688 kN | | |
+| Everything above the slab | 525 kN, with people 726 kN | | |
 | Wind pressure | 1.19 kPa at 5 m, 1.43 at 12 m, 1.53 at 17 m | | |
-| Wind from north or south | 152 kN push, 1451 kNm at the foot | | strength level |
-| Wind from east or west | 107 kN, 908 kNm | | strength level |
-| Tipping over with the slab | 907 kNm (0.6 W) | 3949 kNm (0.6 D) | 4.4 times |
-| Tipping over without the slab | 871 kNm | 0.66 of it | **not enough: the slab is needed** |
-| Sliding | 91 kN | 306 kN | 3.4 times |
+| Wind from north or south | 164 kN push, 1663 kNm at the foot | | strength level |
+| Wind from east or west | 115 kN, 1045 kNm | | strength level |
+| Tipping over with the slab | 1037 kNm (0.6 W) | 3979 kNm (0.6 D) | 3.8 times |
+| Tipping over without the slab | 998 kNm | 0.59 of it | **not enough: the slab is needed** |
+| Sliding | 98 kN | 309 kN | 3.1 times |
 | Pressure on the ground | 21 kPa | 72 kPa | the push stays in the middle third |
-| Pull in one post, wind on a corner | 76 kN, 60 with the struts | 723 kN steel; four bolts 424 kN | the weld and the concrete round the bolts decide |
-| Weight on one post, with wind | 141 kN | 483 kN between two floors | 0.29 |
-| Pull at the third floor, above box D | 45 kN | the posts run through, no joint there | |
-| Shear in the walls, first storey | 15 kN per m of whole wall, 17 more from the twist above D | more than 60 for 1.6 to 2 mm sheet welded all round | |
+| Pull in one post, wind on a corner | 89 kN, 71 with the struts | 723 kN steel; four bolts 424 kN | the weld and the concrete round the bolts decide |
+| Weight on one post, with wind | 159 kN | 483 kN between two floors | 0.33 |
+| Pull at the third floor, above box D | 57 kN | the posts run through, no joint there | |
+| Shear in the walls, first storey | 16 kN per m of whole wall, 19 more from the twist above D | more than 60 for 1.6 to 2 mm sheet welded all round | |
 | Floor beam 102 x 102 x 4.8, 2.70 m | 4.7 kNm; sags 2.8 mm | 32 kNm; 1/360 is 7.5 mm | |
 | Slab 0.40 m, edge | 36 kNm/m | No. 5 bars every 300 mm, top and bottom, both ways | |
 
@@ -71,14 +71,14 @@ What the numbers say:
 ## The way of a load, as drawn in the model
 - Person on a floor: joists, floor beam, post, base plate, slab, ground.
 - Wind on a wall: ribs and studs, hoop above and below, side walls as shear plates, posts (one side pulls, the other pushes), bolts, slab.
-- Hat and lookout: their steel frame stands on the top hoop, right over the walls of A and B.
+- Hat and lookout: their steel frame stands on the top hoop, right over the walls of A and B: a post in each corner of the lookout, a ring of beams under its ceiling and one more beside the stair. The floor in the hat lies on them, and the hat's bent ribs stand on the ring.
 - Terraces on C and D: on the beams of the next floor, above the old end walls, never on the thin roof sheet.
 
 ## Building it
 A 40 ft box weighs 4 t with its first steel in. A crane lays it on timbers, the posts and the first frames go in while it lies, then it is turned up on its closed end (two cranes, or one with a second hook) and set on its plates. Order: slab, A, B, weld, C, D, weld, hoops, struts, then holes, floors and the stair, E, lookout, hat. Keep each box braced until its neighbour is welded to it. The holes are cut last: a whole wall is the best brace.
 
 ## Living in it
-- 60 steps to the lookout. The stair is square with turning treads: 15 risers of 193 mm, 914 mm wide, 269 mm deep on the walking line, 166 mm at the narrow end, a landing at every floor.
+- 60 steps to the lookout, 15 more into the hat, which stands wide enough for a room with a daybed: 2.0 m clear and more over 2.2 x 2.0 m. It has one way down and small windows, so it is a place to sit, not a bedroom. The stair is square with turning treads: 15 risers of 193 mm, 914 mm wide, 269 mm deep on the walking line, 166 mm at the narrow end, a landing at every floor.
 - Every sleeping and living storey has a window to climb out of; at the third floor the terrace on D is the place to wait. A home this high needs sprinklers and linked smoke alarms on every floor.
 - Big furniture comes up over the terraces with a hoist, not up the stair.
 - The fire is a sealed gas fire that breathes through the wall behind it. A wood stove would need a chimney higher than the hat.
