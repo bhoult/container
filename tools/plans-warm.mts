@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { check } from './heat.mts';
 import { ATTIC, floorU, RIB, roofU, room, skin, wallU, whole, ZONES } from '../src/plans/warm.ts';
+import { PRICES, type Price } from '../src/ui/cost.ts';
 type Say = (t: string) => void;
 const W = 2.438, H = 2.896, IN = 0.0254, F2 = 1 / 0.3048 ** 2, OUT = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] } as Record<string, number[]>;
 /** The code's table once more, by hand: wall, floor, roof. */ const CODE: Record<string, number[]> = { 3: [0.06, 0.047, 0.026], 4: [0.045, 0.047, 0.024], 5: [0.045, 0.033, 0.024], 6: [0.045, 0.033, 0.024], 7: [0.045, 0.028, 0.024] };
@@ -27,7 +28,7 @@ export function warmth(id: string, d: any, est: any, sheets: any[], c: any, say:
   const old = text.match(/Arkansas enforces: (\d+) %.*?code allows: (\d+) %/), OLD9 = F2 * ((P.bare + P.clad) * 0.082 + P.floor * 0.047 + P.roof * 0.035 + P.glass * 0.5); if (!old || Math.abs(+old[1] - has / OLD9 * 100) > 2.5 || Math.abs(+old[2] - (has + P.glass * F2 * 0.2) / OLD9 * 100) > 2.5) say(`${page.no}: code of 2009 ${old?.slice(1)}, by points ${(has / OLD9 * 100).toFixed(1)}`); else { seen.old = Math.max(seen.old, +old[2]); if (+old[2] <= 100) seen.plain++; }
   // 4. the same quantities in the materials list and in the estimate, from the points
   const M = rows(sheets.find(s => s.title === 'Materials for the inside'), 'stuff'), get = (l: string) => M.find(r => r[0].startsWith(l)), rib = (deep: number) => (0.1 - 0.0127 - 0.0016 - deep * 0.138 / 0.278) / IN, share = (S.end + S.cladEnd) / Math.max(1e-6, S.end + S.cladEnd + S.long + S.cladLong), feet = F2 * ((P.bare + P.clad) * (rib(0.036) * (1 - share) + rib(0.045) * share) + P.floor * (0.12 / IN + 2.5) + P.joint * 0.6096 * (0.12 / IN + 3) + P.roof * 6.39), foam = num(get('Closed-cell')![3]); if (Math.abs(foam / feet - 1) > 0.035) say(`materials: ${foam} board feet of foam, by points ${feet.toFixed(0)}`);
-  const line = (l: string) => est.groups.flatMap((g: any) => g.lines).find((q: any) => q.label === l), pay = (l: string, want: number) => { const q = line(l), v = q ? (q.low + q.high) / 2 : 0; if (want > 60 && Math.abs(v / want - 1) > 0.06 + 30 / want) say(`estimate, ${l}: $${v}, by points $${want.toFixed(0)}`); }; pay('Spray foam, closed cell', feet * 1.55); if (P.clad > 2) pay('Mineral wool board behind the cladding', P.clad * F2 * 1.5 * 2.5); if (P.clad > 1 !== !!get('Mineral wool board')) say('materials: wool board');
+  const line = (l: string) => est.groups.flatMap((g: any) => g.lines).find((q: any) => q.label === l), pay = (l: string, want: number) => { const q = line(l), v = q ? (q.low + q.high) / 2 : 0; if (want > 60 && Math.abs(v / want - 1) > 0.06 + 30 / want) say(`estimate, ${l}: $${v}, by points $${want.toFixed(0)}`); }; const paid = ([, mid, labour, self]: Price) => mid * (1 - labour * self); pay('Spray foam, closed cell', feet * paid(PRICES.foam)); if (P.clad > 2) pay('Mineral wool board behind the cladding', P.clad * F2 * 1.5 * paid(PRICES.board)); if (P.clad > 1 !== !!get('Mineral wool board')) say('materials: wool board');
 }
 /** What does not depend on a home. */
 export function always(say: Say) {

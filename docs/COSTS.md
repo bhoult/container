@@ -362,7 +362,7 @@ The split between labour and materials, and so the four rows of numbers, are our
 | stairTower | $6,000 each | 45 % | 14 % | own: a square winding stair in steel and oak round a shaft, one storey |
 | stairOut | $3,000 each | 50 % | 15 % | own: outside steel stair |
 | ladder | $400 each | 40 % | 32 % | own |
-| well | $3,400 each | 75 % | 26 % | own: cut and frame the floor and the roof under it: on S1 about 270 lb and 50 ft of cuts |
+| well | $4,900 each | 75 % | 39 % | at the prices of cut and weld: the floor and the roof under it cut and framed, on S1 about 270 lb and 50 ft of cuts |
 | foam | $1.5 / ft² and inch | 45 % | 0 % | spray foam, closed cell, the middle of $1 to $2 |
 | board | $2.1 / ft² and inch | 50 % | 40 % | mineral wool board outside, with longer screws and battens |
 | line | $7 / ft² | 62 % | 50 % | drywall $2.70 and paint $2.70, the middles; studs own |
