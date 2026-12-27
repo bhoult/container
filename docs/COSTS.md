@@ -7,7 +7,7 @@ Until then every price was that of a firm, with a contractor on top, and the goo
 
 - **Own work is the normal case.** Each price has a share of labour, and of that a share a careful couple does. That part is no longer in the price: for it they pay the materials only. Counted as own: cutting the openings along the lines, digging, setting windows and doors, studs, drywall, paint, floors, tile, boards, cupboards, closets, decks, steps, fences, fixing the solar panels. Counted as hired: welding, crane, spray foam, power, water, heating, chimneys. The program says how many hours that is, very roughly, at $60 an hour saved.
 - **The contractor's 16 % is on the hired part only.** The reserve of 10 % stays on everything.
-- **Prices with a source** stay within the range of the source. Where we had taken more than its middle, or where plain goods do the same job, we went to the middle or the low end: vinyl or plain aluminum windows, standard sliding doors, stock cupboards to assemble, a deck of treated pine, one day of a crane at $1,600.
+- **Prices with a source** stay within the range of the source. Where we had taken more than its middle, or where plain goods do the same job, we went to the middle or the low end: vinyl windows (which reach the U-value the plans count on; plain aluminum does not), standard sliding doors, stock cupboards to assemble, a deck of treated pine, one day of a crane at $1,600.
 - **Prices without a source** ("own" in the table) came down to between a half and two thirds. They are still guesses, now on the thrifty side. A fridge at $850 or a wall-hung toilet at $520 is a cheaper model, not a corrected price of the old one.
 
 All homes came down to 54 to 61 % of what they were, 56 % on average. **What did not halve, because sources stand behind it:** containers ($4,700 and $6,400 delivered), spray foam ($1.50 for each square foot and inch), welded frames ($9 a pound before own work), folding glass doors, heat pumps, home batteries, the reserve.
@@ -352,7 +352,7 @@ The split between labour and materials, and so the four rows of numbers, are our
 | perch | $1,200 each | 60 % | 12 % | own: stiffen the box under a corner that does not stand on a corner, with its post on S1 |
 | skirt | $10 / ft² | 55 % | 44 % | own |
 | skirtStone | $24 / ft² | 60 % | 36 % | own |
-| cut | $50 / ft | 85 % | 51 % | cutting, the low end; you cut along the lines of S1 once the frame is welded in |
+| cut | $50 / ft | 85 % | 51 % | cutting, the low end; you cut along the lines of S1 |
 | weld | $9 / lb | 70 % | 28 % | welded frames and steel beams, by the pound, the low end; you cut to length, hold and paint, a welder welds |
 | steel | $100 / ft | 50 % | 5 % | steel beams (a tube of 6 inches), the low end |
 | timber | $70 / ft³ | 55 % | 33 % | own: about $5.80 a board foot, planed and set |
@@ -373,7 +373,7 @@ The split between labour and materials, and so the four rows of numbers, are our
 | glassRoom | $48 / ft² | 55 % | 28 % | own: insulated floor on footings and the frame of a room between boxes, without glass and roof |
 | lid | $21 / ft² | 55 % | 28 % | own: insulated roof of a small room between boxes |
 | seal | $1,000 each | 75 % | 38 % | own: joints between such a room and the steel |
-| window | $42 / ft² | 20 % | 12 % | windows: between vinyl ($25 to $50 installed) and plain aluminum (from $35) |
+| window | $42 / ft² | 20 % | 12 % | windows: vinyl ($25 to $50 installed), whose frames reach the U-value of the plans; plain aluminum does not |
 | windowEach | $150 each | 70 % | 56 % | windows, setting one |
 | hinged | $90 each | 0 % | 0 % | own: extra for a window that opens |
 | slider | $50 / ft² | 25 % | 18 % | sliding doors, two panels, the low end |
