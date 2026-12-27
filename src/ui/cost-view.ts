@@ -17,18 +17,18 @@ export const priceOf = (s: Summary): [number, number] | null => s.est?.[region()
 export const priceText = (s: Summary) => { const p = priceOf(s); return p ? span(p) : ''; };
 export const priceTitle = () => `An estimate, not a quote. Prices for: ${REGION[region()]}`;
 /** Budgets of the gallery: up to so many dollars, by the middle of the range. */
-export const BUDGETS = [200000, 300000, 400000, 600000];
+export const BUDGETS = [125000, 200000, 300000, 400000];
 export const within = (s: Summary, budget: number) => { const p = priceOf(s); return !budget || !!p && (p[0] + p[1]) / 2 <= budget; };
 
 const total = (e: { low: number; high: number }): [number, number] => [about(e.low), about(e.high)], perFt = (e: Estimate) => `${usd(e.perFt2[0])} to ${usd(e.perFt2[1])} for each square foot`;
-const selfText = (e: Estimate) => `Doing suitable work yourselves might save ${span(e.self)}: ${e.self.jobs}. ${NOT_SELF}`;
+const hoursOf = (e: Estimate) => `${e.self.hours[0].toLocaleString('en-US')} to ${e.self.hours[1].toLocaleString('en-US')} hours`, selfText = (e: Estimate) => `The price counts on you for a good part of the work: ${e.self.jobs}. That is very roughly ${hoursOf(e)}, more for beginners. Hiring it out as well would add about ${span(e.self)}. ${NOT_SELF}`;
 
 /** The block in "About this home". */
 export function costBlock(d: Design, extras: Chosen) {
   const body = h('div'), pick = regionPicker(), open = new Set<string>(); let now = extras;
   const lines = (L: Line[]) => h('ul', null, L.map(l => h('li', null, h('span', null, l.label), h('span', null, span(l)), h('small', null, l.detail)))), fold = (id: string, label: string, right: Kid, ...kids: Kid[]) => h('details', { open: open.has(id), ontoggle: (e: Event) => { (e.target as HTMLDetailsElement).open ? open.add(id) : open.delete(id); } }, h('summary', null, h('span', null, label), h('span', null, right)), kids);
   const draw = () => {
-    const e = estimate(d, { region: region(), ...now }); body.replaceChildren(h('p', { class: 'total' }, span(total(e))), h('p', { class: 'note' }, `${perFt(e)}. ${EST_NOTE}`), h('div', { class: 'folds' }, e.groups.map(g => fold(g.id, g.label, span(g), lines(g.lines)))),
+    const e = estimate(d, { region: region(), ...now }); body.replaceChildren(h('p', { class: 'total' }, span(total(e))), h('p', { class: 'note' }, `${perFt(e)}, with part of the work done by yourselves. ${EST_NOTE}`), h('div', { class: 'folds' }, e.groups.map(g => fold(g.id, g.label, span(g), lines(g.lines)))),
       ...(e.extras.length ? [h('p', { class: 'also' }, 'Also chosen'), h('div', { class: 'cost-extras' }, lines(e.extras)), h('p', { class: 'with' }, h('span', null, 'Together'), h('span', null, span(total({ low: e.all[0], high: e.all[1] }))))] : []),
       ...(e.choices.length ? [h('p', { class: 'also' }, 'You could also'), h('div', { class: 'cost-extras' }, lines(e.choices))] : []), h('p', { class: 'say' }, selfText(e)), h('div', { class: 'folds' }, fold('outside', 'What comes on top', '', h('p', { class: 'note' }, 'Not in the price above. Usual ranges, not worked out from this plan.'), lines(e.outside)), fold('how', 'How we worked this out', '', h('p', { class: 'say' }, HOW))));
   };
@@ -55,5 +55,5 @@ export function costPages(d: Design, s: Summary, extras: Chosen, page: (sub: str
   for (const g of e.groups) put(1.5 + g.lines.reduce((n, l) => n + high(l), 0), h('tbody', null, h('tr', { class: 'g' }, h('th', { scope: 'rowgroup' }, g.label), h('td', null, span(g)), h('td')), g.lines.map(l => cells(l))));
   put(1.6, h('tbody', null, h('tr', { class: 'g sum' }, h('th', null, `The home, ${ft2(s.area)}`), h('td', null, span(e)), h('td')))); if (e.extras.length) put(2 + e.extras.length * 1.75, h('tbody', null, e.extras.map(l => cells(l)), h('tr', { class: 'g sum' }, h('th', null, 'With these'), h('td', null, span([e.all[0], e.all[1]])), h('td'))));
   const out = pages.map((k, i) => page(pages.length > 1 ? `What it might cost, ${i + 1} of ${pages.length}` : 'What it might cost', right, true, table(k), h('footer', null, `${EST_NOTE} Quantities are measured in the plan.`)));
-  out.push(page('What it might cost: what else to know', right, true, h('h2', null, 'All in all'), h('p', null, `${span(total(e))}, or ${perFt(e)}.`), h('h2', null, 'What comes on top'), h('p', null, 'Not in the price above. Usual ranges, not worked out from this plan.'), table([h('tbody', null, e.outside.map(l => cells(l, false)))], false), ...(e.choices.length ? [h('h2', null, 'You could also'), table([h('tbody', null, e.choices.map(l => cells(l, false)))], false)] : []), h('h2', null, 'What you could do yourselves'), h('p', null, selfText(e)), h('h2', null, 'How we worked this out'), h('p', null, HOW), h('footer', null, EST_NOTE))); return out;
+  out.push(page('What it might cost: what else to know', right, true, h('h2', null, 'All in all'), h('p', null, `${span(total(e))}, or ${perFt(e)}.`), h('h2', null, 'What comes on top'), h('p', null, 'Not in the price above. Usual ranges, not worked out from this plan.'), table([h('tbody', null, e.outside.map(l => cells(l, false)))], false), ...(e.choices.length ? [h('h2', null, 'You could also'), table([h('tbody', null, e.choices.map(l => cells(l, false)))], false)] : []), h('h2', null, 'What you do yourselves'), h('p', null, selfText(e)), h('h2', null, 'How we worked this out'), h('p', null, HOW), h('footer', null, EST_NOTE))); return out;
 }

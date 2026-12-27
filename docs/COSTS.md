@@ -1,12 +1,32 @@
 # What the homes might cost, and how we worked it out
 
-`src/ui/cost.ts` measures each home's design file and multiplies the quantities by the unit prices below. Prices are US dollars, installed by a contractor, **United States average, 2025 to 2026**, looked up on 2026-12-25. Nothing here is a quote. `node --experimental-strip-types tools/costs.mts` prints all homes and checks them; `--prices` writes the table of unit prices at the end of this file, `--home <id>` one home line by line.
+`src/ui/cost.ts` measures each home's design file and multiplies the quantities by the unit prices below. Prices are US dollars, **United States average, 2025 to 2026**, looked up on 2026-12-25 and 26. **A good part of the work is counted as the owners' own**, see the next section. Nothing here is a quote. `node --experimental-strip-types tools/costs.mts` prints all homes and checks them; `--prices` writes the table of unit prices at the end of this file, `--home <id>` one home line by line.
+
+## Built partly by yourselves (since 26 December 2026)
+Until then every price was that of a firm, with a contractor on top, and the goods were from the middle or the upper half of what guides give. One container of 40 ft came to $201,000 to $321,000. The one page we could open that prices homes *whose owners run the building* gives $65,000 to $125,000 for such a home. So the estimate was gone through line by line:
+
+- **Own work is the normal case.** Each price has a share of labour, and of that a share a careful couple does. That part is no longer in the price: for it they pay the materials only. Counted as own: cutting the openings along the lines, digging, setting windows and doors, studs, drywall, paint, floors, tile, boards, cupboards, closets, decks, steps, fences, fixing the solar panels. Counted as hired: welding, crane, spray foam, power, water, heating, chimneys. The program says how many hours that is, very roughly, at $60 an hour saved.
+- **The contractor's 16 % is on the hired part only.** The reserve of 10 % stays on everything.
+- **Prices with a source** stay within the range of the source. Where we had taken more than its middle, or where plain goods do the same job, we went to the middle or the low end: vinyl or plain aluminum windows, standard sliding doors, stock cupboards to assemble, a deck of treated pine, one day of a crane at $1,600.
+- **Prices without a source** ("own" in the table) came down to between a half and two thirds. They are still guesses, now on the thrifty side. A fridge at $850 or a wall-hung toilet at $520 is a cheaper model, not a corrected price of the old one.
+
+All homes came down to 54 to 61 % of what they were, 56 % on average. **What did not halve, because sources stand behind it:** containers ($4,700 and $6,400 delivered), spray foam ($1.50 for each square foot and inch), welded frames ($9 a pound before own work), folding glass doors, heat pumps, home batteries, the reserve.
+
+| Home | Contractor, before | Partly own work, now |
+|---|---|---|
+| c1-20-perch, one of 20 ft | $146,000 to $210,000 | $79,000 to $113,000 |
+| c1-40-longhouse, one of 40 ft | $210,000 to $301,000 | $113,000 to $162,000 |
+| c2-40-wide, two of 40 ft | $330,000 to $473,000 | $186,000 to $268,000 |
+| c3-40-20-easy, three | $418,000 to $601,000 | $230,000 to $332,000 |
+| c4-40-family, four | $517,000 to $742,000 | $294,000 to $422,000 |
+
+These totals hold decks, solar panels and the reserve, which the published figures for self-built homes hardly mention. The tables further down that compare "before" and "now" were made on 25 December with the old prices; what they say about quantities still holds.
 
 ## How far to trust it
 - **What is solid:** prices of containers (sellers' lists), national statistics of what new homes cost per square foot, the share a general contractor takes, solar per watt.
 - **What is middling:** most trade prices come from consumer cost guides. They mostly describe *replacement* jobs, they copy from each other, and their ranges are 2 to 4 times wide. We took a middle that several of them share.
-- **What is our own assumption:** marked *own* in the tables. Above all: the price of cutting and framing an opening on site, the price of a pier, small custom things (a cantilever's supports, a glazed room between boxes), and how much of the work a couple can do.
-- The range shown for a home is about ±15 to 20 % round our middle. That is the spread of bids for a *known* plan, not the uncertainty of our prices. Before land is bought or a builder is chosen, think of ±30 %.
+- **What is our own assumption:** marked *own* in the tables, and every share of own work. Above all: the price of cutting and framing an opening on site, the price of a pier, small custom things (a cantilever's supports, a glazed room between boxes), and how much of the work a couple can do.
+- The range shown for a home is about ±15 to 20 % round our middle. That is the spread of bids for a *known* plan, not the uncertainty of our prices. Before land is bought or a builder is chosen, think of ±30 %. If you do less yourselves than counted, add what the estimate gives for hiring it out: about a third to a half more.
 - Pages that we could open are marked **read**; for the others (marked *summary*) the site refused automated reading and the figure comes from the text a search engine showed. Check those by hand before you lean on them.
 
 ## Sources for the big items
@@ -59,7 +79,22 @@
 | Christmas lights | [Angi](https://www.angi.com/articles/diy-christmas-decor-your-home.htm), 2025; [HomeAdvisor](https://www.homeadvisor.com/cost/seasonal/install-holiday-lighting), 2025 | hanging $2 to $5 a linear foot, lights $0.50 to $2 a foot, average house $443; $1,000 to $1,800 for a large house | *summary* |
 | Lights in the yard | [Kohl's](https://www.kohls.com/product/prd-7292371/puleo-international-lighted-outdoor-wire-frame-deer-3-pc-set.jsp), [Walmart](https://www.walmart.com/ip/970512095), December 2026 | a set of three wire deer with LEDs $117 to $170; three trees of light ($240) and path lights ($60) are our own guess | *summary* |
 
-## Cross-check: what finished homes cost for each square foot
+| Windows and doors to buy | [Fixr](https://www.fixr.com/costs/vinyl-window-installation), [Modernize](https://modernize.com/windows/frames/vinyl-windows) (2024), [Homewyse](https://www.homewyse.com/costs/cost_of_vinyl_windows.html), May 2026 | vinyl $25 to $50 / ft² installed; the window itself is about half of the installed price ($239 to $365 of $475 to $727) | *summary* |
+| Cupboards to assemble | [HomeGuide](https://www.homeguide.com/costs/kitchen-cabinets-cost), [Angi](https://match.angi.com/cost/cabinets) | stock, material only $50 to $280 a foot; stock for the cabinets alone $50 to $100 | *summary* |
+| Vinyl plank | [This Old House](https://www.thisoldhouse.com/flooring/cost-to-install-vinyl-plank-flooring), [Bob Vila](https://www.bobvila.com/articles/cost-to-install-vinyl-plank-flooring/) | material $2 to $7 / ft², labour $1.50 to $3 | *summary* |
+| A welder by the hour | [Thumbtack](https://www.thumbtack.com/p/welding-cost), [getcostidea](https://getcostidea.com/welder-hourly-rates-how-much-to-charge/), 2026 | $50 to $125 an hour, more when they come to you | *summary* |
+| Solar fixed by yourself | [EcoFlow](https://www.ecoflow.com/us/blog/diy-solar-system), [NuWatt](https://nuwattenergy.com/en/blog/diy-solar-vs-professional-install-2026), 2026 | parts $1.20 to $1.80 a watt; a whole system $1.80 to $2.30 against $2.80 to $3.50 installed | *summary* |
+
+## Cross-check: homes whose owners run the building
+| Source | One container | Two | Three to four | |
+|---|---|---|---|---|
+| [LatestCost, DIY container homes](https://latestcost.com/diy-shipping-container-home-cost-u-s-price-ranges-budgets/), updated 2 Nov 2026 | 20 ft $35,000 to $70,000; 40 ft $65,000 to $125,000 | two of 40 ft $115,000 to $220,000; low / average / high $50,000 / $125,000 / $220,000 | $90,000 / $190,000 / $350,000 and more | read |
+| [Bob Vila](https://www.bobvila.com/articles/container-home-cost), June 2024 | $25,000 to $80,000 | several $80,000 to $250,000; $150 to $300 / ft² prefabricated, $250 to $400 and more custom | | read |
+| **Ours**, without decks, solar and reserve | 20 ft $65,000 to $81,000; 40 ft $97,000 to $107,000 | two of 40 ft $178,000 to $262,000 | $151,000 to $448,000 | |
+
+One container of 40 ft lies inside the range. The 20 ft homes are near or above its top, and several homes of two to four containers are above it: they have more glass, roof and steel than a plain home. The page says itself that owners' labour does not take away the cost of materials and inspections. It is one consumer guide, not a survey; we found no survey of what self-built container homes really cost.
+
+## Cross-check: what finished homes cost for each square foot, everything done by firms
 | Source | $ per ft² | |
 |---|---|---|
 | [Prefab Review on one maker of container homes](https://prefabreview.com/blog/honomobo-prices-and-cost), 21 Nov 2023: finished, set up, with site work, without land | 419 ft² $618; 534 ft² $649; 710 ft² $545; 810 ft² $459; 1,201 ft² $383; 1,530 ft² $396 | read |
@@ -71,11 +106,11 @@
 A container home of 320 to 1,600 ft² costs more per square foot than the ordinary custom home, which is two to eight times as large: kitchen, bathroom, heat pump and front door cost the same in a small home, a container is all outside wall, and these designs have a lot of glass, steel and decks.
 
 ### What the check does and does not prove
-Our estimates are held against the first row, the only published list we could open that gives finished prices by size. For that we leave out decks, solar and our reserve, which the list does not mention. The limits (0.55 to 1.15 times the list between 419 and 1,530 ft²; 0.5 to 1.35 times its nearest end for smaller and larger homes, where the list says nothing) are ours and were set after seeing the results. They catch faults in measuring. They do not prove the prices.
+Two things are checked. Homes of up to four containers must lie between the low end of the range for owners who run the building and one and a half times its high end. And with all the work hired out they are held against the first row above, the only published list we could open that gives finished prices by size. For both we leave out decks, solar and our reserve, which the list does not mention. The limits (0.55 to 1.15 times the list between 419 and 1,530 ft²; 0.5 to 1.35 times its nearest end for smaller and larger homes, where the list says nothing) are ours and were set after seeing the results. They catch faults in measuring. They do not prove the prices.
 
-- **Homes of one 20 ft container come out at $915 to $1,575 / ft², above the $310 to $625 of the one guide that speaks of that size.** Ours have a full kitchen, bathroom, heat pump, contractor and reserve on 159 ft²; the guide's page was not opened, so we do not know what it includes. Trust these three least.
-- Most larger homes cost more per square foot than the $150 to $350 that cost guides give for container homes. Those guides mostly describe plain homes with few openings.
-- Cutting and framing the openings is the price that moves the total most. The guides say $50 to $100 a foot for each of the two; we use $50 a foot of cut and $9 a pound of steel, which is $50 a foot of the usual frame: their low end, because a home has many openings cut in one visit. With the middle of both, $75 and $75, the homes would cost 2 to 9 % more.
+- **Homes of one 20 ft container come out at $495 to $900 / ft², with the $310 to $625 of the one guide that speaks of that size at the lower end.** Ours have a full kitchen, bathroom, heat pump, deck and reserve on 159 ft². Trust these three least.
+- Most larger homes now cost $215 to $490 / ft², against the $150 to $350 that cost guides give for container homes and $250 to $400 and more for custom ones.
+- Cutting and framing the openings is still among the largest items. The guides say $50 to $100 a foot for each of the two; we use $50 a foot of cut and $9 a pound of steel, their low end, and count more than half of the cutting and some of the framing as own work.
 - A larger home may cost less than a smaller one that has more solar, roof or steel. By size, bedrooms, bathrooms, floors and decks alone this happens once: the Zigzag is under the Homestead (a far larger roof). `tools/costs.mts` names such pairs, and fails only if the larger home has at least as much of those things too.
 
 ### What the program reads by itself
@@ -298,154 +333,150 @@ The split between labour and materials, and so the four rows of numbers, are our
 
 <!-- PRICES: written by tools/costs.mts --prices -->
 ## Unit prices in use (US average, installed)
-"Own" is our assumption; everything else is a middle we chose inside the ranges above. The third column is the share of labour, which follows the region; the fourth the share of the price a couple could save by doing it.
+"Own" is our assumption; everything else lies inside the ranges above. The third column is the share of labour, which follows the region; the fourth the share of the price that is counted as own work and left out.
 
 | Name in cost.ts | Price | Labour | Own work | Rests on |
 |---|---|---|---|---|
 | box20 | $4,700 each | 0 % | 0 % | containers, one trip, high cube, delivered |
 | box40 | $6,400 each | 0 % | 0 % | containers, one trip, high cube, delivered |
-| paint | $2.4 / ft² | 70 % | 56 % | own: clean, prime and paint the steel outside |
-| grade | $3.6 / ft² | 60 % | 12 % | own: strip, level, gravel under the house (gravel pad $4 to $10 with edging) |
-| pier | $400 each | 55 % | 0 % | piers; own: column, steel plate, setting out, without its footing |
-| footing | $330 each | 55 % | 11 % | own: base of a post, setting out, without its footing |
-| dig | $40 / ft³ | 60 % | 0 % | own: footing under a pier or a post, dug, formed, reinforced and poured; the concrete alone is $17 |
-| crane | $2,200 each | 40 % | 0 % | crane, a day with operator and travel |
-| place | $1,100 each | 80 % | 0 % | own: level, shim, bolt down |
-| stack | $1,900 each | 80 % | 0 % | stacking an upper container |
-| upright | $2,600 each | 75 % | 0 % | own: turn a container up on its end, hold it, set it on its base plates |
-| join | $950 each | 70 % | 0 % | own: bolt together and flash the joint of two boxes |
-| perch | $1,900 each | 60 % | 0 % | own: stiffen the box under a corner that does not stand on a corner, with its post on S1 |
-| skirt | $17 / ft² | 55 % | 33 % | own |
-| skirtStone | $38 / ft² | 60 % | 12 % | own |
-| cut | $50 / ft | 85 % | 0 % | cutting, the low end: many openings in one visit |
-| weld | $9 / lb | 60 % | 0 % | welded frames and steel beams, by the pound: cut to length, fitted, welded, painted |
-| steel | $105 / ft | 50 % | 0 % | steel beams (a tube of 6 inches) |
-| timber | $115 / ft³ | 55 % | 11 % | own: about $9.60 a board foot, planed and set |
-| trim | $9 / ft | 60 % | 36 % | own: small bars, boards and rails |
-| stairStraight | $4,400 each | 50 % | 5 % | stairs, straight |
-| stairSpiral | $7,800 each | 35 % | 3 % | stairs, spiral |
-| stairTower | $9,800 each | 45 % | 2 % | own: a square winding stair in steel and oak round a shaft, one storey |
-| stairOut | $5,200 each | 50 % | 0 % | own: outside steel stair |
-| ladder | $700 each | 40 % | 20 % | own |
-| well | $4,900 each | 70 % | 0 % | own: cut and frame the floor and the roof under it: on S1 about 270 lb and 50 ft of cuts |
-| foam | $1.55 / ft² and inch | 45 % | 0 % | spray foam, closed cell |
-| board | $2.5 / ft² and inch | 50 % | 15 % | mineral wool board outside, with longer screws and battens |
-| line | $8.4 / ft² | 62 % | 22 % | drywall, paint; studs own |
-| ceiling | $8.9 / ft² | 64 % | 19 % | drywall, paint; battens own |
-| partition | $13 / ft² | 62 % | 22 % | drywall on both sides, paint; studs own |
-| innerFloor | $24 / ft² | 55 % | 3 % | own: joists on the steel beams, plywood, sound layer, in a container on end |
-| sub | $3.2 / ft² | 50 % | 30 % | own: seal or change the container floor, new underlay |
-| glassRoom | $78 / ft² | 55 % | 3 % | own: insulated floor on footings and the frame of a room between boxes, without glass and roof |
-| lid | $34 / ft² | 55 % | 3 % | own: insulated roof of a small room between boxes |
-| seal | $1,700 each | 75 % | 0 % | own: joints between such a room and the steel |
-| window | $62 / ft² | 25 % | 1 % | windows, aluminum |
-| windowEach | $210 each | 70 % | 14 % | windows, setting one |
-| hinged | $170 each | 0 % | 0 % | own: extra for a window that opens |
-| slider | $62 / ft² | 25 % | 1 % | sliding doors, two panels |
-| sliderWide | $46 / ft² | 20 % | 0 % | multi-slide doors, extra for each metre of width over 2 |
-| fold | $165 / ft² | 22 % | 0 % | folding doors |
-| doorFront | $2,300 each | 30 % | 9 % | front door, a good one |
-| doorOut | $1,650 each | 30 % | 9 % | outside doors |
-| doorIn | $690 each | 40 % | 24 % | inside doors |
-| doorSlide | $980 each | 45 % | 18 % | own: pocket and barn doors |
-| garageDoor | $4,300 each | 25 % | 0 % | own: glazed sectional door |
-| glassIn | $48 / ft² | 35 % | 0 % | own |
-| canopy | $750 each | 40 % | 20 % | own |
-| crown | $24 / ft² | 70 % | 0 % | own: insulation, bent battens and plaster on a curve, walnut ribs |
-| porthole | $1,900 each | 35 % | 0 % | own: a round window of 0.84 m in a deep copper frame |
-| bigStar | $9,500 each | 40 % | 0 % | own: a star of folded brass sheet, 10 ft across, with bulbs, on a mast |
-| bauble | $420 each | 35 % | 0 % | own: a painted ball of 1.8 to 2.6 ft on a steel arm, for outside |
-| swag | $95 each | 30 % | 0 % | own: garland or wreath for outside |
-| showpiece | $2,600 each | 40 % | 0 % | own: sleigh, carved reindeer, giant present, nutcracker or candy cane, for outside |
-| bigStar | $9,500 each | 40 % | 0 % | own: a star of folded brass sheet, 10 ft across, with bulbs, on a mast |
-| bauble | $420 each | 35 % | 0 % | own: a painted ball of 1.8 to 2.6 ft on a steel arm, for outside |
-| swag | $95 each | 30 % | 0 % | own: garland or wreath for outside |
-| showpiece | $2,600 each | 40 % | 0 % | own: sleigh, carved reindeer, giant present, nutcracker or candy cane, for outside |
-| seam | $11 / ft² | 50 % | 0 % | standing seam, steel |
-| frameRoof | $9.5 / ft² | 58 % | 3 % | own: rafters or purlins, short walls on the rails, ledgers, edges, gutters |
-| soffit | $6.5 / ft² | 50 % | 20 % | own: boards under the roof |
-| thin | $22 / ft² | 50 % | 3 % | own: flat roof or canopy in steel |
-| hat | $58 / ft² | 65 % | 3 % | own: a bent steel frame, boards, membrane and slates laid by hand, high up |
-| green | $24 / ft² | 45 % | 9 % | green roof |
-| gable | $22 / ft² | 55 % | 6 % | own: walls up to a gable roof |
-| coat | $4.2 / ft² | 60 % | 42 % | own: rust proofing and white coating on a bare container roof |
-| post | $420 each | 50 % | 10 % | own |
-| base | $270 / ft | 30 % | 21 % | kitchen cupboards |
-| top | $125 / ft | 35 % | 7 % | own: worktop |
-| wall | $190 / ft | 30 % | 21 % | kitchen cupboards |
-| shelf | $85 / ft | 35 % | 32 % | own |
-| tall | $470 / ft | 25 % | 18 % | kitchen cupboards, floor to head height |
-| island | $720 / ft | 30 % | 12 % | own: cupboards on both sides, top, power |
-| compact | $4,600 each | 20 % | 6 % | own: small kitchen in one piece with sink, hob and fridge |
-| sink | $720 each | 30 % | 3 % | own |
-| dishwasher | $950 each | 15 % | 0 % | own |
-| oven | $1,650 each | 10 % | 0 % | own: oven and hob |
-| hood | $560 each | 30 % | 0 % | own |
-| fridge | $1,450 each | 0 % | 0 % | own |
-| fridgeIn | $2,500 each | 10 % | 0 % | own: behind a door panel, or a wide one |
-| closet | $255 / ft | 30 % | 24 % | own: wardrobe or closet fittings, floor to head height |
-| built | $1,500 each | 40 % | 28 % | own: window seat, mudroom bench |
-| bigBuilt | $3,300 each | 35 % | 18 % | own: folding bed, built-in bunks |
-| toilet | $980 each | 30 % | 3 % | own: wall-hung with its frame |
-| basin | $520 / ft | 25 % | 8 % | own: cabinet, basin and tap |
-| basinSmall | $560 each | 35 % | 7 % | own |
-| shower | $270 / ft² | 35 % | 2 % | own: tray, screen, valve |
-| bath | $2,100 each | 35 % | 2 % | own |
-| bathFree | $3,900 each | 25 % | 1 % | own |
-| fittings | $1,300 each | 45 % | 0 % | own |
-| screen | $750 each | 30 % | 3 % | own |
-| compost | $2,100 each | 20 % | 10 % | own |
-| wet | $1,900 each | 60 % | 3 % | own: waterproofing, fan, mirror, rails |
-| washer | $1,050 each | 10 % | 0 % | own |
-| stackWash | $2,300 each | 8 % | 0 % | own |
-| laundryUnit | $300 / ft | 30 % | 21 % | own |
-| tub | $680 each | 35 % | 3 % | own |
-| sauna | $3,200 each | 35 % | 11 % | saunas; heater, benches and door, without the boards |
-| service | $3,400 each | 55 % | 0 % | own: 200 amp panel and connection at the house |
-| wiring | $7.4 / ft² | 62 % | 0 % | electricity |
-| light | $115 each | 45 % | 0 % | own: fixed lamp with its wiring point |
-| water | $2,700 each | 60 % | 0 % | own: water main in, drain out, valves |
-| pipes | $1,150 each | 65 % | 0 % | plumbing, for each fixture |
-| heater | $2,100 each | 35 % | 0 % | own: hot water, heat pump or tankless |
-| zone1 | $4,100 each | 42 % | 0 % | mini-splits, one zone |
-| zone | $3,000 each | 42 % | 0 % | mini-splits, each further zone |
-| air | $1,500 each | 45 % | 0 % | fresh-air ventilation, small |
-| airFt | $1.6 / ft² | 45 % | 0 % | fresh-air ventilation, ducts |
-| gasArch | $8,800 each | 50 % | 5 % | own: a sealed gas fire with its pipe through the wall, brick breast, stone arch, mantel |
-| sprinkler | $6.5 / ft² | 65 % | 0 % | own: sprinklers in every storey, with their tank and pump |
-| stoveS | $5,100 each | 35 % | 0 % | wood stove with insulated chimney and hearth |
-| stoveL | $6,600 each | 32 % | 0 % | wood stove, larger |
-| hanging | $11,500 each | 25 % | 0 % | own: hanging fireplace; makers ask from under $4,000 to over $19,000 |
-| stone | $17,500 each | 55 % | 0 % | stone fireplace with chimney, low end |
-| gas | $7,600 each | 40 % | 0 % | linear gas fireplace |
-| storey | $1,500 each | 45 % | 0 % | chimney through one more storey |
-| panel | $1,130 each | 35 % | 0 % | solar, 440 W at the median price for each watt, inverter and wiring in it |
-| solarFix | $2,000 each | 60 % | 0 % | own: a small system costs more for each watt |
-| battery | $13,500 each | 25 % | 0 % | home battery |
-| trench | $3,200 each | 60 % | 18 % | own: pipes and cable to a building apart |
-| deck | $35 / ft² | 50 % | 38 % | decks, between pine and cedar |
-| deckHigh | $21 / ft² | 55 % | 6 % | own: extra for a deck on tall posts or brackets |
-| deckRoof | $32 / ft² | 50 % | 23 % | roof decks, the average, without rails and joists: blocks, boards |
-| joist | $4.5 / lb | 45 % | 5 % | framing of roof decks: straight tubes from rail to rail, about $20 a square foot |
-| slab | $6.5 / ft² | 70 % | 11 % | own: concrete slab, forms, gravel and finish |
-| concrete | $17 / ft³ | 40 % | 0 % | own: reinforced concrete, placed ($460 a cubic yard) |
-| anchor | $160 each | 50 % | 0 % | own: anchor bolt with its plate |
-| railWood | $52 / ft | 55 % | 39 % | rails, timber |
-| railSteel | $95 / ft | 45 % | 9 % | own: rails, steel; the source has aluminum at $60 to $90 |
-| railCable | $125 / ft | 45 % | 14 % | rails, cable |
-| railGlass | $190 / ft | 35 % | 2 % | own: rails, glass |
-| step | $155 each | 55 % | 39 % | steps |
-| pergola | $4,800 each | 45 % | 27 % | own |
-| slats | $480 each | 45 % | 32 % | own |
-| fence | $36 / ft | 55 % | 44 % | own |
-| fire | $1,100 each | 60 % | 48 % | own |
-| hotTub | $12,500 each | 15 % | 0 % | hot tub with its power |
-| tank | $2,700 each | 35 % | 14 % | rain tank, with pump |
-| showerOut | $1,300 each | 50 % | 15 % | own |
-| gravel | $3.2 / ft² | 50 % | 20 % | gravel, with base and edging |
-| carport | $17.5 / ft² | 50 % | 10 % | carports; a timber or steel one with a metal roof |
+| paint | $1.6 / ft² | 70 % | 66 % | own: clean, prime and paint the steel outside |
+| grade | $2.2 / ft² | 60 % | 30 % | own: strip, level, gravel under the house |
+| pier | $300 each | 55 % | 11 % | screw piles, the low end; column, steel plate, setting out, without its footing |
+| footing | $200 each | 55 % | 33 % | own: base of a post, setting out, without its footing |
+| dig | $28 / ft³ | 60 % | 36 % | own: footing under a pier or a post, dug, formed, reinforced and poured |
+| crane | $1,600 each | 40 % | 0 % | crane, the middle of a day with operator |
+| place | $650 each | 80 % | 24 % | own: level, shim, bolt down |
+| stack | $1,500 each | 80 % | 0 % | stacking an upper container, $1,000 to $3,000 |
+| upright | $1,700 each | 75 % | 0 % | own: turn a container up on its end, hold it, set it on its base plates |
+| join | $600 each | 70 % | 35 % | own: bolt together and flash the joint of two boxes |
+| perch | $1,200 each | 60 % | 12 % | own: stiffen the box under a corner that does not stand on a corner, with its post on S1 |
+| skirt | $10 / ft² | 55 % | 44 % | own |
+| skirtStone | $24 / ft² | 60 % | 36 % | own |
+| cut | $50 / ft | 85 % | 51 % | cutting, the low end; you cut along the lines of S1 once the frame is welded in |
+| weld | $9 / lb | 70 % | 28 % | welded frames and steel beams, by the pound, the low end; you cut to length, hold and paint, a welder welds |
+| steel | $100 / ft | 50 % | 5 % | steel beams (a tube of 6 inches), the low end |
+| timber | $70 / ft³ | 55 % | 33 % | own: about $5.80 a board foot, planed and set |
+| trim | $6 / ft | 60 % | 54 % | own: small bars, boards and rails |
+| stairStraight | $2,600 each | 50 % | 20 % | stairs, straight, below the middle |
+| stairSpiral | $5,000 each | 35 % | 21 % | stairs, spiral, a kit to bolt together |
+| stairTower | $6,000 each | 45 % | 14 % | own: a square winding stair in steel and oak round a shaft, one storey |
+| stairOut | $3,000 each | 50 % | 15 % | own: outside steel stair |
+| ladder | $400 each | 40 % | 32 % | own |
+| well | $3,400 each | 75 % | 26 % | own: cut and frame the floor and the roof under it: on S1 about 270 lb and 50 ft of cuts |
+| foam | $1.5 / ft² and inch | 45 % | 0 % | spray foam, closed cell, the middle of $1 to $2 |
+| board | $2.1 / ft² and inch | 50 % | 40 % | mineral wool board outside, with longer screws and battens |
+| line | $7 / ft² | 62 % | 50 % | drywall $2.70 and paint $2.70, the middles; studs own |
+| ceiling | $7.2 / ft² | 64 % | 48 % | drywall and paint, the middles; battens own |
+| partition | $12 / ft² | 62 % | 50 % | drywall on both sides, paint, the middles; studs own |
+| innerFloor | $15 / ft² | 55 % | 28 % | own: joists on the steel beams, plywood, sound layer, in a container on end |
+| sub | $2.2 / ft² | 50 % | 45 % | own: seal or change the container floor, new underlay |
+| glassRoom | $48 / ft² | 55 % | 28 % | own: insulated floor on footings and the frame of a room between boxes, without glass and roof |
+| lid | $21 / ft² | 55 % | 28 % | own: insulated roof of a small room between boxes |
+| seal | $1,000 each | 75 % | 38 % | own: joints between such a room and the steel |
+| window | $42 / ft² | 20 % | 12 % | windows: between vinyl ($25 to $50 installed) and plain aluminum (from $35) |
+| windowEach | $150 each | 70 % | 56 % | windows, setting one |
+| hinged | $90 each | 0 % | 0 % | own: extra for a window that opens |
+| slider | $50 / ft² | 25 % | 18 % | sliding doors, two panels, the low end |
+| sliderWide | $24 / ft² | 20 % | 6 % | own: standard sliding doors side by side in place of multi-slide ones, extra for each metre of width over 2 |
+| fold | $115 / ft² | 22 % | 0 % | folding doors, the low end |
+| doorFront | $1,350 each | 30 % | 24 % | front door, the average |
+| doorOut | $900 each | 35 % | 28 % | outside doors, plain steel and glass |
+| doorIn | $540 each | 50 % | 45 % | inside doors, the low end |
+| doorSlide | $520 each | 45 % | 41 % | own: pocket and barn doors |
+| garageDoor | $2,400 each | 25 % | 0 % | own: glazed sectional door |
+| glassIn | $29 / ft² | 35 % | 14 % | own |
+| canopy | $400 each | 40 % | 32 % | own |
+| crown | $15 / ft² | 70 % | 21 % | own: insulation, bent battens and plaster on a curve, walnut ribs |
+| porthole | $1,000 each | 35 % | 11 % | own: a round window of 0.84 m in a deep copper frame |
+| bigStar | $5,000 each | 40 % | 12 % | own: a star of folded brass sheet, 10 ft across, with bulbs, on a mast |
+| bauble | $220 each | 35 % | 11 % | own: a painted ball of 1.8 to 2.6 ft on a steel arm, for outside |
+| swag | $55 each | 30 % | 24 % | own: garland or wreath for outside |
+| showpiece | $1,400 each | 40 % | 16 % | own: sleigh, carved reindeer, giant present, nutcracker or candy cane, for outside |
+| seam | $8.5 / ft² | 50 % | 20 % | standing seam, steel: the high end of the range we could read |
+| frameRoof | $6.5 / ft² | 58 % | 29 % | own: rafters or purlins, short walls on the rails, ledgers, edges, gutters |
+| soffit | $4.3 / ft² | 50 % | 43 % | own: boards under the roof |
+| thin | $14 / ft² | 50 % | 15 % | own: flat roof or canopy in steel |
+| hat | $38 / ft² | 65 % | 20 % | own: a bent steel frame, boards, membrane and slates laid by hand, high up |
+| green | $17 / ft² | 45 % | 32 % | green roof, the middle |
+| gable | $14 / ft² | 55 % | 33 % | own: walls up to a gable roof |
+| coat | $2.8 / ft² | 60 % | 54 % | own: rust proofing and white coating on a bare container roof |
+| post | $240 each | 50 % | 30 % | own |
+| base | $190 / ft | 35 % | 30 % | kitchen cupboards, stock ones to assemble |
+| top | $70 / ft | 35 % | 28 % | own: worktop |
+| wall | $130 / ft | 35 % | 30 % | kitchen cupboards, stock ones to assemble |
+| shelf | $50 / ft | 35 % | 33 % | own |
+| tall | $300 / ft | 30 % | 26 % | kitchen cupboards, stock ones, floor to head height |
+| island | $430 / ft | 30 % | 24 % | own: cupboards on both sides, top, power |
+| compact | $2,700 each | 20 % | 12 % | own: small kitchen in one piece with sink, hob and fridge |
+| sink | $380 each | 30 % | 12 % | own |
+| dishwasher | $600 each | 15 % | 8 % | own |
+| oven | $900 each | 10 % | 5 % | own: oven and hob |
+| hood | $280 each | 30 % | 18 % | own |
+| fridge | $850 each | 0 % | 0 % | own |
+| fridgeIn | $1,400 each | 10 % | 8 % | own: behind a door panel, or a wide one |
+| closet | $140 / ft | 30 % | 28 % | own: wardrobe or closet fittings, floor to head height |
+| built | $850 each | 40 % | 36 % | own: window seat, mudroom bench |
+| bigBuilt | $1,900 each | 35 % | 28 % | own: folding bed, built-in bunks |
+| toilet | $520 each | 30 % | 15 % | own: wall-hung with its frame |
+| basin | $270 / ft | 25 % | 18 % | own: cabinet, basin and tap |
+| basinSmall | $300 each | 35 % | 21 % | own |
+| shower | $150 / ft² | 40 % | 20 % | own: tray, screen, valve |
+| bath | $1,100 each | 35 % | 11 % | own |
+| bathFree | $1,900 each | 25 % | 8 % | own |
+| fittings | $650 each | 45 % | 9 % | own |
+| screen | $400 each | 30 % | 21 % | own |
+| compost | $1,300 each | 20 % | 16 % | own |
+| wet | $1,100 each | 60 % | 36 % | own: waterproofing, fan, mirror, rails |
+| washer | $750 each | 10 % | 8 % | own |
+| stackWash | $1,600 each | 8 % | 6 % | own |
+| laundryUnit | $170 / ft | 30 % | 27 % | own |
+| tub | $370 each | 35 % | 21 % | own |
+| sauna | $3,200 each | 35 % | 21 % | saunas; heater, benches and door, without the boards |
+| service | $2,000 each | 55 % | 0 % | own: 200 amp panel and connection at the house |
+| wiring | $5.5 / ft² | 62 % | 0 % | electricity, the middle of $4 to $7 |
+| light | $60 each | 40 % | 12 % | own: fixed lamp from a store, its wiring point in the price above |
+| water | $1,600 each | 60 % | 12 % | own: water main in, drain out, valves |
+| pipes | $900 each | 65 % | 0 % | plumbing, for each fixture; a bathroom $1,500 to $6,500 |
+| heater | $1,300 each | 35 % | 0 % | own: hot water, heat pump or tankless |
+| zone1 | $3,350 each | 42 % | 0 % | mini-splits, one zone, the middle |
+| zone | $2,500 each | 42 % | 0 % | mini-splits, each further zone, the middles |
+| air | $1,000 each | 45 % | 18 % | fresh-air ventilation, small |
+| airFt | $1.4 / ft² | 45 % | 18 % | fresh-air ventilation, ducts |
+| gasArch | $5,000 each | 50 % | 15 % | own: a sealed gas fire with its pipe through the wall, brick breast, stone arch, mantel |
+| sprinkler | $4 / ft² | 65 % | 0 % | own: sprinklers in every storey, with their tank and pump |
+| stoveS | $4,000 each | 35 % | 0 % | wood stove with insulated chimney and hearth, the middle |
+| stoveL | $5,200 each | 32 % | 0 % | wood stove, larger |
+| hanging | $7,000 each | 25 % | 0 % | own: hanging fireplace; makers ask from under $4,000 to over $19,000 |
+| stone | $12,000 each | 55 % | 6 % | stone fireplace with chimney, between the average of one source and the low end of the other |
+| gas | $7,200 each | 40 % | 0 % | linear gas fireplace, the middle |
+| storey | $900 each | 45 % | 0 % | chimney through one more storey |
+| panel | $1,130 each | 40 % | 30 % | solar, 440 W at the median price for each watt; with the panels fixed by you about $1.80 a watt, as cost guides have it |
+| solarFix | $1,100 each | 60 % | 24 % | own: a small system costs more for each watt |
+| battery | $10,000 each | 20 % | 0 % | home battery, the low end |
+| trench | $1,800 each | 60 % | 42 % | own: pipes and cable to a building apart |
+| deck | $29 / ft² | 50 % | 45 % | decks, treated pine |
+| deckHigh | $13 / ft² | 55 % | 28 % | own: extra for a deck on tall posts or brackets |
+| deckRoof | $22 / ft² | 50 % | 43 % | roof decks, the low end, without rails and joists: blocks, boards |
+| joist | $3 / lb | 45 % | 18 % | framing of roof decks: straight tubes from rail to rail, about $13 a square foot |
+| slab | $4.6 / ft² | 70 % | 28 % | own: concrete slab, forms, gravel and finish |
+| concrete | $11 / ft³ | 40 % | 8 % | own: reinforced concrete, placed ($300 a cubic yard) |
+| anchor | $90 each | 50 % | 25 % | own: anchor bolt with its plate |
+| railWood | $42 / ft | 55 % | 50 % | rails, timber |
+| railSteel | $62 / ft | 45 % | 27 % | rails, aluminum, the low end, for steel |
+| railCable | $90 / ft | 45 % | 32 % | rails, cable, near the low end |
+| railGlass | $120 / ft | 35 % | 18 % | own: rails, glass |
+| step | $125 each | 55 % | 50 % | steps, the low end |
+| pergola | $2,600 each | 45 % | 41 % | own |
+| slats | $270 each | 45 % | 43 % | own |
+| fence | $21 / ft | 55 % | 52 % | own |
+| fire | $600 each | 60 % | 57 % | own |
+| hotTub | $10,500 each | 15 % | 2 % | hot tub with its power, the low end |
+| tank | $2,000 each | 35 % | 24 % | rain tank, with pump, the middle |
+| showerOut | $700 each | 50 % | 35 % | own |
+| gravel | $2 / ft² | 50 % | 25 % | gravel, with base |
+| carport | $15 / ft² | 50 % | 25 % | carports, the average; a timber or steel one with a metal roof |
 | lights | $1.3 / ft | 0 % | 0 % | Christmas lights to buy |
 | yard | $440 each | 0 % | 0 % | Christmas lights in the yard to buy: two wire deer, three trees of light, lights along the path |
 | hang | $4.2 / ft | 100 % | 0 % | Christmas lights, hung, taken down and lent |
 
-Finishes, extra for each ft² over a painted wall (floors: over the underlay): osb $1, plywood_birch $6, pine_boards $5.5, shiplap $5.5, cedar_clad $10, oak_light $14, walnut $18, wood_black $13, tile_subway $17, tile_zellige $25, tile_large $19, brick_white $15, stone_stack $29, marble_white $44, corten $18, steel_black $16, copper $32, floor_oak $6.5, floor_walnut $7.5, floor_cork $10, floor_concrete $11, floor_slate $19, floor_hex $20, floor_terrazzo $27, wood_deck $13.
+Finishes, extra for each ft² over a painted wall (floors: over the underlay): osb $1, plywood_birch $4, pine_boards $3.5, shiplap $3.5, cedar_clad $6.5, oak_light $9, walnut $11.5, wood_black $8.5, tile_subway $11, tile_zellige $16, tile_large $12.5, brick_white $10, stone_stack $19, marble_white $28.5, corten $11.5, steel_black $10.5, copper $21, floor_oak $5, floor_walnut $5.5, floor_cork $6.5, floor_concrete $7, floor_slate $12.5, floor_hex $13, floor_terrazzo $17.5, wood_deck $8.5.
